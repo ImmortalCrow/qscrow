@@ -86,11 +86,50 @@ Variants {
         property real transitionProgress: 1.0
         property bool transitionPending: false
 
+        readonly property bool overlayTakesKeyboard: GlobalStates.screenLocked
+            || GlobalStates.overviewOpen
+            || GlobalStates.searchOpen
+            || GlobalStates.sidebarLeftOpen
+            || GlobalStates.sidebarRightOpen
+            || GlobalStates.settingsOpen
+            || GlobalStates.sessionOpen
+            || GlobalStates.wallpaperSelectorOpen
+        readonly property bool wantsDesktopKeyboardFocus: GlobalStates.desktopWidgetKeyboardFocus
+            && !bgRoot.overlayTakesKeyboard
+        property bool desktopKeyboardFocusActive: false
+
+        onWantsDesktopKeyboardFocusChanged: {
+            if (bgRoot.wantsDesktopKeyboardFocus) {
+                desktopKeyboardReleaseTimer.stop()
+                bgRoot.desktopKeyboardFocusActive = true
+            } else if (bgRoot.overlayTakesKeyboard) {
+                desktopKeyboardReleaseTimer.stop()
+                bgRoot.desktopKeyboardFocusActive = false
+            } else {
+                // Brief grace period prevents synchronous WidgetCanvas -> TextInput
+                // focus handoffs from flickering WlrLayershell.keyboardFocus to None.
+                desktopKeyboardReleaseTimer.restart()
+            }
+        }
+
+        Timer {
+            id: desktopKeyboardReleaseTimer
+            interval: 60
+            repeat: false
+            onTriggered: {
+                if (!bgRoot.wantsDesktopKeyboardFocus) {
+                    bgRoot.desktopKeyboardFocusActive = false
+                }
+            }
+        }
+
         screen: modelData
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: (GlobalStates.screenLocked && !scaleAnim.running) ? WlrLayer.Overlay : WlrLayer.Bottom
         WlrLayershell.namespace: "quickshell:background"
-        WlrLayershell.keyboardFocus: GlobalStates.desktopWidgetKeyboardFocus
+        // Use OnDemand (never Exclusive) on WlrLayer.Bottom so Hyprland grants keyboard focus
+        // cleanly without ever getting stuck or trapping input away from regular windows.
+        WlrLayershell.keyboardFocus: bgRoot.desktopKeyboardFocusActive
             ? WlrKeyboardFocus.OnDemand
             : WlrKeyboardFocus.None
         anchors {
@@ -120,6 +159,7 @@ Variants {
                     : bgRoot.wallpaperAnimation
             }
             bgRoot.videoRevealed = bgRoot.wallpaperIsVideo
+            bgRoot.desktopKeyboardFocusActive = bgRoot.wantsDesktopKeyboardFocus
         }
 
         onWallpaperPathChanged: {

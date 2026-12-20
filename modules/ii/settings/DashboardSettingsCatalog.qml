@@ -112,6 +112,21 @@ QtObject {
     readonly property var custom: ({
         "bar:Claude Code": { type: "switch", get: () => Config.options.bar.aiUsage.claudeEnabled, set: v => { Config.options.bar.aiUsage.claudeEnabled = v; } },
         "bar:Codex": { type: "switch", get: () => Config.options.bar.aiUsage.codexEnabled, set: v => { Config.options.bar.aiUsage.codexEnabled = v; } },
+        "bar:Active ticker": { type: "text", get: () => Stocks.selectedSymbols.join(", "), set: v => { if (String(v ?? "").trim().length > 0) Stocks.setSelectedSymbols(v); } },
+        "bar:Show trend icon": { type: "switch", get: () => Config.options.bar.stockTicker.showIcon, set: v => { Config.options.bar.stockTicker.showIcon = v; } },
+        "bar:Show ticker symbol": { type: "switch", get: () => Config.options.bar.stockTicker.showTicker, set: v => { Config.options.bar.stockTicker.showTicker = v; } },
+        "bar:Compact ticker names": { type: "switch", get: () => Config.options.bar.stockTicker.compactSymbols, set: v => { Config.options.bar.stockTicker.compactSymbols = v; } },
+        "bar:Show percent change": { type: "switch", get: () => Config.options.bar.stockTicker.showChangePercent, set: v => { Config.options.bar.stockTicker.showChangePercent = v; } },
+        "bar:Scroll to switch stocks": { type: "switch", get: () => Config.options.bar.stockTicker.scrollToSwitch, set: v => { Config.options.bar.stockTicker.scrollToSwitch = v; } },
+        "bar:NewsTicker/Enable": { type: "switch", get: () => Config.options.bar.newsTicker.enable, set: v => { Config.options.bar.newsTicker.enable = v; } },
+        "bar:NewsTicker/Show category": { type: "switch", get: () => Config.options.bar.newsTicker.showCategory, set: v => { Config.options.bar.newsTicker.showCategory = v; } },
+        "bar:NewsTicker/Show stock badge": { type: "switch", get: () => Config.options.bar.newsTicker.showTickerBadge, set: v => { Config.options.bar.newsTicker.showTickerBadge = v; } },
+        "bar:NewsTicker/Rotate headlines": { type: "switch", get: () => Config.options.bar.newsTicker.rotateHeadlines, set: v => { Config.options.bar.newsTicker.rotateHeadlines = v; } },
+        "bar:NewsTicker/Rotate interval": { type: "spin", get: () => Config.options.bar.newsTicker.rotateInterval, set: v => { Config.options.bar.newsTicker.rotateInterval = v; }, from: 4, to: 120, stepSize: 2 },
+        "bar:NewsTicker/Max width": { type: "spin", get: () => Config.options.bar.newsTicker.maxWidth, set: v => { Config.options.bar.newsTicker.maxWidth = v; }, from: 140, to: 560, stepSize: 10 },
+        "interface:News/Ticker": { type: "text", get: () => Config.options.sidebar.news.ticker, set: v => { News.setTicker(v); } },
+        "interface:News/Category": { type: "select", get: () => Config.options.sidebar.news.category, set: v => { News.setCategory(v); }, get options() { return News.categoryOptions; } },
+        "interface:News/Provider": { type: "select", get: () => Config.options.sidebar.news.provider, set: v => { Config.options.sidebar.news.provider = v; }, get options() { return News.providerOptions; } },
         "bar:Bar style": { type: "select", get: () => Config.options.bar.cornerStyle, set: v => { Config.options.bar.cornerStyle = v; }, options: [{ displayName: Translation.tr("Hug"), icon: "line_curve", value: 0 }, { displayName: Translation.tr("Split Hug"), icon: "splitscreen", value: 6 }, { displayName: Translation.tr("Float"), icon: "view_day", value: 1 }, { displayName: Translation.tr("Islands"), icon: "crop_3_2", value: 2 }, { displayName: Translation.tr("M3"), icon: "interests", value: 3 }, { displayName: Translation.tr("M3 Hug"), icon: "category", value: 4 }, { displayName: Translation.tr("Panel"), icon: "toolbar", value: 5 }] },
         "bar:Group color": { type: "select", get: () => Config.options.bar.groupColor, set: v => { Config.options.bar.groupColor = v; }, get options() { return ["primaryContainer", "secondaryContainer", "tertiaryContainer", "layer1", "layer0"].map(name => ({ value: name, color: roleColor(name) })); } },
         "interface:Football/Goal file": { type: "text", get: () => Config.options.sidebar.football.goalSoundPath, set: v => { Config.options.sidebar.football.goalSoundPath = v; } },
@@ -228,6 +243,26 @@ QtObject {
             page: Translation.tr("Bar"), title: Translation.tr("AI Usage"), icon: "neurology", requires: "aiUsage", cards: [
                 { type: "toggle", key: "bar:Claude Code", title: Translation.tr("Claude Code"), icon: "terminal", kw: "ai usage provider anthropic enable disable" },
                 { type: "toggle", key: "bar:Codex", title: Translation.tr("Codex"), icon: "code", kw: "ai usage provider openai enable disable" }
+            ]
+        },
+        {
+            page: Translation.tr("Bar"), title: Translation.tr("Stock Ticker"), icon: "candlestick_chart", requires: "stockTicker", cards: [
+                { type: "text", w: 2, key: "bar:Active ticker", title: Translation.tr("Active tickers (up to 3)"), icon: "show_chart", placeholder: Translation.tr("NVDA, NVDAB-USD, BTC-USD"), kw: "stocks market ticker symbol nvda nvdab bstock aapl crypto multi" },
+                { type: "toggle", key: "bar:Show trend icon", title: Translation.tr("Trend icon"), icon: "trending_up", kw: "stocks bar icon" },
+                { type: "toggle", key: "bar:Show ticker symbol", title: Translation.tr("Ticker symbol"), icon: "label", kw: "stocks bar label name" },
+                { type: "toggle", key: "bar:Compact ticker names", title: Translation.tr("Compact symbols"), icon: "short_text", kw: "stocks bar compact short symbol usd" },
+                { type: "toggle", key: "bar:Show percent change", title: Translation.tr("Percent change"), icon: "percent", kw: "stocks bar percent change" },
+                { type: "toggle", key: "bar:Scroll to switch stocks", title: Translation.tr("Scroll to switch"), icon: "swap_vert", kw: "stocks bar wheel cycle watchlist" }
+            ]
+        },
+        {
+            page: Translation.tr("Bar"), title: Translation.tr("News Ticker"), icon: "newspaper", requires: "newsTicker", cards: [
+                { type: "toggle", key: "bar:NewsTicker/Enable", title: Translation.tr("Show ticker"), icon: "newspaper", kw: "news bar ticker headlines enable" },
+                { type: "toggle", key: "bar:NewsTicker/Show category", title: Translation.tr("Category badge"), icon: "filter_alt", kw: "news bar business category" },
+                { type: "toggle", key: "bar:NewsTicker/Show stock badge", title: Translation.tr("Stock badge"), icon: "candlestick_chart", kw: "news bar stock nvda ticker" },
+                { type: "toggle", key: "bar:NewsTicker/Rotate headlines", title: Translation.tr("Rotate headlines"), icon: "autorenew", kw: "news bar rotate cycle" },
+                { type: "spin", key: "bar:NewsTicker/Rotate interval", title: Translation.tr("Rotation (s)"), icon: "av_timer", kw: "news bar rotate interval" },
+                { type: "spin", key: "bar:NewsTicker/Max width", title: Translation.tr("Max width"), icon: "width", kw: "news bar width" }
             ]
         },
         {
@@ -359,9 +394,22 @@ QtObject {
                 { type: "toggle", key: "interface:Left Sidebar/Enable", title: Translation.tr("Media player"), icon: "music_note" },
                 { type: "toggle", key: "interface:Follow Album Colors", title: Translation.tr("Album colors"), icon: "palette" },
                 { type: "toggle", key: "interface:Enable Translator", title: Translation.tr("Translator"), icon: "translate" },
+                { type: "toggle", key: "interface:Enable Phone", title: Translation.tr("Phone"), icon: "smartphone", kw: "phone android kdeconnect scrcpy mirror webcam mic contacts" },
+                { type: "toggle", key: "interface:Enable News", title: Translation.tr("News"), icon: "newspaper", kw: "news headlines business stock ticker nvda market rss finnhub" },
                 { type: "toggle", key: "interface:Enable Football", title: Translation.tr("Football"), icon: "sports_soccer", kw: "soccer parlay fixtures corners goals stats", action: { icon: "settings", tip: Translation.tr("Football sounds and alerts settings"), group: Translation.tr("General"), section: Translation.tr("Sounds") } },
                 { type: "select", key: "interface:AI policy", title: Translation.tr("AI"), icon: "smart_toy" },
                 { type: "select", key: "interface:Weeb policy", title: Translation.tr("Weeb"), icon: "playing_cards" }
+            ]
+        },
+        {
+            page: Translation.tr("Interface"), title: Translation.tr("News"), icon: "newspaper", when: "news", cards: [
+                { type: "toggle", key: "interface:News/Bar ticker", title: Translation.tr("Bar news ticker"), icon: "newspaper", kw: "news bar widget integration ticker" },
+                { type: "toggle", key: "interface:News/Desktop widget", title: Translation.tr("Desktop news widget"), icon: "widgets", kw: "news desktop widget background" },
+                { type: "toggle", key: "interface:News/Stock tracking", title: Translation.tr("Stock ticker tracking"), icon: "candlestick_chart", kw: "news stock ticker nvda tracking headlines" },
+                { type: "text", w: 2, key: "interface:News/Ticker", title: Translation.tr("Tracked stock ticker"), icon: "show_chart", placeholder: "NVDA", kw: "news stock ticker symbol nvda aapl msft" },
+                { type: "combo", key: "interface:News/Category", title: Translation.tr("Default category"), icon: "filter_alt", kw: "news category business technology markets world" },
+                { type: "combo", key: "interface:News/Provider", title: Translation.tr("News provider"), icon: "rss_feed", kw: "news api key rss finnhub newsapi gnews" },
+                { type: "spin", key: "interface:News/Refresh interval", title: Translation.tr("Refresh (min)"), icon: "schedule", kw: "news refresh interval cache" }
             ]
         },
         {
@@ -506,7 +554,7 @@ QtObject {
         },
         {
             page: Translation.tr("Desktop"), title: Translation.tr("Desktop widgets"), icon: "widgets", cards: [
-                { type: "widgets", key: "desktop:Widgets", title: Translation.tr("Desktop widgets"), icon: "widgets", kw: "widgets desktop menu star favorite clock weather calendar media resources todo notes timers sticker visualizer" }
+                { type: "widgets", key: "desktop:Widgets", title: Translation.tr("Desktop widgets"), icon: "widgets", kw: "widgets desktop menu star favorite clock weather calendar media resources todo notes timers sticker visualizer stocks news headlines market ticker" }
             ]
         },
         {

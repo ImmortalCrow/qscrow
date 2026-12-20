@@ -16,6 +16,16 @@ Singleton {
     property bool equalizerOpen: false
     property bool sidebarLeftOpen: false
     property bool sidebarRightOpen: false
+    property bool phoneCameraRunning: false
+    property bool phoneMicRunning: false
+    property string phoneRequestSubPage: ""
+    property rect policiesPointerHole: Qt.rect(0, 0, 0, 0)
+    readonly property bool policiesPointerHoleActive: policiesPointerHole.width > 0 && policiesPointerHole.height > 0
+    property int policiesHoldOpen: 0
+    property bool policiesDetached: false
+    property bool policiesPinned: false
+    property string policiesSurfaceNamespace: "quickshell:sidebarLeft"
+    property string policiesSurfaceScreen: ""
     property bool mediaControlsOpen: false
     property bool osdBrightnessOpen: false
     property bool settingsOpen: false

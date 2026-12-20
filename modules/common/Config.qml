@@ -48,6 +48,7 @@ Singleton {
         interval: root.readWriteDelay
         repeat: false
         onTriggered: {
+            if (fileWriteTimer.running) return
             configFileView.reload()
         }
     }
@@ -66,8 +67,13 @@ Singleton {
         path: root.filePath
         watchChanges: true
         blockWrites: root.blockWrites
-        onFileChanged: fileReloadTimer.restart()
-        onAdapterUpdated: fileWriteTimer.restart()
+        onFileChanged: {
+            if (!fileWriteTimer.running) fileReloadTimer.restart()
+        }
+        onAdapterUpdated: {
+            fileReloadTimer.stop()
+            fileWriteTimer.restart()
+        }
         onLoaded: root.ready = true
         onLoadFailed: error => {
             if (error == FileViewError.FileNotFound) {
@@ -494,6 +500,29 @@ Singleton {
                         property string alignment: "center" // "left", "center", "right"
                         property bool shadow: true
                     }
+
+                    property JsonObject stocks: JsonObject {
+                        property bool enable: true
+                        property string placementStrategy: "free"
+                        property real x: 420
+                        property real y: 120
+                        property real z: 0
+                        property string sizeMode: "2x2"
+                        property string symbol: "NVDA"
+                        property list<string> selectedSymbols: []
+                        property string range: "1D"
+                        property list<string> watchlist: ["NVDA", "AAPL", "MSFT", "TSLA", "GOOGL", "BTC-USD"]
+                    }
+
+                    property JsonObject news: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 420
+                        property real y: 390
+                        property real z: 0
+                        property string sizeMode: "2x2"
+                        property bool expanded: false
+                    }
                 }
                 property JsonObject liveWallpaper: JsonObject {
                     property bool pauseOnBattery: false // Pause as soon as the charger is out
@@ -564,6 +593,23 @@ Singleton {
                     property bool codexEnabled: true
                     property int tokenLimit: 1000000
                     property int updateInterval: 60
+                }
+
+                property JsonObject stockTicker: JsonObject {
+                    property bool showIcon: true
+                    property bool showTicker: true
+                    property bool showChangePercent: true
+                    property bool scrollToSwitch: true
+                    property bool compactSymbols: true
+                }
+
+                property JsonObject newsTicker: JsonObject {
+                    property bool enable: true
+                    property bool showCategory: true
+                    property bool showTickerBadge: true
+                    property bool rotateHeadlines: true
+                    property int rotateInterval: 10
+                    property int maxWidth: 320
                 }
 
                 property JsonObject dynamicIsland: JsonObject {
@@ -914,6 +960,19 @@ Singleton {
                     property int soundVolume: 100
                     property bool notify: true
                 }
+                property JsonObject news: JsonObject {
+                    property bool enable: false
+                    property string category: "business"
+                    property bool trackStock: true
+                    property bool syncWithStocks: true
+                    property string ticker: "NVDA"
+                    property string provider: "auto"
+                    property int refreshInterval: 3
+                    property int maxItems: 20
+                }
+                property JsonObject phone: JsonObject {
+                    property bool enable: true
+                }
                 property JsonObject media: JsonObject {
                     property bool enable: true
                     property bool artColors: false
@@ -1046,6 +1105,87 @@ Singleton {
 
             property JsonObject hacks: JsonObject {
                 property int arbitraryRaceConditionDelay: 20 // milliseconds
+            }
+
+            property JsonObject phone: JsonObject {
+                property bool kdeconnectEnabled: true
+                property bool remoteCommands: true
+                property bool mirrorNotificationsToDesktop: true
+                property bool showPeripheralCards: true
+                property JsonObject contacts: JsonObject {
+                    property bool enabled: true
+                    property list<string> favoriteIds: []
+                    property bool showAvatars: true
+                    property string sortBy: "first" // "first" | "last"
+                    property bool hideUnnamed: true
+                }
+                property JsonObject scrcpy: JsonObject {
+                    property bool stayAwake: false
+                    property bool turnScreenOff: false
+                    property bool noPowerOn: false
+                    property bool noAudio: false
+                    property bool showTouches: false
+                    property bool fullscreen: false
+                    property bool alwaysOnTop: false
+                    property int maxFps: 0
+                    property string bitRate: "8M"
+                    property int maxSize: 0
+                    property int videoBuffer: 0
+                    property bool useWireless: false
+                    property bool autoWirelessIp: true
+                    property bool pinAdbPort: false
+                    property bool autoResume: true
+                    property string wirelessIp: ""
+                    property string wirelessPort: "5555"
+                    property bool showTerminal: false
+                    property string keyboardMode: "uhid"
+                    property bool clipboardSync: true
+                    property JsonObject recording: JsonObject {
+                        property string folder: ""
+                        property bool withAudio: true
+                    }
+                    property JsonObject embed: JsonObject {
+                        property bool enabled: false
+                        property int keepWarmSeconds: 120
+                    }
+                    property JsonObject appMode: JsonObject {
+                        property bool enabled: true
+                        property bool showAppIcons: true
+                        property string iconShape: "oneui"
+                        property bool flexDisplay: true
+                        property string onSessionEnd: "home"
+                        property bool autoUnlock: true
+                        property int displayWidth: 1280
+                        property int displayHeight: 960
+                        property int density: 160
+                        property bool keepActive: true
+                        property bool systemDecorations: true
+                        property list<string> favoritePackages: []
+                    }
+                }
+                property JsonObject webcam: JsonObject {
+                    property bool enabled: false
+                    property string cameraFacing: "front"
+                    property string resolution: "1280x720"
+                    property int fps: 30
+                    property string bitrate: "4M"
+                    property bool mirrorHorizontally: false
+                    property int rotateDegrees: 0
+                    property string connection: "wifi"
+                    property string wifiIp: ""
+                    property int port: 4747
+                }
+                property JsonObject microphone: JsonObject {
+                    property bool enabled: false
+                    property string connection: "wifi"
+                    property string wifiIp: ""
+                    property int port: 4748
+                    property bool noiseSuppression: false
+                    property bool echoCancellation: false
+                    property bool autoGainControl: false
+                    property int micGain: 100
+                    property bool setAsDefault: false
+                }
             }
 
             property JsonObject workSafety: JsonObject {

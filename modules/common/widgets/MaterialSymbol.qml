@@ -7,6 +7,7 @@ StyledText {
 
     property real iconSize: Appearance?.font.pixelSize.small ?? 16
     property real fill: 0
+    property bool animateChange: false
 
     property real resolvedFill: fill >= 0.5 ? 1.0 : 0.0
 

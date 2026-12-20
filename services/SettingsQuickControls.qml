@@ -187,6 +187,12 @@ Singleton {
         "interface:Left Sidebar/Enable": root.optionSwitch("sidebar.media.enable"),
         "interface:Follow Album Colors": root.optionSwitch("sidebar.media.artColors"),
         "interface:Enable Translator": root.optionSwitch("sidebar.translator.enable"),
+        "interface:Enable Phone": root.optionSwitch("sidebar.phone.enable"),
+        "interface:Enable News": root.optionSwitch("sidebar.news.enable"),
+        "interface:News/Bar ticker": root.toggle(() => News.barIntegrationEnabled, value => News.setBarIntegration(value)),
+        "interface:News/Desktop widget": root.optionSwitch("background.widgets.news.enable"),
+        "interface:News/Stock tracking": root.optionSwitch("sidebar.news.trackStock"),
+        "interface:News/Refresh interval": root.optionSpin("sidebar.news.refreshInterval", 1, 60, 1),
         "interface:Enable Football": root.optionSwitch("sidebar.football.enable"),
         "interface:Football/Alerts": root.optionSwitch("sidebar.football.alerts"),
         "interface:Football/Scope": root.optionSelect("sidebar.football.alertsScope", [

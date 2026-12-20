@@ -11,26 +11,63 @@ import qs.modules.common
 Singleton {
     id: root
 
-    // 10 minute
-    readonly property int fetchInterval: Config.options.bar.weather.fetchInterval * 60 * 1000
+    // Refresh interval in milliseconds (default 10 minutes)
+    readonly property int fetchInterval: Math.max(1, Config.options.bar.weather.fetchInterval) * 60 * 1000
     readonly property string city: Config.options.bar.weather.city
     readonly property bool useUSCS: Config.options.bar.weather.useUSCS
+    readonly property bool autoLocation: Config.options.bar.weather.enableGPS
     property bool gpsActive: Config.options.bar.weather.enableGPS
 
-    onUseUSCSChanged: root.getData()
-    onCityChanged: root.getData()
+    // Multi-provider IP geolocation fallback chain (HTTPS first)
+    readonly property var ipProviders: [
+        { name: "ipwho.is", url: "https://ipwho.is/" },
+        { name: "ipapi.co", url: "https://ipapi.co/json/" },
+        { name: "geojs.io", url: "https://get.geojs.io/v1/ip/geo.json" },
+        { name: "ip-api.com", url: "http://ip-api.com/json/?fields=status,lat,lon,city,countryCode,timezone,offset" }
+    ]
+    property int ipProviderIndex: 0
+    property int ipRequestId: 0
+
+    onUseUSCSChanged: root.fetchWeather()
+    onCityChanged: {
+        if (!root.autoLocation) {
+            root.fetchWeather()
+        }
+    }
+    onAutoLocationChanged: {
+        root.gpsActive = root.autoLocation
+        if (root.autoLocation) {
+            root.startLocationDetection()
+        } else {
+            positionSource.stop()
+            gpsFallbackTimer.stop()
+            locationRetryTimer.stop()
+            root.fetchWeather()
+        }
+    }
 
     property var location: ({
         valid: false,
         lat: 0,
-        lon: 0
+        lon: 0,
+        city: "",
+        countryCode: "",
+        timezone: "",
+        timezoneOffset: null,
+        source: "none" // "gps", "ip", "city", "none"
     })
 
     property var data: ({
         uv: 0,
         humidity: 0,
-        sunrise: 0,
-        sunset: 0,
+        sunrise: "",
+        sunset: "",
+        sunriseUnix: 0,
+        sunsetUnix: 0,
+        lat: null,
+        lon: null,
+        country: "",
+        timezoneOffset: null,
         windDir: 0,
         wCode: 0,
         city: "",
@@ -43,10 +80,40 @@ Singleton {
         lastRefresh: ""
     })
 
+    function isValidCoords(lat, lon) {
+        return Number.isFinite(lat)
+            && Number.isFinite(lon)
+            && Math.abs(lat) <= 90
+            && Math.abs(lon) <= 180
+            && !(lat === 0 && lon === 0)
+    }
+
+    function parseUtcOffsetString(offsetStr) {
+        if (typeof offsetStr !== "string") return null
+        const match = offsetStr.trim().match(/^([+-])(\d{2}):?(\d{2})$/)
+        if (!match) return null
+        const sign = match[1] === "-" ? -1 : 1
+        return sign * (parseInt(match[2], 10) * 3600 + parseInt(match[3], 10) * 60)
+    }
+
+    function formatUnixTime(unix, tzOffsetSec) {
+        if (!unix) return ""
+        const offsetSec = (tzOffsetSec !== undefined && tzOffsetSec !== null && Number.isFinite(Number(tzOffsetSec)))
+            ? Number(tzOffsetSec)
+            : (-new Date().getTimezoneOffset() * 60)
+        const d = new Date((unix + offsetSec) * 1000)
+        let h = d.getUTCHours()
+        const m = d.getUTCMinutes()
+        const period = h >= 12 ? "PM" : "AM"
+        h = h % 12 || 12
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} ${period}`
+    }
+
     function refineData(data) {
         let temp = {}
         const rainMm = data?.rain?.["1h"] || data?.rain?.["3h"] || 0
         const snowMm = data?.snow?.["1h"] || data?.snow?.["3h"] || 0
+        const tzOffset = (data?.timezone !== undefined && data?.timezone !== null) ? Number(data.timezone) : null
 
         temp.description = data?.weather?.[0]?.description || ""
         temp.cr = data?.clouds?.all !== undefined
@@ -54,19 +121,21 @@ Singleton {
             : "0%"
         temp.humidity = (data?.main?.humidity || 0) + "%"
 
-        const fmt = (unix) => new Date(unix * 1000).toLocaleTimeString("en-US", {
-            hour: "numeric",
-            minute: "2-digit",
-            second: "2-digit",
-            hour12: true
-        })
+        temp.sunriseUnix = data?.sys?.sunrise || 0
+        temp.sunsetUnix = data?.sys?.sunset || 0
+        temp.sunrise = temp.sunriseUnix ? root.formatUnixTime(temp.sunriseUnix, tzOffset) : ""
+        temp.sunset = temp.sunsetUnix ? root.formatUnixTime(temp.sunsetUnix, tzOffset) : ""
 
-        temp.sunrise = data?.sys?.sunrise ? fmt(data.sys.sunrise) : "0"
-        temp.sunset  = data?.sys?.sunset  ? fmt(data.sys.sunset)  : "0"
+        const apiLat = data?.coord?.lat !== undefined ? Number(data.coord.lat) : null
+        const apiLon = data?.coord?.lon !== undefined ? Number(data.coord.lon) : null
+        temp.lat = root.isValidCoords(apiLat, apiLon) ? apiLat : (root.location.valid ? root.location.lat : null)
+        temp.lon = root.isValidCoords(apiLat, apiLon) ? apiLon : (root.location.valid ? root.location.lon : null)
+        temp.country = (data?.sys?.country || root.location.countryCode || "").toUpperCase()
+        temp.timezoneOffset = tzOffset !== null ? tzOffset : root.location.timezoneOffset
 
         temp.windDir = data?.wind?.deg || 0
         temp.wCode = data?.weather?.[0]?.id || 0
-        temp.city = data?.name || "City"
+        temp.city = data?.name || root.location.city || root.city || "City"
 
         if (root.useUSCS) {
             temp.wind = (data?.wind?.speed || 0) + " mph"
@@ -88,11 +157,131 @@ Singleton {
         }
 
         temp.lastRefresh = DateTime.time + " • " + DateTime.date
-
         root.data = temp
+
+        // Synchronize location metadata from OpenWeatherMap (especially for manual city mode or GPS country/timezone enrichment)
+        if (!root.autoLocation && root.isValidCoords(apiLat, apiLon)) {
+            root.location = {
+                valid: true,
+                lat: apiLat,
+                lon: apiLon,
+                city: temp.city,
+                countryCode: temp.country,
+                timezone: "",
+                timezoneOffset: temp.timezoneOffset,
+                source: "city"
+            }
+        } else if (root.location.valid && (root.location.countryCode !== temp.country || root.location.timezoneOffset !== temp.timezoneOffset || root.location.city === "")) {
+            root.location = {
+                valid: true,
+                lat: root.location.lat,
+                lon: root.location.lon,
+                city: root.location.city || temp.city,
+                countryCode: temp.country || root.location.countryCode,
+                timezone: root.location.timezone,
+                timezoneOffset: temp.timezoneOffset !== null ? temp.timezoneOffset : root.location.timezoneOffset,
+                source: root.location.source
+            }
+        }
+    }
+
+    function startLocationDetection() {
+        console.info("[WeatherService] Starting automatic location detection.")
+        positionSource.start()
+        // If OS GPS/GeoClue does not deliver a fix quickly, fall back to IP geolocation
+        gpsFallbackTimer.restart()
+    }
+
+    function detectLocationByIp() {
+        if (!root.autoLocation) return
+        root.ipRequestId += 1
+        root.ipProviderIndex = 0
+        ipStepTimer.stop()
+        root.runCurrentIpProvider()
+    }
+
+    function runCurrentIpProvider() {
+        if (root.ipProviderIndex >= root.ipProviders.length) {
+            console.warn("[WeatherService] All IP geolocation providers failed; falling back to configured city.")
+            if (!root.location.valid) {
+                locationRetryTimer.restart()
+            }
+            root.fetchWeather()
+            return
+        }
+
+        const provider = root.ipProviders[root.ipProviderIndex]
+        const reqId = root.ipRequestId
+        ipLocator.activeRequestId = -1
+        ipLocator.running = false
+        ipLocator.activeRequestId = reqId
+        ipLocator.command = ["curl", "-sS", "--max-time", "6", provider.url]
+        ipLocator.running = true
+    }
+
+    function parseIpProviderResponse(providerName, rawText) {
+        const parsed = JSON.parse(rawText)
+        let lat = NaN
+        let lon = NaN
+        let city = ""
+        let countryCode = ""
+        let timezone = ""
+        let timezoneOffset = null
+
+        if (providerName === "ipwho.is") {
+            if (parsed.success !== true) return null
+            lat = Number(parsed.latitude)
+            lon = Number(parsed.longitude)
+            city = parsed.city || ""
+            countryCode = (parsed.country_code || "").toUpperCase()
+            timezone = parsed.timezone?.id || ""
+            timezoneOffset = Number.isFinite(Number(parsed.timezone?.offset)) ? Number(parsed.timezone.offset) : null
+        } else if (providerName === "ipapi.co") {
+            if (parsed.error) return null
+            lat = Number(parsed.latitude)
+            lon = Number(parsed.longitude)
+            city = parsed.city || ""
+            countryCode = (parsed.country_code || "").toUpperCase()
+            timezone = parsed.timezone || ""
+            timezoneOffset = root.parseUtcOffsetString(parsed.utc_offset)
+        } else if (providerName === "geojs.io") {
+            lat = Number(parsed.latitude)
+            lon = Number(parsed.longitude)
+            city = parsed.city || ""
+            countryCode = (parsed.country_code || "").toUpperCase()
+            timezone = parsed.timezone || ""
+        } else if (providerName === "ip-api.com") {
+            if (parsed.status !== "success") return null
+            lat = Number(parsed.lat)
+            lon = Number(parsed.lon)
+            city = parsed.city || ""
+            countryCode = (parsed.countryCode || "").toUpperCase()
+            timezone = parsed.timezone || ""
+            timezoneOffset = Number.isFinite(Number(parsed.offset)) ? Number(parsed.offset) : null
+        }
+
+        if (!root.isValidCoords(lat, lon)) return null
+        return {
+            valid: true,
+            lat: lat,
+            lon: lon,
+            city: city,
+            countryCode: countryCode,
+            timezone: timezone,
+            timezoneOffset: timezoneOffset,
+            source: "ip"
+        }
     }
 
     function getData() {
+        if (root.autoLocation && root.location.source !== "gps") {
+            root.detectLocationByIp()
+        } else {
+            root.fetchWeather()
+        }
+    }
+
+    function fetchWeather() {
         const defaultApiKey = "8b05d62206f459e1d298cbe5844d7d87"
         let apiKey = KeyringStorage.keyringData?.apiKeys?.openweather || defaultApiKey
 
@@ -104,43 +293,105 @@ Singleton {
         let units = root.useUSCS ? "imperial" : "metric"
         let url = "https://api.openweathermap.org/data/2.5/weather?"
 
-        if (root.gpsActive && root.location.valid) {
+        if (root.autoLocation && root.location.valid) {
             url += `lat=${root.location.lat}&lon=${root.location.lon}`
+        } else if (root.city.trim() !== "") {
+            url += `q=${encodeURIComponent(root.city.trim())}`
         } else {
-            url += `q=${formatCityName(root.city)}`
+            return
         }
 
         url += `&units=${units}`
         url += `&appid=${apiKey}`
 
-        let command = `curl -s "${url}"`
-
-        fetcher.command[2] = command
+        fetcher.running = false
+        fetcher.command = ["curl", "-sS", "--max-time", "10", url]
         fetcher.running = true
     }
 
-    function formatCityName(cityName) {
-        return cityName.trim().split(/\s+/).join('+')
+    Component.onCompleted: {
+        if (root.autoLocation) {
+            root.startLocationDetection()
+        } else {
+            root.fetchWeather()
+        }
     }
 
-    Component.onCompleted: {
-        if (!root.gpsActive) return
-        console.info("[WeatherService] Starting GPS service.")
-        positionSource.start()
+    Process {
+        id: ipLocator
+        property int activeRequestId: -1
+        command: []
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (ipLocator.activeRequestId !== root.ipRequestId) return
+
+                const provider = root.ipProviders[root.ipProviderIndex]
+                let detected = null
+
+                if (text.trim().length > 0 && provider) {
+                    try {
+                        detected = root.parseIpProviderResponse(provider.name, text)
+                    } catch (e) {
+                        console.warn("[WeatherService] IP provider parse error (" + provider.name + "):", e.message)
+                    }
+                }
+
+                if (detected) {
+                    locationRetryTimer.stop()
+                    // Keep GPS coordinates if a real GPS fix already arrived
+                    if (root.location.source !== "gps") {
+                        root.location = detected
+                    }
+                    root.fetchWeather()
+                } else {
+                    root.ipProviderIndex += 1
+                    ipStepTimer.restart()
+                }
+            }
+        }
+    }
+
+    Timer {
+        id: ipStepTimer
+        interval: 25
+        repeat: false
+        onTriggered: root.runCurrentIpProvider()
+    }
+
+    Timer {
+        id: gpsFallbackTimer
+        interval: 3500
+        repeat: false
+        onTriggered: {
+            if (root.autoLocation && root.location.source !== "gps") {
+                root.detectLocationByIp()
+            }
+        }
+    }
+
+    Timer {
+        id: locationRetryTimer
+        interval: 30000
+        repeat: false
+        onTriggered: {
+            if (root.autoLocation && !root.location.valid) {
+                root.detectLocationByIp()
+            }
+        }
     }
 
     Process {
         id: fetcher
-        command: ["bash", "-c", ""]
+        command: []
         stdout: StdioCollector {
             onStreamFinished: {
-                if (text.length === 0)
+                if (text.trim().length === 0)
                     return
 
                 try {
                     const parsedData = JSON.parse(text)
 
-                    if (parsedData.cod && parsedData.cod !== 200) {
+                    if (parsedData.cod && Number(parsedData.cod) !== 200) {
                         console.error("[WeatherService] API error:", parsedData.message)
                         return
                     }
@@ -159,31 +410,70 @@ Singleton {
 
         onPositionChanged: {
             if (position.latitudeValid && position.longitudeValid) {
-                root.location.lat = position.coordinate.latitude
-                root.location.lon = position.coordinate.longitude
-                root.location.valid = true
-                root.getData()
-            } else {
-                root.gpsActive = root.location.valid ? true : false
-                console.error("[WeatherService] Failed to get GPS location.")
+                const lat = position.coordinate.latitude
+                const lon = position.coordinate.longitude
+                if (!root.isValidCoords(lat, lon)) return
+
+                const moved = !root.location.valid
+                    || root.location.source !== "gps"
+                    || Math.abs(root.location.lat - lat) > 0.001
+                    || Math.abs(root.location.lon - lon) > 0.001
+
+                gpsFallbackTimer.stop()
+                locationRetryTimer.stop()
+
+                if (moved) {
+                    root.location = {
+                        valid: true,
+                        lat: lat,
+                        lon: lon,
+                        city: root.location.city,
+                        countryCode: root.location.countryCode,
+                        timezone: root.location.timezone,
+                        timezoneOffset: root.location.timezoneOffset,
+                        source: "gps"
+                    }
+                    root.fetchWeather()
+                }
+            } else if (root.autoLocation && !root.location.valid) {
+                console.warn("[WeatherService] GPS coordinates invalid; falling back to IP geolocation.")
+                root.detectLocationByIp()
             }
         }
 
         onValidityChanged: {
             if (!positionSource.valid) {
                 positionSource.stop()
-                root.location.valid = false
-                root.gpsActive = false
-                console.error("[WeatherService] Could not acquire valid GPS backend.")
+                if (root.autoLocation && root.location.source !== "gps") {
+                    console.info("[WeatherService] No GPS backend available; using IP geolocation.")
+                    gpsFallbackTimer.stop()
+                    root.detectLocationByIp()
+                }
             }
         }
     }
 
+    // Periodic weather refresh
     Timer {
-        running: !root.gpsActive
+        id: weatherTimer
+        running: true
         repeat: true
         interval: root.fetchInterval
-        triggeredOnStart: !root.gpsActive
-        onTriggered: root.getData()
+        onTriggered: {
+            if (root.autoLocation && !root.location.valid) {
+                root.detectLocationByIp()
+            } else {
+                root.fetchWeather()
+            }
+        }
+    }
+
+    // Periodically re-check IP location in case the user changed networks, VPN, or traveled
+    Timer {
+        id: ipRefreshTimer
+        running: root.autoLocation && root.location.source !== "gps"
+        repeat: true
+        interval: 30 * 60 * 1000
+        onTriggered: root.detectLocationByIp()
     }
 }

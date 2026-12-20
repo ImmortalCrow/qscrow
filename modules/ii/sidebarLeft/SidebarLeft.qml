@@ -216,10 +216,21 @@ Scope { // Scope
 
             mask: Region {
                 item: panelWindow.animatedEntrance ? fullMaskArea : sidebarLeftBackground
+                Region {
+                    intersection: Intersection.Subtract
+                    x: GlobalStates.policiesPointerHoleActive ? GlobalStates.policiesPointerHole.x : 0
+                    y: GlobalStates.policiesPointerHoleActive ? GlobalStates.policiesPointerHole.y : 0
+                    width: GlobalStates.policiesPointerHoleActive ? GlobalStates.policiesPointerHole.width : 0
+                    height: GlobalStates.policiesPointerHoleActive ? GlobalStates.policiesPointerHole.height : 0
+                }
             }
 
             onVisibleChanged: {
                 if (visible) {
+                    GlobalStates.policiesSurfaceNamespace = "quickshell:sidebarLeft";
+                    GlobalStates.policiesSurfaceScreen = panelWindow.screen?.name ?? "";
+                    GlobalStates.policiesPinned = root.pin;
+                    GlobalStates.policiesDetached = root.detach;
                     GlobalFocusGrab.addDismissable(panelWindow);
                 } else {
                     GlobalFocusGrab.removeDismissable(panelWindow);
@@ -228,6 +239,7 @@ Scope { // Scope
             Connections {
                 target: GlobalFocusGrab
                 function onDismissed() {
+                    if (GlobalStates.policiesHoldOpen > 0) return;
                     panelWindow.hide();
                 }
             }

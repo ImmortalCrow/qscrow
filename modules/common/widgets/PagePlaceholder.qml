@@ -7,6 +7,7 @@ Item {
     id: root
 
     property bool shown: true
+    property bool animateIconOnShow: false
     property real minIconHeight: 0
     property alias icon: shapeWidget.text
     property alias title: widgetNameText.text

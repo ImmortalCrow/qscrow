@@ -378,11 +378,128 @@ ContentPage {
                             onCheckedChanged: { Config.options.sidebar.translator.enable = checked }
                         }
                         ConfigSwitch {
+                            buttonIcon: "newspaper"
+                            text: Translation.tr("Enable News")
+                            checked: Config.options.sidebar.news.enable
+                            onCheckedChanged: { Config.options.sidebar.news.enable = checked }
+                        }
+                    }
+                    RowLayout {
+                        spacing: 8
+                        ConfigSwitch {
+                            buttonIcon: "smartphone"
+                            text: Translation.tr("Enable Phone")
+                            checked: Config.options.sidebar.phone.enable
+                            onCheckedChanged: { Config.options.sidebar.phone.enable = checked }
+                        }
+                        ConfigSwitch {
                             buttonIcon: "sports_soccer"
                             text: Translation.tr("Football")
                             checked: Config.options.sidebar.football.enable
                             onCheckedChanged: { Config.options.sidebar.football.enable = checked }
                         }
+                    }
+                }
+            }
+
+            ContentSubsection {
+                title: Translation.tr("News & Stock Headlines")
+                GroupedList {
+                    ConfigRow {
+                        uniform: true
+                        ConfigSwitch {
+                            id: barNewsTickerSwitch
+                            buttonIcon: "newspaper"
+                            text: Translation.tr("Bar news ticker")
+                            onCheckedChanged: {
+                                if (checked !== News.barIntegrationEnabled) {
+                                    News.setBarIntegration(checked)
+                                }
+                            }
+                            Binding {
+                                target: barNewsTickerSwitch
+                                property: "checked"
+                                value: News.barIntegrationEnabled
+                                restoreMode: Binding.RestoreBinding
+                            }
+                        }
+                        ConfigSwitch {
+                            buttonIcon: "widgets"
+                            text: Translation.tr("Desktop news widget")
+                            checked: Config.options.background.widgets.news.enable
+                            onCheckedChanged: { Config.options.background.widgets.news.enable = checked }
+                        }
+                    }
+                    ConfigRow {
+                        uniform: true
+                        ConfigSwitch {
+                            buttonIcon: "candlestick_chart"
+                            text: Translation.tr("Track stock ticker headlines")
+                            checked: Config.options.sidebar.news.trackStock
+                            onCheckedChanged: { Config.options.sidebar.news.trackStock = checked }
+                        }
+                        ConfigSwitch {
+                            buttonIcon: "sync"
+                            text: Translation.tr("Sync with selected stocks")
+                            checked: Config.options.sidebar.news.syncWithStocks
+                            onCheckedChanged: { Config.options.sidebar.news.syncWithStocks = checked }
+                        }
+                    }
+                    ConfigTextArea {
+                        id: newsTickerField
+                        Layout.fillWidth: true
+                        enabled: !Config.options.sidebar.news.syncWithStocks
+                        buttonIcon: "show_chart"
+                        text: Translation.tr("Manual stock ticker")
+                        description: Config.options.sidebar.news.syncWithStocks
+                            ? Translation.tr("Synced with Stocks widget (%1)").arg(News.trackedTickers.join(", "))
+                            : Translation.tr("Used when stock sync is turned off")
+                        placeholderText: Translation.tr("e.g. NVDA, AAPL, MSFT")
+                        value: Config.options.sidebar.news.ticker
+                        onValueChanged: newsTickerDebounce.restart()
+
+                        Timer {
+                            id: newsTickerDebounce
+                            interval: 500
+                            repeat: false
+                            onTriggered: {
+                                if (Config.options.sidebar.news.syncWithStocks) return
+                                const sym = News.normalizeTicker(newsTickerField.value)
+                                if (sym && sym !== News.configuredTicker) {
+                                    News.setTicker(sym)
+                                }
+                            }
+                        }
+                    }
+                    ConfigComboBox {
+                        Layout.fillWidth: true
+                        buttonIcon: "filter_alt"
+                        text: Translation.tr("Default category")
+                        fieldWidth: 220
+                        fixedWidth: true
+                        model: News.categoryOptions
+                        currentValue: News.category
+                        onSelected: newValue => { News.setCategory(newValue) }
+                    }
+                    ConfigComboBox {
+                        Layout.fillWidth: true
+                        buttonIcon: "rss_feed"
+                        text: Translation.tr("News provider")
+                        description: Translation.tr("Uses FINNHUB_API_KEY, NEWSAPI_KEY, or GNEWS_API_KEY env/keyring when set; falls back to public RSS/Yahoo")
+                        fieldWidth: 220
+                        fixedWidth: true
+                        model: News.providerOptions
+                        currentValue: Config.options.sidebar.news.provider
+                        onSelected: newValue => { Config.options.sidebar.news.provider = newValue }
+                    }
+                    ConfigSpinBox {
+                        icon: "schedule"
+                        text: Translation.tr("Refresh interval (min)")
+                        value: Config.options.sidebar.news.refreshInterval
+                        from: 1
+                        to: 60
+                        stepSize: 1
+                        onValueChanged: { Config.options.sidebar.news.refreshInterval = value }
                     }
                 }
             }

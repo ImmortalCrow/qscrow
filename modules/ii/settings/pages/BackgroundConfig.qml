@@ -1470,6 +1470,18 @@ ContentPage {
                             name: Translation.tr("Sticker"),
                             enabled: Config.options.background.widgets.sticker.enable
                         },
+                        {
+                            icon: "candlestick_chart",
+                            key: "stocks",
+                            name: Translation.tr("Stocks"),
+                            enabled: Config.options.background.widgets.stocks.enable
+                        },
+                        {
+                            icon: "newspaper",
+                            key: "news",
+                            name: Translation.tr("News"),
+                            enabled: Config.options.background.widgets.news.enable
+                        },
                         
                     ]
                     delegate: Rectangle {
@@ -1521,6 +1533,10 @@ ContentPage {
                                             Config.options.background.widgets.timers.enable = checked
                                         else if (modelData.icon === "sticker")
                                             Config.options.background.widgets.sticker.enable = checked
+                                        else if (modelData.icon === "candlestick_chart")
+                                            Config.options.background.widgets.stocks.enable = checked
+                                        else if (modelData.icon === "newspaper")
+                                            Config.options.background.widgets.news.enable = checked
                                     }
                                 }
                             }

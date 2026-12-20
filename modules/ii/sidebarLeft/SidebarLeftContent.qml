@@ -1,3 +1,4 @@
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -5,6 +6,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell.Widgets
+import "./phone"
 
 Item {
     id: root
@@ -17,11 +19,15 @@ Item {
     property bool animeCloset: Config.options.policies.weeb === 2
     property bool mediaEnabled: Config.options.sidebar.media.enable
     property bool footballEnabled: Config.options.sidebar.football.enable
+    property bool newsEnabled: Config.options.sidebar.news.enable
+    property bool phoneEnabled: Config.options.sidebar.phone.enable
 
     readonly property var featurePages: [
         ...(root.aiChatEnabled ? [{"key": "ai", "icon": "neurology", "name": Translation.tr("Intelligence")}] : []),
         ...(root.translatorEnabled ? [{"key": "translator", "icon": "translate", "name": Translation.tr("Translator")}] : []),
         ...(root.mediaEnabled ? [{"key": "media", "icon": "music_note", "name": Translation.tr("Media")}] : []),
+        ...(root.phoneEnabled ? [{"key": "phone", "icon": "smartphone", "name": Translation.tr("Phone")}] : []),
+        ...(root.newsEnabled ? [{"key": "news", "icon": "newspaper", "name": Translation.tr("News")}] : []),
         ...(root.footballEnabled ? [{"key": "sports", "icon": "sports", "name": Translation.tr("Sports")}] : []),
         ...((root.animeEnabled && !root.animeCloset) ? [{"key": "anime", "icon": "bookmark_heart", "name": Translation.tr("Anime")}] : [])
     ]
@@ -31,7 +37,7 @@ Item {
     readonly property var currentPage: root.featurePages.find(page => page.key === root.currentKey) ?? null
     property bool restored: false
     property int direction: 1
-    readonly property bool glassPage: ["media", "sports", "ai", "anime", "translator"].includes(root.currentKey)
+    readonly property bool glassPage: ["media", "news", "sports", "ai", "anime", "translator"].includes(root.currentKey)
 
     function goTo(key) {
         if (root.pageKeys.indexOf(key) < 0) key = "home"
@@ -58,6 +64,22 @@ Item {
 
     onPageKeysChanged: {
         if (root.restored && root.pageKeys.indexOf(root.currentKey) < 0) root.currentKey = "home"
+    }
+
+    Connections {
+        target: News
+        function onOpenSidebarRequested() {
+            if (root.newsEnabled) root.goTo("news")
+        }
+    }
+
+    Connections {
+        target: GlobalStates
+        function onPhoneRequestSubPageChanged() {
+            if (root.phoneEnabled && String(GlobalStates.phoneRequestSubPage || "").length > 0) {
+                root.goTo("phone")
+            }
+        }
     }
 
     Keys.onPressed: (event) => {
@@ -148,7 +170,7 @@ Item {
 
             WindowGlass {
                 anchors.fill: parent
-                glassEnabled: root.currentKey === "sports" || root.currentKey === "ai" || root.currentKey === "anime" || root.currentKey === "translator"
+                glassEnabled: root.currentKey === "sports" || root.currentKey === "news" || root.currentKey === "ai" || root.currentKey === "anime" || root.currentKey === "translator"
                 cardRadius: pagesBox.radius
             }
 
@@ -208,6 +230,8 @@ Item {
                 PageSlot { pageKey: "ai"; enabledPage: root.aiChatEnabled; page: aiChat }
                 PageSlot { pageKey: "translator"; enabledPage: root.translatorEnabled; page: translator }
                 PageSlot { pageKey: "media"; enabledPage: root.mediaEnabled; page: media }
+                PageSlot { pageKey: "phone"; enabledPage: root.phoneEnabled; page: phone }
+                PageSlot { pageKey: "news"; enabledPage: root.newsEnabled; page: news }
                 PageSlot { pageKey: "sports"; enabledPage: root.footballEnabled; page: football }
                 PageSlot { pageKey: "anime"; enabledPage: root.animeEnabled && !root.animeCloset; page: anime }
             }
@@ -231,6 +255,14 @@ Item {
         Component {
             id: media
             SidebarPlayerControl {}
+        }
+        Component {
+            id: phone
+            Phone {}
+        }
+        Component {
+            id: news
+            NewsPage {}
         }
         Component {
             id: football

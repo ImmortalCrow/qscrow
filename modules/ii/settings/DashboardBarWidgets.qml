@@ -28,7 +28,9 @@ QtObject {
         { id: "launcherButton", name: Translation.tr("Launcher Button"), icon: "search" },
         { id: "dynamicIsland", name: Translation.tr("Dynamic Island"), icon: "nest_wifi_pro" },
         { id: "aiUsage", name: Translation.tr("AI Usage"), icon: "neurology" },
-        { id: "avatar", name: Translation.tr("Avatar"), icon: "account_circle" }
+        { id: "avatar", name: Translation.tr("Avatar"), icon: "account_circle" },
+        { id: "stockTicker", name: Translation.tr("Stock Ticker"), icon: "candlestick_chart" },
+        { id: "newsTicker", name: Translation.tr("News Ticker"), icon: "newspaper" }
     ]
 
     function byId(id) {

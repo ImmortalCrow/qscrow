@@ -49,6 +49,7 @@ ShellRoot {
         Cliphist.refresh()
         Wallpapers.load()
         Football.load()
+        News.load()
         Updates.load()
         LyricsService.restartLyrics()
     }

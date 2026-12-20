@@ -41,6 +41,8 @@ ContentPage {
         { id: "dynamicIsland",     name: Translation.tr("Dynamic Island"),     icon: "nest_wifi_pro" },
         { id: "aiUsage",           name: Translation.tr("AI Usage"),           icon: "neurology" },
         { id: "avatar",            name: Translation.tr("Avatar"),             icon: "account_circle" },
+        { id: "stockTicker",       name: Translation.tr("Stock Ticker"),       icon: "candlestick_chart" },
+        { id: "newsTicker",        name: Translation.tr("News Ticker"),        icon: "newspaper" },
     ]
 
     function availableFor(section) {
@@ -87,7 +89,9 @@ ContentPage {
         workspaces: Translation.tr("Workspaces"),
         resources: Translation.tr("Resources"),
         media: Translation.tr("Media"),
-        aiUsage: Translation.tr("AI Usage")
+        aiUsage: Translation.tr("AI Usage"),
+        stockTicker: Translation.tr("Stock Ticker"),
+        newsTicker: Translation.tr("News Ticker")
     })
 
     function openWidgetSettings(id) {
@@ -872,6 +876,232 @@ ContentPage {
                     text: Translation.tr("Codex")
                     checked: Config.options.bar.aiUsage.codexEnabled
                     onCheckedChanged: Config.options.bar.aiUsage.codexEnabled = checked
+                }
+            }
+        }
+
+        ContentSection {
+            icon: "candlestick_chart"
+            shape: MaterialShape.Shape.Cookie7Sided
+            title: Translation.tr("Stock Ticker")
+            visible: page.isUsed("stockTicker")
+
+            GroupedList {
+                ConfigTextArea {
+                    id: stockSymbolField
+                    Layout.fillWidth: true
+                    buttonIcon: "show_chart"
+                    text: Translation.tr("Active tickers (up to 3)")
+                    description: Translation.tr("Separate up to 3 symbols with commas, then press Enter or click Apply")
+                    placeholderText: Translation.tr("e.g. NVDA, NVDAB-USD, BTC-USD")
+                    confirmButtonVisible: true
+
+                    function applyStockSymbols() {
+                        const nextStr = stockSymbolField.value.trim()
+                        if (!nextStr) {
+                            stockSymbolField.value = Stocks.selectedSymbols.join(", ")
+                            return
+                        }
+                        Stocks.setSelectedSymbols(nextStr)
+                        stockSymbolField.value = Stocks.selectedSymbols.join(", ")
+                    }
+
+                    Component.onCompleted: stockSymbolField.value = Stocks.selectedSymbols.join(", ")
+                    onConfirmClicked: stockSymbolField.applyStockSymbols()
+
+                    Connections {
+                        target: stockSymbolField.textArea
+                        function onActiveFocusChanged() {
+                            if (!stockSymbolField.textArea.activeFocus) {
+                                stockSymbolField.applyStockSymbols()
+                            }
+                        }
+                    }
+
+                    Connections {
+                        target: Stocks
+                        function onSelectedSymbolsChanged() {
+                            if (!stockSymbolField.textArea.activeFocus) {
+                                stockSymbolField.value = Stocks.selectedSymbols.join(", ")
+                            }
+                        }
+                    }
+                }
+                ColumnLayout {
+                    id: stockQuickPick
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 8
+                    Layout.rightMargin: 8
+                    spacing: 8
+
+                    readonly property var quickOptions: {
+                        const list = []
+                        const add = (sym) => {
+                            const s = Stocks.normalizeSymbol(sym)
+                            if (s && !list.includes(s)) list.push(s)
+                        }
+                        for (let i = 0; i < Stocks.selectedSymbols.length; i++) add(Stocks.selectedSymbols[i])
+                        for (let i = 0; i < Stocks.watchlist.length; i++) add(Stocks.watchlist[i])
+                        for (let i = 0; i < Stocks.popularPresets.length; i++) {
+                            add(Stocks.popularPresets[i].symbol)
+                            if (list.length >= 14) break
+                        }
+                        return list
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        MaterialSymbol {
+                            text: "keep"
+                            iconSize: Appearance.font.pixelSize.larger
+                            color: Appearance.colors.colPrimary
+                        }
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: Translation.tr("Pinned stocks (%1/3)").arg(Stocks.selectedSymbols.length)
+                            color: Appearance.colors.colOnSecondaryContainer
+                        }
+                        StyledText {
+                            text: Translation.tr("Click to pin or unpin")
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: Appearance.colors.colSubtext
+                        }
+                    }
+
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Repeater {
+                            model: stockQuickPick.quickOptions
+                            delegate: Rectangle {
+                                id: stockChip
+                                required property string modelData
+                                readonly property bool selected: Stocks.isSelected(modelData)
+
+                                implicitWidth: stockChipRow.implicitWidth + 16
+                                implicitHeight: 30
+                                radius: Appearance.rounding.full
+                                color: selected
+                                    ? Appearance.colors.colPrimary
+                                    : (stockChipMouse.containsMouse ? Appearance.colors.colLayer2Hover : Appearance.colors.colLayer2)
+
+                                Behavior on color { ColorAnimation { duration: 120 } }
+
+                                RowLayout {
+                                    id: stockChipRow
+                                    anchors.centerIn: parent
+                                    spacing: 5
+
+                                    MaterialSymbol {
+                                        text: stockChip.selected ? "check" : "keep"
+                                        iconSize: 14
+                                        color: stockChip.selected ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
+                                    }
+
+                                    StyledText {
+                                        text: stockChip.modelData
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        font.weight: stockChip.selected ? Font.Bold : Font.Medium
+                                        color: stockChip.selected ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer2
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: stockChipMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: Stocks.toggleSelectedSymbol(stockChip.modelData)
+                                }
+                            }
+                        }
+                    }
+                }
+                ConfigSwitch {
+                    buttonIcon: "trending_up"
+                    text: Translation.tr("Show trend icon")
+                    checked: Config.options.bar.stockTicker.showIcon
+                    onCheckedChanged: Config.options.bar.stockTicker.showIcon = checked
+                }
+                ConfigSwitch {
+                    buttonIcon: "label"
+                    text: Translation.tr("Show ticker symbol")
+                    checked: Config.options.bar.stockTicker.showTicker
+                    onCheckedChanged: Config.options.bar.stockTicker.showTicker = checked
+                }
+                ConfigSwitch {
+                    buttonIcon: "short_text"
+                    text: Translation.tr("Compact ticker names")
+                    checked: Config.options.bar.stockTicker.compactSymbols
+                    onCheckedChanged: Config.options.bar.stockTicker.compactSymbols = checked
+                }
+                ConfigSwitch {
+                    buttonIcon: "percent"
+                    text: Translation.tr("Show percent change")
+                    checked: Config.options.bar.stockTicker.showChangePercent
+                    onCheckedChanged: Config.options.bar.stockTicker.showChangePercent = checked
+                }
+                ConfigSwitch {
+                    buttonIcon: "swap_vert"
+                    text: Translation.tr("Scroll to switch stocks")
+                    checked: Config.options.bar.stockTicker.scrollToSwitch
+                    onCheckedChanged: Config.options.bar.stockTicker.scrollToSwitch = checked
+                }
+            }
+        }
+
+        ContentSection {
+            icon: "newspaper"
+            shape: MaterialShape.Shape.Puffy
+            title: Translation.tr("News Ticker")
+            visible: page.isUsed("newsTicker")
+
+            GroupedList {
+                ConfigSwitch {
+                    buttonIcon: "check"
+                    text: Translation.tr("Show news ticker in bar")
+                    checked: Config.options.bar.newsTicker.enable
+                    onCheckedChanged: Config.options.bar.newsTicker.enable = checked
+                }
+                ConfigSwitch {
+                    buttonIcon: "filter_alt"
+                    text: Translation.tr("Show category badge")
+                    checked: Config.options.bar.newsTicker.showCategory
+                    onCheckedChanged: Config.options.bar.newsTicker.showCategory = checked
+                }
+                ConfigSwitch {
+                    buttonIcon: "candlestick_chart"
+                    text: Translation.tr("Show tracked stock badge")
+                    checked: Config.options.bar.newsTicker.showTickerBadge
+                    onCheckedChanged: Config.options.bar.newsTicker.showTickerBadge = checked
+                }
+                ConfigSwitch {
+                    buttonIcon: "autorenew"
+                    text: Translation.tr("Rotate headlines")
+                    checked: Config.options.bar.newsTicker.rotateHeadlines
+                    onCheckedChanged: Config.options.bar.newsTicker.rotateHeadlines = checked
+                }
+                ConfigSpinBox {
+                    icon: "av_timer"
+                    enabled: Config.options.bar.newsTicker.rotateHeadlines
+                    text: Translation.tr("Rotation interval (s)")
+                    value: Config.options.bar.newsTicker.rotateInterval
+                    from: 4
+                    to: 120
+                    stepSize: 2
+                    onValueChanged: Config.options.bar.newsTicker.rotateInterval = value
+                }
+                ConfigSpinBox {
+                    icon: "width"
+                    text: Translation.tr("Max ticker width")
+                    value: Config.options.bar.newsTicker.maxWidth
+                    from: 140
+                    to: 560
+                    stepSize: 10
+                    onValueChanged: Config.options.bar.newsTicker.maxWidth = value
                 }
             }
         }

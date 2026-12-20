@@ -30,6 +30,8 @@ Item {
         case "ai": return { shape: MaterialShape.Shape.Cookie9Sided, container: Appearance.colors.colTertiaryContainer, onContainer: Appearance.colors.colOnTertiaryContainer, accent: Appearance.colors.colTertiary, onAccent: Appearance.colors.colOnTertiary };
         case "translator": return { shape: MaterialShape.Shape.Clover4Leaf, container: Appearance.colors.colSecondaryContainer, onContainer: Appearance.colors.colOnSecondaryContainer, accent: Appearance.colors.colSecondary, onAccent: Appearance.colors.colOnSecondary };
         case "media": return { shape: MaterialShape.Shape.Sunny, container: Appearance.colors.colPrimaryContainer, onContainer: Appearance.colors.colOnPrimaryContainer, accent: Appearance.colors.colPrimary, onAccent: Appearance.colors.colOnPrimary };
+        case "phone": return { shape: MaterialShape.Shape.Gem, container: Appearance.colors.colPrimaryContainer, onContainer: Appearance.colors.colOnPrimaryContainer, accent: Appearance.colors.colPrimary, onAccent: Appearance.colors.colOnPrimary };
+        case "news": return { shape: MaterialShape.Shape.Puffy, container: Appearance.colors.colSecondaryContainer, onContainer: Appearance.colors.colOnSecondaryContainer, accent: Appearance.colors.colSecondary, onAccent: Appearance.colors.colOnSecondary };
         case "sports": return { shape: MaterialShape.Shape.Flower, container: Appearance.colors.colTertiaryContainer, onContainer: Appearance.colors.colOnTertiaryContainer, accent: Appearance.colors.colTertiary, onAccent: Appearance.colors.colOnTertiary };
         default: return { shape: MaterialShape.Shape.Cookie6Sided, container: Appearance.colors.colSecondaryContainer, onContainer: Appearance.colors.colOnSecondaryContainer, accent: Appearance.colors.colSecondary, onAccent: Appearance.colors.colOnSecondary };
         }
@@ -46,6 +48,17 @@ Item {
             return Translation.tr("Translate text");
         case "media":
             return root.player ? `${root.player.trackTitle || Translation.tr("Unknown Title")} · ${root.player.trackArtist || Translation.tr("Unknown Artist")}` : Translation.tr("Nothing playing");
+        case "phone": {
+            const dev = KdeConnectService.activeDevice;
+            if (!dev) return Translation.tr("Link via KDE Connect");
+            const charge = dev.charge >= 0 ? ` · ${dev.charge}%` : "";
+            return `${KdeConnectService.activeDeviceDisplayName}${charge}`;
+        }
+        case "news": {
+            const cat = News.categoryMeta(News.category).name;
+            if (News.latestHeadline) return News.trackStock ? `${News.ticker} · ${News.latestHeadline.title}` : `${cat} · ${News.latestHeadline.title}`;
+            return News.trackStock ? `${cat} · ${News.ticker}` : cat;
+        }
         case "sports":
             if (root.liveMatches.length > 0) return Translation.tr("%1 live now").arg(root.liveMatches.length);
             if (root.nextMatch) return `${root.nextMatch.home.name} – ${root.nextMatch.away.name} · ${Qt.formatDateTime(new Date(root.nextMatch.date), "ddd HH:mm")}`;
@@ -59,6 +72,8 @@ Item {
 
     function isLive(key) {
         if (key === "media") return root.player?.isPlaying ?? false;
+        if (key === "phone") return KdeConnectService.activeReachable;
+        if (key === "news") return News.trackStock && News.tickerHeadlines.length > 0 && !News.offline;
         if (key === "sports") return root.liveMatches.length > 0;
         return false;
     }
