@@ -1,13 +1,10 @@
-
-
-
-
 <div align="center">
 
-# 💠 end4-pC
+# 💠 qscrow
 
-**[illogical-impulse](https://github.com/end-4/dots-hyprland)（作者：[@end-4](https://github.com/end-4)）の個人フォーク**
-**pctrade** がカスタマイズおよびメンテナンス
+**[pctrade/end4-pC](https://github.com/pctrade/end4-pC) をベースにしたカスタム Quickshell 設定**  
+*（[end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) / illogical-impulse のフォーク派生）*  
+**[@ImmortalCrow](https://github.com/ImmortalCrow)** がカスタマイズおよびメンテナンス
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
@@ -23,11 +20,10 @@
   </a>
 </p>
 
-</div>
-
 ---
 
 ## 📸 スクリーンショット
+
 <div align="center">
 
 | 🎵 歌詞 | 🖼️ オンライン壁紙 |
@@ -42,15 +38,56 @@
 
 ---
 
+## ✨ カスタム機能
+
+`qscrow` は [pctrade/end4-pC](https://github.com/pctrade/end4-pC) の上に 4 つの統合機能を追加しています：
+
+### 🕌 天気の自動位置情報取得とイスラム礼拝時刻
+
+- **機能内容：** GPS/GeoClue が利用できない場合に、HTTPS 優先の自動 IP 位置情報フォールバックチェーン（`ipwho.is` → `ipapi.co` → `geojs.io` → `ip-api.com`、30 分ごとに更新）で都市・国・座標・タイムゾーンを自動補完します。さらに **AlAdhan API** による毎日のイスラム礼拝時刻（`Fajr`、`Sunrise`、`Dhuhr`、`Asr`、`Maghrib`、`Isha`）を追加し、20 カ国以上の地域別計算方式の自動選択、**オフライン天文学計算フォールバック**、5 分前リマインダー付きの次の礼拝カウントダウン、12 時間/24 時間表記、音声アラート（freedesktop サウンドテーマ、合成フォールバック音、またはカスタム音声ファイル）に対応します。
+- **配置場所：** バーの **Weather** ポップアップ（現在地バッジ、次の礼拝カウントダウン、6 チップの礼拝時刻グリッド）。自動位置情報・手動都市・単位は **Settings → Services → Weather** で設定できます。
+- **依存関係と API 備考：** **追加の API キーは不要**（IP 位置情報と AlAdhan はキー不要で、天文学計算はオフラインでも動作）。`QtPositioning`（任意の GPS）、`curl`、音声アラート用に `pw-play` / `paplay` / `ffplay` を使用します。
+
+### 📈 リアルタイム株価ティッカーとデスクトップ株価ウィジェット
+
+- **機能内容：** **Yahoo Finance**（WebSocket および REST）と **Binance Spot/Alpha**（**DexScreener** フォールバック付き）を利用し、株式・ETF・暗号資産・Binance Alpha/bStocks のリアルタイム気配値とインタラクティブな履歴チャート（`1D`、`5D`、`1M`、`6M`、`1Y`、ホバー時のクロスヘア付き）を表示します。最大 **3 つのアクティブ銘柄**のピン留め、カスタマイズ可能なウォッチリスト、人気プリセット、インライン銘柄検索に対応します。
+- **配置場所：**
+  - **バー：** `Stock Ticker` ウィジェット（トレンドアイコン、短縮/フルシンボル、騰落率、マウスホイールによるウォッチリスト切替）およびインタラクティブチャート＆切替ポップアップ。
+  - **デスクトップ：** サイズ変更可能な `Stocks` ウィジェット（`1x1`、`1x2`、`2x2`、`2x3` のスナップサイズ）、インタラクティブチャートとインライン検索付き。
+  - **設定：** **Bar → Bar layout** でバーに追加し、**Bar → Stock Ticker** でカスタマイズ、**Desktop → Desktop widgets** でデスクトップカードのオン/オフを切り替えられます。
+- **依存関係と API 備考：** **API キー不要**（公開フィードを使用）。リアルタイムストリーミング用に `QtWebSockets` と `curl` が必要です。
+
+### 📰 ニュースと銘柄ヘッドライン
+
+- **機能内容：** 10 カテゴリー（`Business`、`Markets`、`Tech`、`Health`、`Selected Stocks`、`Top`、`World`、`Science`、`Sports`、`Entertainment`）のヘッドラインに加え、ピン留めした `Stocks` 銘柄（またはカスタム銘柄）と自動同期する複数銘柄ニュースを集約します。Python 製フェッチャー（`scripts/news/news.py`）によりローカルディスクキャッシュ（`~/.cache/quickshell/news`）、プロバイダー別 HTTP 429 レート制限バックオフ、オフライン/キャッシュフォールバックを備えています。
+- **配置場所：**
+  - **左サイドバー：** `News` タブ（カテゴリーチップ、追跡銘柄のリアルタイム株価＆ヘッドラインカード、即時検索フィルター、オフライン/レート制限インジケーター）。
+  - **バー：** カテゴリーおよび銘柄バッジとインタラクティブポップアップを備えた `News Ticker` ローテーションヘッドラインウィジェット。
+  - **デスクトップ：** サイズ変更可能な `News` ウィジェット（`1x2`、`1x3`、`2x2`、`2x3`、`3x3` レイアウト）。
+  - **設定：** **Interface → Left Sidebar** でサイドバータブを有効化し、**Interface → News** でプロバイダー/カテゴリー/銘柄同期やバー・デスクトップ表示を設定、**Bar → News Ticker** でローテーション速度や幅を調整できます（配置は **Bar → Bar layout** および **Desktop → Desktop widgets**）。
+- **依存関係と API 備考：** 公開 RSS フィード（Google News、CNBC、BBC、NPR、ESPN）、Yahoo Finance、Hacker News により **API キーなしでそのまま動作**します。任意で **Finnhub**、**NewsAPI**、**GNews** のキーを環境変数（`FINNHUB_API_KEY`、`NEWSAPI_KEY` / `NEWS_API_KEY`、`GNEWS_API_KEY`）またはシェルのキーリング（`KeyringStorage`）に設定可能です。Python 3 標準ライブラリのみ（`python3`）を使用します。
+
+### 📱 スマートフォン連携（KDE Connect、scrcpy ミラーリング/アプリ、DroidCam）
+
+- **機能内容：** [P3DROVFX/ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx) を参考に Android デバイス制御をシェルへ統合します。**KDE Connect**（返信/消去・デスクトップミラー対応のグループ通知、スマホ MPRIS メディア操作、低バッテリー通知付きバッテリー表示、連絡先同期と SMS、端末呼び出し、URL/テキスト送信、ドラッグ＆ドロップファイル共有、SFTP ブラウズ、スマホからシェル操作を呼び出す Run Commands）と **ADB / `scrcpy`**（mDNS 自動検出と任意のポート `5555` 固定に対応した有線/無線 ADB、単体画面ミラーリング＆録画、APK アイコン抽出対応の仮想ディスプレイ Android アプリランチャー、リモートキーボード入力）を備えます。さらに **DroidCam** ウェブカメラ（`v4l2loopback`）と PipeWire/PulseAudio スマホマイク入力用の補助スクリプト・サービススタブも同梱されています（DroidCam 未導入時のバックグラウンドポーリングや音声シンク低下を避けるため、Webcam と Mic のサイドバーサブページはデフォルトで無効）。
+- **配置場所：** **Left Sidebar → Phone** タブ（デバイスヘッダー、クイックアクション、メディアカード、通知、画面ミラー/録画/無線 ADB フッターに加え、スライドオーバー式の **Contacts**、**Android Apps**、**scrcpy**、**Keyboard**、**Settings**、**Missing Dependencies** インストールガイド）。**Settings → Interface → Left Sidebar → Phone** で有効化できます。
+- **依存関係：**
+  - **KDE Connect：** `kdeconnect`（`kdeconnect-cli`）、Python `PyGObject`（`gi`）、`qdbus6` または `busctl`、`notify-send`。
+  - **ミラーリング・アプリ・無線 ADB：** `adb`、`scrcpy`、`wl-copy`、および任意の `avahi`（無線検出用 `avahi-browse`）と `pyaxmlparser` / `Pillow`（APK アイコン抽出）。
+  - **任意の DroidCam スクリプト（UI ではデフォルト無効）：** `droidcam-cli`、`v4l2loopback`、`pactl` / `wpctl`。
+
+---
+
 ## 🎨 コミュニティプリセット
 
 デスクトップ全体をワンボタンで共有したり、他の人のプリセットをすぐに試したりできます。
 
-**[end4-pCpresets](https://github.com/pctrade/end4-pCpresets)** はこのシェル用のコミュニティギャラリーです。**Dashboard → Presets** を開き、プリセットを選んで **Download** で試すか、**Install** で保存します。自分のプリセットを共有するには **Upload** を押してスクリーンショットを選び、プルリクエストで送るだけです。git は不要です。
+**[end4-pCpresets](https://github.com/pctrade/end4-pCpresets)** はこのシェルと互換性のある上流コミュニティギャラリーです。**Dashboard → Presets** を開き、プリセットを選んで **Download** で試すか、**Install** で保存します。自分のプリセットを共有するには **Upload** を押してスクリーンショットを選ぶだけでワンクリック送信できます。初回はターミナルが開き、[GitHub CLI](https://cli.github.com)（`gh`）のインストールとサインインを行います（1 分ほどかかります）。スキップした場合は、フォルダーをドラッグして投稿できる GitHub ページが開きます。気が変わったら **Remove from gallery** で自分のプリセットを取り下げられます。
 
-- 🔒 **プライバシー重視:** あなたのデータは一切収集されません。シェルは GitHub の公開ファイルを読み込むだけです。
-- 🧹 **クリーンなエクスポート:** 共有前に個人のパス、キー、コマンドが取り除かれます。
-- ✅ **すべてのプリセットは自動チェック**され、手作業でマージされます。
+- 🔒 **プライバシー重視：** あなたのデータは一切収集されません。シェルは GitHub の公開ファイルを読み込むだけです。
+- 🧹 **クリーンなエクスポート：** 共有前に個人のパス、キー、コマンドが取り除かれます。
+- ✅ **すべてのプリセットは自動チェック**されます。初回投稿者は手作業でレビューされ、信頼された投稿者はチェック通過後に自動でマージされます。
+- 👤 **自分のものは自分のまま：** 共有したプリセットを変更・削除できるのは投稿者本人だけです。
 
 [ギャラリーを見る](https://github.com/pctrade/end4-pCpresets) · [共有の方法](https://github.com/pctrade/end4-pCpresets#share-your-preset)
 
@@ -59,12 +96,21 @@
 ## ⚡ インストール
 
 > [!NOTE]
-> このフォークは独自の設定フォルダーを個別に管理するため、既存の設定を上書きまたは変更することは**ありません**。ただし、[illogical-impulse](https://github.com/end-4/dots-hyprland) がインストールされ、実行中である必要があります。
+> `qscrow` は独自の設定フォルダー（`~/.config/quickshell/qscrow`）を個別に管理するため、既存の設定を上書きまたは変更することは**ありません**。ただし、[illogical-impulse](https://github.com/end-4/dots-hyprland) がインストールされ、実行中である必要があります。
 
 ```bash
 cd ~/.config/quickshell/
-git clone https://github.com/pctrade/end4-pC.git
-killall qs 2>/dev/null; qs -c end4-pC > /dev/null 2>&1 & disown
+git clone https://github.com/ImmortalCrow/qscrow.git
+killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
+```
+
+### 🔄 ローカルクローンからの同期（任意）
+
+`~/.config/quickshell/` とは別の場所でリポジトリを管理している場合は、同梱の同期スクリプトで `~/.config/quickshell/qscrow` へクリーンに反映できます（`.git/` と Python バイトコードキャッシュは除外されます）：
+
+```bash
+./scripts/sync-quickshell.sh --dry-run  # 変更内容をプレビュー
+./scripts/sync-quickshell.sh            # ~/.config/quickshell/qscrow へ同期
 ```
 
 ### 🔧 デフォルトのシェルに設定する（任意）
@@ -84,7 +130,7 @@ hl.env("qsConfig", "ii")
 以下のように変更します。
 
 ```lua
-hl.env("qsConfig", "end4-pC")
+hl.env("qsConfig", "qscrow")
 ```
 
 > [!TIP]
@@ -102,13 +148,30 @@ hl.bind("SUPER + escape", hl.dsp.global("quickshell:settingsToggle"), {descripti
 
 > **注意：** 設定は通常のウィンドウではなくオーバーレイパネルであるため、`Super + Q` では閉じられません。同じキーバインドで切り替えるか、`Escape` を押してください。
 
+---
+
+## ❓ FAQ
+
+### キーバインドを確認するには？
+
+ランチャー（`SUPER`）を開いて `<` と入力すると、設定済みのキーバインド一覧が表示されます。
+
+### 設定パネルに検索バーがないのはなぜですか？
+
+ランチャーがその役割を担っているため不要です。ランチャー（`SUPER`）を開いて探したい語句（例：`wallpaper`、`bar`、`blur`）を入力すると、設定ページ名やセクションのキーワードに一致し、目的の設定ページへ直接ジャンプできます。
+
+---
+
 ## 🙏 クレジット
 
 このプロジェクトを実現してくださった皆さまに心から感謝します。
 
+- **[@pctrade](https://github.com/pctrade)** — `qscrow` のベースとなった illogical-impulse フォーク [end4-pC](https://github.com/pctrade/end4-pC) を作成 🙌
 - **[@end-4](https://github.com/end-4)** — オリジナルの [dots-hyprland](https://github.com/end-4/dots-hyprland) / illogical-impulse シェルを作成。この dotfiles プロジェクトはまさに傑作です 🫡
+- **[@P3DROVFX](https://github.com/P3DROVFX)** — スマートフォン連携機能の参考にした [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx) を公開 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — 天気ウィジェットの実現に必要な天気 API 連携を提供 🙌
-- **[@StarS2112](https://github.com/StarS2112)** — このフォークを紹介 🙌
+- **[@StarS2112](https://github.com/StarS2112)** — `end4-pC` を紹介 🙌
+- **[@simeulinuxkaliaiwr](https://github.com/simeulinuxkaliaiwr)** — シェーダートランジションを提供 🎨
 
 ---
 

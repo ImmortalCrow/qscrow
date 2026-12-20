@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 PREFIX = "ii-"
-IPC = "qs -c end4-pC ipc call"
+IPC = "qs -c qscrow ipc call"
 
 COMMANDS = {
     "ii-mirror": ("Mirror the phone on the PC", f"{IPC} phone mirrorWindow"),

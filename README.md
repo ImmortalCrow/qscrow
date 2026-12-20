@@ -1,13 +1,10 @@
-
-
-
-
 <div align="center">
 
-# 💠 end4-pC
+# 💠 qscrow
 
-**A personal fork of [illogical-impulse](https://github.com/end-4/dots-hyprland) by [@end-4](https://github.com/end-4)**  
-Customized and maintained by **pctrade**
+**A customized Quickshell setup based on [pctrade/end4-pC](https://github.com/pctrade/end4-pC)**  
+*(a fork of [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) / illogical-impulse)*  
+Customized and maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
@@ -23,11 +20,10 @@ Customized and maintained by **pctrade**
   </a>
 </p>
 
-</div>
-
 ---
 
 ## 📸 Screenshots
+
 <div align="center">
 
 | 🎵 Lyrics | 🖼️ Online Wallpapers |
@@ -42,11 +38,51 @@ Customized and maintained by **pctrade**
 
 ---
 
+## ✨ Custom Features
+
+`qscrow` adds four integrated features on top of [pctrade/end4-pC](https://github.com/pctrade/end4-pC):
+
+### 🕌 Weather Auto-Location & Islamic Prayer Times
+
+- **What it does:** Enhances the weather service with an automatic HTTPS-first IP geolocation fallback chain (`ipwho.is` → `ipapi.co` → `geojs.io` → `ip-api.com`, refreshed every 30 minutes) whenever GPS/GeoClue is unavailable, enriching city, country, coordinates, and timezone. Adds daily Islamic prayer times (`Fajr`, `Sunrise`, `Dhuhr`, `Asr`, `Maghrib`, `Isha`) via the **AlAdhan API** with automatic regional calculation method selection across 20+ countries, an **offline astronomical fallback**, a live next-prayer countdown with a 5-minute early reminder buffer, 12h/24h formatting, and audio alerts (freedesktop sound themes, synthesized fallback tone, or a custom sound file).
+- **Where to find it:** Bar **Weather** popup (live location badge, next-prayer countdown, and 6-chip prayer grid); configure auto-location/manual city and units under **Settings → Services → Weather**.
+- **Dependencies & API notes:** **No extra API keys required** (IP geolocation and AlAdhan are keyless, and astronomical calculation works offline). Uses `QtPositioning` (optional GPS), `curl`, and `pw-play` / `paplay` / `ffplay` for audio alerts.
+
+### 📈 Live Stock Ticker & Desktop Stocks Widget
+
+- **What it does:** Streams live market quotes and interactive historical charts (`1D`, `5D`, `1M`, `6M`, `1Y` with hover crosshair) for equities, ETFs, crypto, and Binance Alpha/bStocks using **Yahoo Finance** (WebSocket & REST) and **Binance Spot/Alpha** with **DexScreener** fallback. Supports pinning up to **3 active symbols**, a customizable watchlist, popular presets, and inline symbol search.
+- **Where to find it:**
+  - **Bar:** `Stock Ticker` widget (trend icon, compact or full symbol, % change, scroll-wheel watchlist cycling) with an interactive chart & switcher popup.
+  - **Desktop:** Resizable `Stocks` widget (`1x1`, `1x2`, `2x2`, `2x3` snap sizes) with interactive chart and inline search.
+  - **Settings:** Add to the bar in **Bar → Bar layout**, customize in **Bar → Stock Ticker**, and toggle the desktop card under **Desktop → Desktop widgets**.
+- **Dependencies & API notes:** **Zero API keys required** (public feeds). Requires `QtWebSockets` for live streaming quotes and `curl`.
+
+### 📰 News & Stock Headlines
+
+- **What it does:** Aggregates headlines across 10 categories (`Business`, `Markets`, `Tech`, `Health`, `Selected Stocks`, `Top`, `World`, `Science`, `Sports`, `Entertainment`) plus dedicated multi-ticker stock news automatically synced with your pinned `Stocks` symbols (or a custom ticker). Backed by a Python fetcher (`scripts/news/news.py`) with local disk caching (`~/.cache/quickshell/news`), per-provider HTTP 429 rate-limit backoff, and offline/stale-cache fallback.
+- **Where to find it:**
+  - **Left Sidebar:** `News` tab with category chips, live tracked-stock quote & headline card, instant search filter, and offline/rate-limit indicators.
+  - **Bar:** `News Ticker` rotating headline widget with category & stock badges and an interactive popup.
+  - **Desktop:** Resizable `News` widget (`1x2`, `1x3`, `2x2`, `2x3`, `3x3` layouts).
+  - **Settings:** Enable the sidebar tab in **Interface → Left Sidebar**, configure provider/category/ticker sync and bar/desktop toggles in **Interface → News**, and tune bar rotation/width in **Bar → News Ticker** (or place widgets via **Bar → Bar layout** and **Desktop → Desktop widgets**).
+- **Dependencies & API notes:** **Works out of the box with zero API keys** via public RSS feeds (Google News, CNBC, BBC, NPR, ESPN), Yahoo Finance, and Hacker News. Optional **Finnhub**, **NewsAPI**, or **GNews** keys can be supplied via environment variables (`FINNHUB_API_KEY`, `NEWSAPI_KEY` / `NEWS_API_KEY`, `GNEWS_API_KEY`) or stored in the shell keyring (`KeyringStorage`). Uses Python 3 standard library only (`python3`).
+
+### 📱 Phone Integration (KDE Connect, scrcpy Mirror/Apps & DroidCam)
+
+- **What it does:** Brings Android device control into the shell (inspired by [P3DROVFX/ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx)) with **KDE Connect** (grouped notifications with reply/dismiss & desktop mirroring, live phone MPRIS media controls, battery indicator with low-battery alerts, contacts sync & SMS, ring/find phone, push URL/text, drag-and-drop file sharing, SFTP browse, and Run Commands exposing shell actions to your phone) and **ADB / `scrcpy`** (wired & wireless ADB with mDNS auto-discovery and optional port `5555` pinning, standalone screen mirroring & recording, virtual-display Android App Launcher with APK icon extraction, and remote keyboard input). Helper scripts and service stubs for **DroidCam** webcam (`v4l2loopback`) and PipeWire/PulseAudio phone mic routing are also bundled, with the Webcam and Mic sidebar sub-pages disabled by default to avoid background polling and audio sink drops when DroidCam is not installed.
+- **Where to find it:** **Left Sidebar → Phone** tab (device header, quick actions, media card, notifications, Screen Mirror/Record/Wireless ADB footer, plus slide-over **Contacts**, **Android Apps**, **scrcpy**, **Keyboard**, **Settings**, and **Missing Dependencies** install-guide views). Enable the tab under **Settings → Interface → Left Sidebar → Phone**.
+- **Dependencies:**
+  - **KDE Connect:** `kdeconnect` (`kdeconnect-cli`), Python `PyGObject` (`gi`), `qdbus6` or `busctl`, `notify-send`.
+  - **Mirroring, Apps & Wireless ADB:** `adb`, `scrcpy`, `wl-copy`, plus optional `avahi` (`avahi-browse` for wireless discovery) and `pyaxmlparser` / `Pillow` (APK icons).
+  - **Optional DroidCam scripts (disabled in UI by default):** `droidcam-cli`, `v4l2loopback`, `pactl` / `wpctl`.
+
+---
+
 ## 🎨 Community Presets
 
 Share your whole desktop with one button, or try someone else's in a click.
 
-**[end4-pCpresets](https://github.com/pctrade/end4-pCpresets)** is the community gallery for this shell. Open **Dashboard → Presets**, pick a preset and press **Download** to try it or **Install** to keep it. Made your own? Press **Upload**, choose a screenshot and it is sent for you with one click. The first time, a terminal opens to install the [GitHub CLI](https://cli.github.com) (`gh`) and sign you in, which takes a minute. If you skip that, the shell opens a GitHub page where you drag the folder in instead. Changed your mind? **Remove from gallery** takes your own preset back out.
+**[end4-pCpresets](https://github.com/pctrade/end4-pCpresets)** is the upstream-compatible community gallery for this shell. Open **Dashboard → Presets**, pick a preset and press **Download** to try it or **Install** to keep it. Made your own? Press **Upload**, choose a screenshot and it is sent for you with one click. The first time, a terminal opens to install the [GitHub CLI](https://cli.github.com) (`gh`) and sign you in, which takes a minute. If you skip that, the shell opens a GitHub page where you drag the folder in instead. Changed your mind? **Remove from gallery** takes your own preset back out.
 
 - 🔒 **Private by design:** nothing is collected from you. The shell only reads public files from GitHub.
 - 🧹 **Clean exports:** personal paths, keys and commands are removed before anything is shared.
@@ -60,12 +96,21 @@ Share your whole desktop with one button, or try someone else's in a click.
 ## ⚡ Installation
 
 > [!NOTE]
-> This fork manages its own configuration folder independently — it does **not** overwrite or modify any existing setup. However, it does require [illogical-impulse](https://github.com/end-4/dots-hyprland) to be installed and running.
+> `qscrow` manages its own configuration folder independently (`~/.config/quickshell/qscrow`) — it does **not** overwrite or modify any existing setup. However, it does require [illogical-impulse](https://github.com/end-4/dots-hyprland) to be installed and running.
 
 ```bash
 cd ~/.config/quickshell/
-git clone https://github.com/pctrade/end4-pC.git
-killall qs 2>/dev/null; qs -c end4-pC > /dev/null 2>&1 & disown
+git clone https://github.com/ImmortalCrow/qscrow.git
+killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
+```
+
+### 🔄 Sync from a local clone (optional)
+
+If you keep a separate working copy of this repository outside `~/.config/quickshell/`, use the bundled sync script to mirror your changes cleanly into `~/.config/quickshell/qscrow` (excluding `.git/` and Python bytecode caches):
+
+```bash
+./scripts/sync-quickshell.sh --dry-run  # preview changes
+./scripts/sync-quickshell.sh            # sync to ~/.config/quickshell/qscrow
 ```
 
 ### 🔧 Set as your default shell (optional)
@@ -85,7 +130,7 @@ hl.env("qsConfig", "ii")
 to:
 
 ```lua
-hl.env("qsConfig", "end4-pC")
+hl.env("qsConfig", "qscrow")
 ```
 
 > [!TIP]
@@ -121,50 +166,12 @@ It doesn't need one — the launcher already does that job. Open the launcher (`
 
 Huge thanks to the people who made this possible:
 
+- **[@pctrade](https://github.com/pctrade)** — for creating [end4-pC](https://github.com/pctrade/end4-pC), the base fork of illogical-impulse that `qscrow` is built upon 🙌
 - **[@end-4](https://github.com/end-4)** — for creating the original [dots-hyprland](https://github.com/end-4/dots-hyprland) / illogical-impulse shell. An absolute masterpiece of a dotfiles project 🫡
+- **[@P3DROVFX](https://github.com/P3DROVFX)** — for [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx), used as the reference for the phone integration feature 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — for providing the weather API integration that made the weather widget possible 🙌
-- **[@StarS2112](https://github.com/StarS2112)** — for showcasing this fork 🙌
+- **[@StarS2112](https://github.com/StarS2112)** — for showcasing `end4-pC` 🙌
 - **[@simeulinuxkaliaiwr](https://github.com/simeulinuxkaliaiwr)** — for some shader transitions 🎨
-
----
-
-## ✨ Custom Features
-
-This custom build adds four integrated features on top of `end4-pC`:
-
-### 🕌 Weather Auto-Location & Islamic Prayer Times
-
-- **What it does:** Enhances the weather service with an automatic HTTPS-first IP geolocation fallback chain (`ipwho.is` → `ipapi.co` → `geojs.io` → `ip-api.com`, refreshed every 30 minutes) whenever GPS/GeoClue is unavailable, enriching city, country, coordinates, and timezone. Adds daily Islamic prayer times (`Fajr`, `Sunrise`, `Dhuhr`, `Asr`, `Maghrib`, `Isha`) via the **AlAdhan API** with automatic regional calculation method selection across 20+ countries, an **offline astronomical fallback**, a live next-prayer countdown with a 5-minute early reminder buffer, 12h/24h formatting, and audio alerts (freedesktop sound themes, synthesized fallback tone, or a custom sound file).
-- **Where to find it:** Bar **Weather** popup (live location badge, next-prayer countdown, and 6-chip prayer grid); configure auto-location/manual city and units under **Settings → Services → Weather**.
-- **Dependencies & API notes:** **No extra API keys required** (IP geolocation and AlAdhan are keyless, and astronomical calculation works offline). Uses `QtPositioning` (optional GPS), `curl`, and `pw-play` / `paplay` / `ffplay` for audio alerts.
-
-### 📈 Live Stock Ticker & Desktop Stocks Widget
-
-- **What it does:** Streams live market quotes and interactive historical charts (`1D`, `5D`, `1M`, `6M`, `1Y` with hover crosshair) for equities, ETFs, crypto, and Binance Alpha/bStocks using **Yahoo Finance** (WebSocket & REST) and **Binance Spot/Alpha** with **DexScreener** fallback. Supports pinning up to **3 active symbols**, a customizable watchlist, popular presets, and inline symbol search.
-- **Where to find it:**
-  - **Bar:** `Stock Ticker` widget (trend icon, compact or full symbol, % change, scroll-wheel watchlist cycling) with an interactive chart & switcher popup.
-  - **Desktop:** Resizable `Stocks` widget (`1x1`, `1x2`, `2x2`, `2x3` snap sizes) with interactive chart and inline search.
-  - **Settings:** Add to the bar in **Bar → Bar layout**, customize in **Bar → Stock Ticker**, and toggle the desktop card under **Desktop → Desktop widgets**.
-- **Dependencies & API notes:** **Zero API keys required** (public feeds). Requires `QtWebSockets` for live streaming quotes and `curl`.
-
-### 📰 News & Stock Headlines
-
-- **What it does:** Aggregates headlines across 10 categories (`Business`, `Markets`, `Tech`, `Health`, `Selected Stocks`, `Top`, `World`, `Science`, `Sports`, `Entertainment`) plus dedicated multi-ticker stock news automatically synced with your pinned `Stocks` symbols (or a custom ticker). Backed by a Python fetcher (`scripts/news/news.py`) with local disk caching (`~/.cache/quickshell/news`), per-provider HTTP 429 rate-limit backoff, and offline/stale-cache fallback.
-- **Where to find it:**
-  - **Left Sidebar:** `News` tab with category chips, live tracked-stock quote & headline card, instant search filter, and offline/rate-limit indicators.
-  - **Bar:** `News Ticker` rotating headline widget with category & stock badges and an interactive popup.
-  - **Desktop:** Resizable `News` widget (`1x2`, `1x3`, `2x2`, `2x3`, `3x3` layouts).
-  - **Settings:** Enable the sidebar tab in **Interface → Left Sidebar**, configure provider/category/ticker sync and bar/desktop toggles in **Interface → News**, and tune bar rotation/width in **Bar → News Ticker** (or place widgets via **Bar → Bar layout** and **Desktop → Desktop widgets**).
-- **Dependencies & API notes:** **Works out of the box with zero API keys** via public RSS feeds (Google News, CNBC, BBC, NPR, ESPN), Yahoo Finance, and Hacker News. Optional **Finnhub**, **NewsAPI**, or **GNews** keys can be supplied via environment variables (`FINNHUB_API_KEY`, `NEWSAPI_KEY` / `NEWS_API_KEY`, `GNEWS_API_KEY`) or stored in the shell keyring (`KeyringStorage`). Uses Python 3 standard library only (`python3`).
-
-### 📱 Phone Integration (KDE Connect, scrcpy Mirror/Apps & DroidCam)
-
-- **What it does:** Brings Android device control into the shell with **KDE Connect** (grouped notifications with reply/dismiss & desktop mirroring, live phone MPRIS media controls, battery indicator with low-battery alerts, contacts sync & SMS, ring/find phone, push URL/text, drag-and-drop file sharing, SFTP browse, and Run Commands exposing shell actions to your phone) and **ADB / `scrcpy`** (wired & wireless ADB with mDNS auto-discovery and optional port `5555` pinning, standalone screen mirroring & recording, virtual-display Android App Launcher with APK icon extraction, and remote keyboard input). Helper scripts and service stubs for **DroidCam** webcam (`v4l2loopback`) and PipeWire/PulseAudio phone mic routing are also bundled, with the Webcam and Mic sidebar sub-pages disabled by default to avoid background polling and audio sink drops when DroidCam is not installed.
-- **Where to find it:** **Left Sidebar → Phone** tab (device header, quick actions, media card, notifications, Screen Mirror/Record/Wireless ADB footer, plus slide-over **Contacts**, **Android Apps**, **scrcpy**, **Keyboard**, **Settings**, and **Missing Dependencies** install-guide views). Enable the tab under **Settings → Interface → Left Sidebar → Phone**.
-- **Dependencies:**
-  - **KDE Connect:** `kdeconnect` (`kdeconnect-cli`), Python `PyGObject` (`gi`), `qdbus6` or `busctl`, `notify-send`.
-  - **Mirroring, Apps & Wireless ADB:** `adb`, `scrcpy`, `wl-copy`, plus optional `avahi` (`avahi-browse` for wireless discovery) and `pyaxmlparser` / `Pillow` (APK icons).
-  - **Optional DroidCam scripts (disabled in UI by default):** `droidcam-cli`, `v4l2loopback`, `pactl` / `wpctl`.
 
 ---
 

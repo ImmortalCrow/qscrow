@@ -1,13 +1,10 @@
-
-
-
-
 <div align="center">
 
-# 💠 end4-pC
+# 💠 qscrow
 
-**[illogical-impulse](https://github.com/end-4/dots-hyprland)（作者：[@end-4](https://github.com/end-4)）的个人分支**
-由 **pctrade** 定制并维护
+**基于 [pctrade/end4-pC](https://github.com/pctrade/end4-pC) 定制的 Quickshell 配置**  
+*（[end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) / illogical-impulse 的下游分支）*  
+由 **[@ImmortalCrow](https://github.com/ImmortalCrow)** 定制并维护
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
@@ -23,11 +20,10 @@
   </a>
 </p>
 
-</div>
-
 ---
 
 ## 📸 截图
+
 <div align="center">
 
 | 🎵 歌词 | 🖼️ 在线壁纸 |
@@ -42,15 +38,56 @@
 
 ---
 
+## ✨ 定制功能
+
+`qscrow` 在 [pctrade/end4-pC](https://github.com/pctrade/end4-pC) 的基础上集成了四项定制功能：
+
+### 🕌 天气自动定位与伊斯兰礼拜时间
+
+- **功能说明：** 当 GPS/GeoClue 不可用时，为天气服务增加了 HTTPS 优先的自动 IP 地理定位回退链（`ipwho.is` → `ipapi.co` → `geojs.io` → `ip-api.com`，每 30 分钟刷新一次），自动补充城市、国家、坐标和时区。通过 **AlAdhan API** 提供每日伊斯兰礼拜时间（`Fajr`、`Sunrise`、`Dhuhr`、`Asr`、`Maghrib`、`Isha`），支持覆盖 20 多个国家的区域计算方法自动选择、**离线天文算法回退**、带提前 5 分钟提醒缓冲的下一场礼拜实时倒计时、12/24 小时制切换以及音频提醒（freedesktop 音效主题、合成回退提示音或自定义音频文件）。
+- **使用位置：** 状态栏 **Weather** 弹窗（实时位置徽章、下一场礼拜倒计时和 6 格礼拜时间网格）；可在 **Settings → Services → Weather** 中配置自动定位/手动城市及单位。
+- **依赖与 API 说明：** **无需额外 API 密钥**（IP 定位与 AlAdhan 均免密钥，且天文计算支持离线运行）。需要 `QtPositioning`（可选 GPS）、`curl`，以及 `pw-play` / `paplay` / `ffplay` 用于音频提醒。
+
+### 📈 实时股票行情栏与桌面股票小组件
+
+- **功能说明：** 使用 **Yahoo Finance**（WebSocket 与 REST）及 **Binance Spot/Alpha**（带 **DexScreener** 回退）为股票、ETF、加密货币和 Binance Alpha/bStocks 提供实时行情与交互式历史走势图（`1D`、`5D`、`1M`、`6M`、`1Y`，支持悬停十字准星）。支持最多固定 **3 个活跃标的**、自定义自选列表、热门预设与内联代码搜索。
+- **使用位置：**
+  - **状态栏：** `Stock Ticker` 小组件（趋势图标、精简或完整代码、涨跌幅、滚轮切换自选标的），带交互式图表与切换弹窗。
+  - **桌面：** 可调整大小的 `Stocks` 小组件（支持 `1x1`、`1x2`、`2x2`、`2x3` 吸附尺寸），内置交互式图表和内联搜索。
+  - **设置：** 在 **Bar → Bar layout** 中添加到状态栏，在 **Bar → Stock Ticker** 中自定义样式，在 **Desktop → Desktop widgets** 中开关桌面卡片。
+- **依赖与 API 说明：** **无需任何 API 密钥**（公开行情源）。需要 `QtWebSockets` 以启用实时流式报价，以及 `curl`。
+
+### 📰 新闻与股票头条
+
+- **功能说明：** 聚合 10 个分类（`Business`、`Markets`、`Tech`、`Health`、`Selected Stocks`、`Top`、`World`、`Science`、`Sports`、`Entertainment`）的新闻头条，并提供自动与已固定 `Stocks` 标的（或自定义代码）同步的多标的股票新闻。后端采用 Python 抓取脚本（`scripts/news/news.py`），支持本地磁盘缓存（`~/.cache/quickshell/news`）、按数据源区分的 HTTP 429 限流退避以及离线/过期缓存回退。
+- **使用位置：**
+  - **左侧边栏：** `News` 标签页，包含分类标签、实时关注股票报价与头条卡片、即时搜索过滤及离线/限流状态提示。
+  - **状态栏：** `News Ticker` 轮播头条小组件，附带分类和股票徽章及交互式弹窗。
+  - **桌面：** 可调整大小的 `News` 小组件（支持 `1x2`、`1x3`、`2x2`、`2x3`、`3x3` 布局）。
+  - **设置：** 在 **Interface → Left Sidebar** 中启用侧边栏标签，在 **Interface → News** 中配置数据源/分类/标的同步及状态栏/桌面开关，在 **Bar → News Ticker** 中调整轮播与宽度（或通过 **Bar → Bar layout** 与 **Desktop → Desktop widgets** 放置小组件）。
+- **依赖与 API 说明：** **零 API 密钥开箱即用**，默认通过公开 RSS 源（Google News、CNBC、BBC、NPR、ESPN）、Yahoo Finance 和 Hacker News 获取资讯。也可选配 **Finnhub**、**NewsAPI** 或 **GNews** 密钥，通过环境变量（`FINNHUB_API_KEY`、`NEWSAPI_KEY` / `NEWS_API_KEY`、`GNEWS_API_KEY`）或 Shell 密钥环（`KeyringStorage`）提供。仅依赖 Python 3 标准库（`python3`）。
+
+### 📱 手机互联（KDE Connect、scrcpy 投屏/应用与 DroidCam）
+
+- **功能说明：** 将 Android 设备控制集成到桌面 Shell（参考了 [P3DROVFX/ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx)），包含 **KDE Connect**（支持回复/清除与桌面镜像的分组通知、手机 MPRIS 实时媒体控制、电量显示与低电量提醒、联系人同步与短信、响铃寻机、推送 URL/文本、拖拽传文件、SFTP 浏览以及将 Shell 操作暴露给手机的 Run Commands）和 **ADB / `scrcpy`**（有线与无线 ADB，支持 mDNS 自动发现和可选 `5555` 端口固定、独立投屏与录屏、带 APK 图标提取的虚拟显示 Android 应用启动器以及远程键盘输入）。同时内置了 **DroidCam** 摄像头（`v4l2loopback`）和 PipeWire/PulseAudio 手机麦克风路由的辅助脚本与服务存根；为避免未安装 DroidCam 时出现后台轮询与音频输出异常，Webcam 和 Mic 侧边栏子页面默认关闭。
+- **使用位置：** **Left Sidebar → Phone** 标签页（设备头部、快捷操作、媒体卡片、通知列表、底部投屏/录屏/无线 ADB 控制栏，以及滑出式 **Contacts**、**Android Apps**、**scrcpy**、**Keyboard**、**Settings** 和 **Missing Dependencies** 安装引导视图）。可在 **Settings → Interface → Left Sidebar → Phone** 中启用该标签页。
+- **依赖项：**
+  - **KDE Connect：** `kdeconnect`（`kdeconnect-cli`）、Python `PyGObject`（`gi`）、`qdbus6` 或 `busctl`、`notify-send`。
+  - **投屏、应用与无线 ADB：** `adb`、`scrcpy`、`wl-copy`，以及可选的 `avahi`（`avahi-browse` 用于无线发现）和 `pyaxmlparser` / `Pillow`（APK 图标解析）。
+  - **可选 DroidCam 脚本（UI 中默认禁用）：** `droidcam-cli`、`v4l2loopback`、`pactl` / `wpctl`。
+
+---
+
 ## 🎨 社区预设
 
 一键分享你的整个桌面，也可以一键试用别人的。
 
-**[end4-pCpresets](https://github.com/pctrade/end4-pCpresets)** 是本 Shell 的社区预设库。打开 **Dashboard → Presets**，选择预设后点击 **Download** 试用，或点击 **Install** 永久保存。想分享自己的？点击 **Upload**，选择一张截图，再通过 Pull Request 提交即可，无需使用 git。
+**[end4-pCpresets](https://github.com/pctrade/end4-pCpresets)** 是兼容上游的社区预设库。打开 **Dashboard → Presets**，选择预设后点击 **Download** 试用，或点击 **Install** 永久保存。想分享自己的？点击 **Upload**，选择一张截图即可一键提交。首次使用时会自动打开终端安装 [GitHub CLI](https://cli.github.com)（`gh`）并登录，大约耗时一分钟；如果跳过该步骤，Shell 会打开 GitHub 页面供你直接拖入文件夹。改变主意了？点击 **Remove from gallery** 即可撤回你分享的预设。
 
 - 🔒 **注重隐私：** 不会收集你的任何数据，Shell 只读取 GitHub 上的公开文件。
 - 🧹 **导出已清理：** 分享前会移除个人路径、密钥和命令。
-- ✅ **每个预设都会自动检查**，并由人工合并。
+- ✅ **每个预设都会自动检查：** 首次提交的作者由人工审核，受信任的作者在通过检查后会自动合并。
+- 👤 **你的预设归你所有：** 只有分享该预设的作者才能修改或删除它。
 
 [浏览预设库](https://github.com/pctrade/end4-pCpresets) · [如何分享你的预设](https://github.com/pctrade/end4-pCpresets#share-your-preset)
 
@@ -59,12 +96,21 @@
 ## ⚡ 安装
 
 > [!NOTE]
-> 此分支会独立管理自己的配置文件夹，**不会**覆盖或修改任何现有设置。不过，它要求已安装并正在运行 [illogical-impulse](https://github.com/end-4/dots-hyprland)。
+> `qscrow` 会独立管理自己的配置文件夹（`~/.config/quickshell/qscrow`），**不会**覆盖或修改任何现有设置。不过，它要求已安装并正在运行 [illogical-impulse](https://github.com/end-4/dots-hyprland)。
 
 ```bash
 cd ~/.config/quickshell/
-git clone https://github.com/pctrade/end4-pC.git
-killall qs 2>/dev/null; qs -c end4-pC > /dev/null 2>&1 & disown
+git clone https://github.com/ImmortalCrow/qscrow.git
+killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
+```
+
+### 🔄 从本地克隆同步（可选）
+
+如果你在 `~/.config/quickshell/` 之外维护了单独的仓库工作副本，可以使用内置同步脚本将更改干净地镜像到 `~/.config/quickshell/qscrow`（自动排除 `.git/` 和 Python 字节码缓存）：
+
+```bash
+./scripts/sync-quickshell.sh --dry-run  # 预览变更
+./scripts/sync-quickshell.sh            # 同步到 ~/.config/quickshell/qscrow
 ```
 
 ### 🔧 设为默认 shell（可选）
@@ -84,7 +130,7 @@ hl.env("qsConfig", "ii")
 改为：
 
 ```lua
-hl.env("qsConfig", "end4-pC")
+hl.env("qsConfig", "qscrow")
 ```
 
 > [!TIP]
@@ -102,13 +148,30 @@ hl.bind("SUPER + escape", hl.dsp.global("quickshell:settingsToggle"), {descripti
 
 > **注意：** 设置是一个覆盖面板，而不是普通窗口，因此 `Super + Q` 无法将其关闭。请使用同一个快捷键进行切换，或按 `Escape`。
 
+---
+
+## ❓ 常见问题
+
+### 如何查看我的快捷键？
+
+打开启动器（`SUPER`）并输入 `<`，即可查看完整的已配置快捷键列表。
+
+### 为什么设置面板里没有搜索栏？
+
+它不需要单独的搜索栏——启动器已经负责这项功能。打开启动器（`SUPER`）并直接输入你要查找的内容（例如 `wallpaper`、`bar`、`blur`），它会匹配设置页面名称与分区关键词并直接跳转到对应的设置页面。
+
+---
+
 ## 🙏 致谢
 
 衷心感谢促成此项目的人们：
 
+- **[@pctrade](https://github.com/pctrade)** — 创建了 [end4-pC](https://github.com/pctrade/end4-pC)，`qscrow` 正是基于此 illogical-impulse 分支构建 🙌
 - **[@end-4](https://github.com/end-4)** — 创建了原始的 [dots-hyprland](https://github.com/end-4/dots-hyprland) / illogical-impulse shell。这个 dotfiles 项目堪称杰作 🫡
+- **[@P3DROVFX](https://github.com/P3DROVFX)** — 提供了 [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx)，作为手机互联功能的重要参考 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — 提供了天气 API 集成，让天气小组件得以实现 🙌
-- **[@StarS2112](https://github.com/StarS2112)** — 展示了此分支 🙌
+- **[@StarS2112](https://github.com/StarS2112)** — 展示了 `end4-pC` 🙌
+- **[@simeulinuxkaliaiwr](https://github.com/simeulinuxkaliaiwr)** — 提供了部分着色器过渡效果 🎨
 
 ---
 
