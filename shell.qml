@@ -51,6 +51,7 @@ ShellRoot {
         Football.load()
         News.load()
         Updates.load()
+        PrayerTimes.load()
         LyricsService.restartLyrics()
     }
     
