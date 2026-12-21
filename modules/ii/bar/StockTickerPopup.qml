@@ -9,6 +9,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.widgets.stocks
 import qs.modules.common.functions
 
 PopupWindow {
@@ -178,168 +179,6 @@ PopupWindow {
             }
             if ((searchInput.activeFocus && root.focusRetryCount >= 2) || root.focusRetryCount >= 5) {
                 stop()
-            }
-        }
-    }
-
-    // Small circular icon button
-    component PopupIconBtn: Rectangle {
-        id: iconBtn
-        property string icon: ""
-        property int btnSize: 28
-        property bool spinning: false
-        property color iconColor: Appearance.colors.colOnSurface
-        property color bgColor: Appearance.colors.colSurfaceContainerLow
-        signal clicked()
-
-        implicitWidth: btnSize
-        implicitHeight: btnSize
-        radius: Appearance.rounding.full
-        color: btnMouse.containsMouse ? Qt.alpha(Appearance.colors.colPrimary, 0.22) : bgColor
-
-        Behavior on color { ColorAnimation { duration: 120 } }
-
-        MaterialSymbol {
-            anchors.centerIn: parent
-            text: iconBtn.icon
-            iconSize: Math.round(iconBtn.btnSize * 0.58)
-            color: iconBtn.iconColor
-
-            RotationAnimation on rotation {
-                from: 0
-                to: 360
-                duration: 800
-                loops: Animation.Infinite
-                alwaysRunToEnd: true
-                running: iconBtn.spinning && root.visible
-            }
-        }
-
-        MouseArea {
-            id: btnMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: iconBtn.clicked()
-        }
-    }
-
-    // Range bar (Day Range / 52W Range)
-    component PopupRangeBar: ColumnLayout {
-        id: rangeBarRoot
-        property string title: ""
-        property real low: 0
-        property real high: 0
-        property real current: 0
-        property string currency: "USD"
-        property color accent: root.trendColor
-
-        readonly property bool valid: low > 0 && high > low && current > 0
-        readonly property real ratio: valid ? Math.max(0, Math.min(1, (current - low) / (high - low))) : 0.5
-
-        spacing: 4
-
-        RowLayout {
-            Layout.fillWidth: true
-            StyledText {
-                text: rangeBarRoot.title
-                font.pixelSize: Appearance.font.pixelSize.smallest
-                font.weight: Font.Medium
-                color: Appearance.colors.colOnSurfaceVariant
-                opacity: 0.78
-            }
-            Item { Layout.fillWidth: true }
-            StyledText {
-                text: rangeBarRoot.valid
-                    ? `${Stocks.formatCompactPrice(rangeBarRoot.low, rangeBarRoot.currency)} – ${Stocks.formatCompactPrice(rangeBarRoot.high, rangeBarRoot.currency)}`
-                    : "--"
-                font.pixelSize: Appearance.font.pixelSize.smallest
-                font.weight: Font.DemiBold
-                font.features: ({ "tnum": 1 })
-                color: Appearance.colors.colOnSurface
-            }
-        }
-
-        Item {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 8
-
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                height: 4
-                radius: 2
-                color: Qt.alpha(Appearance.colors.colOnSurfaceVariant, 0.18)
-
-                Rectangle {
-                    width: parent.width * rangeBarRoot.ratio
-                    height: parent.height
-                    radius: 2
-                    color: Qt.alpha(rangeBarRoot.accent, 0.78)
-                }
-            }
-
-            Rectangle {
-                visible: rangeBarRoot.valid
-                x: Math.max(0, Math.min(parent.width - width, parent.width * rangeBarRoot.ratio - width / 2))
-                anchors.verticalCenter: parent.verticalCenter
-                width: 8
-                height: 8
-                radius: 4
-                color: rangeBarRoot.accent
-                border.width: 1.5
-                border.color: Appearance.colors.colUiPopupBackground
-            }
-        }
-    }
-
-    // Stat tile
-    component StatTile: Rectangle {
-        id: tileRoot
-        property string icon: ""
-        property string label: ""
-        property string value: "--"
-
-        radius: Appearance.rounding.small
-        color: root.tileBg
-        implicitHeight: 42
-
-        ColumnLayout {
-            anchors {
-                fill: parent
-                leftMargin: 8
-                rightMargin: 8
-                topMargin: 5
-                bottomMargin: 5
-            }
-            spacing: 0
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 3
-                MaterialSymbol {
-                    text: tileRoot.icon
-                    iconSize: 12
-                    color: Appearance.colors.colPrimary
-                }
-                StyledText {
-                    Layout.fillWidth: true
-                    text: tileRoot.label
-                    font.pixelSize: 10
-                    color: Appearance.colors.colOnSurfaceVariant
-                    opacity: 0.75
-                    elide: Text.ElideRight
-                }
-            }
-
-            StyledText {
-                Layout.fillWidth: true
-                text: tileRoot.value
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                font.weight: Font.Bold
-                font.features: ({ "tnum": 1 })
-                color: root.tileFg
-                elide: Text.ElideRight
             }
         }
     }
@@ -703,14 +542,15 @@ PopupWindow {
                             }
                         }
 
-                        PopupIconBtn {
+                        StockIconButton {
                             icon: "refresh"
                             btnSize: 28
                             spinning: Stocks.refreshing
+                            activeAnimation: root.visible
                             onClicked: Stocks.refreshNow()
                         }
 
-                        PopupIconBtn {
+                        StockIconButton {
                             icon: "search"
                             btnSize: 28
                             onClicked: root.toggleSwitcher()
@@ -783,214 +623,41 @@ PopupWindow {
                         radius: root.innerRadius
                         color: root.tileBg
 
-                        Item {
+                        StockChartCanvas {
                             id: popupChart
                             anchors { fill: parent; margins: 8 }
-                            property int hoverIndex: -1
-                            readonly property var chartData: root.chart
-                            readonly property bool hoverActive: chartHoverArea.containsMouse && hoverIndex >= 0 && chartData && chartData.points && hoverIndex < chartData.points.length
-                            readonly property real hoverPrice: hoverActive ? chartData.points[hoverIndex].p : 0
-                            readonly property double hoverTime: hoverActive ? chartData.points[hoverIndex].t : 0
-                            readonly property real hoverBase: (chartData && chartData.previousClose > 0)
-                                ? chartData.previousClose
-                                : ((chartData && chartData.firstPrice > 0) ? chartData.firstPrice : 0)
-                            readonly property real hoverChange: hoverActive && hoverBase > 0 ? (hoverPrice - hoverBase) : 0
-                            readonly property real hoverChangePercent: hoverActive && hoverBase > 0 ? ((hoverPrice - hoverBase) / hoverBase) * 100 : 0
+                            chartData: root.chart
+                            lineColor: root.trendColor
+                            refLineColor: Qt.alpha(Appearance.colors.colOnSurfaceVariant, 0.25)
+                            crosshairColor: Qt.alpha(Appearance.colors.colOnSurfaceVariant, 0.4)
+                            interactive: true
+                            showRefLine: true
+                            rangeKey: Stocks.activeRange
+                        }
 
-                            onChartDataChanged: chartCanvas.requestPaint()
-                            onHoverIndexChanged: chartCanvas.requestPaint()
-
-                            Canvas {
-                                id: chartCanvas
-                                anchors.fill: parent
-                                antialiasing: true
-                                property color lineCol: root.trendColor
-                                onLineColChanged: requestPaint()
-                                onWidthChanged: requestPaint()
-                                onHeightChanged: requestPaint()
-
-                                onPaint: {
-                                    const ctx = getContext("2d")
-                                    ctx.reset()
-                                    const w = width
-                                    const h = height
-                                    if (w <= 4 || h <= 4) return
-
-                                    function drawDashedLine(x1, y1, x2, y2, dashLen, gapLen) {
-                                        const dx = x2 - x1
-                                        const dy = y2 - y1
-                                        const dist = Math.hypot(dx, dy)
-                                        if (dist <= 0) return
-                                        const ux = dx / dist
-                                        const uy = dy / dist
-                                        let pos = 0
-                                        ctx.beginPath()
-                                        while (pos < dist) {
-                                            const segEnd = Math.min(pos + dashLen, dist)
-                                            ctx.moveTo(x1 + ux * pos, y1 + uy * pos)
-                                            ctx.lineTo(x1 + ux * segEnd, y1 + uy * segEnd)
-                                            pos += dashLen + gapLen
-                                        }
-                                        ctx.stroke()
-                                    }
-
-                                    const data = popupChart.chartData
-                                    const pts = data?.points
-                                    if (!pts || pts.length < 2) {
-                                        ctx.strokeStyle = Qt.alpha(lineCol, 0.25)
-                                        ctx.lineWidth = 1.5
-                                        drawDashedLine(4, h * 0.55, w - 4, h * 0.55, 4, 4)
-                                        return
-                                    }
-
-                                    const padX = 4
-                                    const padTop = 8
-                                    const padBottom = 8
-                                    const plotW = Math.max(1, w - padX * 2)
-                                    const plotH = Math.max(1, h - padTop - padBottom)
-
-                                    let minVal = data.min
-                                    let maxVal = data.max
-                                    const refVal = data.previousClose || 0
-                                    if (refVal > 0 && Stocks.activeRange === "1D") {
-                                        minVal = Math.min(minVal, refVal)
-                                        maxVal = Math.max(maxVal, refVal)
-                                    }
-                                    const span = Math.max(maxVal - minVal, minVal * 0.0005, 0.0001)
-
-                                    function xAt(idx) { return padX + (idx / (pts.length - 1)) * plotW }
-                                    function yAt(price) { return padTop + (1 - (price - minVal) / span) * plotH }
-
-                                    if (refVal > 0 && Stocks.activeRange === "1D") {
-                                        const ry = yAt(refVal)
-                                        ctx.strokeStyle = Qt.alpha(Appearance.colors.colOnSurfaceVariant, 0.25)
-                                        ctx.lineWidth = 1
-                                        drawDashedLine(padX, ry, w - padX, ry, 3, 3)
-                                    }
-
-                                    const grad = ctx.createLinearGradient(0, padTop, 0, h - padBottom)
-                                    grad.addColorStop(0, Qt.alpha(lineCol, 0.28))
-                                    grad.addColorStop(1, Qt.alpha(lineCol, 0.0))
-
-                                    ctx.beginPath()
-                                    ctx.moveTo(xAt(0), yAt(pts[0].p))
-                                    for (let i = 1; i < pts.length; i++) ctx.lineTo(xAt(i), yAt(pts[i].p))
-                                    ctx.lineTo(xAt(pts.length - 1), h - padBottom)
-                                    ctx.lineTo(xAt(0), h - padBottom)
-                                    ctx.closePath()
-                                    ctx.fillStyle = grad
-                                    ctx.fill()
-
-                                    ctx.beginPath()
-                                    ctx.moveTo(xAt(0), yAt(pts[0].p))
-                                    for (let i = 1; i < pts.length; i++) ctx.lineTo(xAt(i), yAt(pts[i].p))
-                                    ctx.strokeStyle = lineCol
-                                    ctx.lineWidth = 2.1
-                                    ctx.lineJoin = "round"
-                                    ctx.lineCap = "round"
-                                    ctx.stroke()
-
-                                    if (popupChart.hoverActive) {
-                                        const hx = xAt(popupChart.hoverIndex)
-                                        const hy = yAt(pts[popupChart.hoverIndex].p)
-                                        ctx.strokeStyle = Qt.alpha(Appearance.colors.colOnSurfaceVariant, 0.4)
-                                        ctx.lineWidth = 1
-                                        drawDashedLine(hx, padTop, hx, h - padBottom, 2, 2)
-
-                                        ctx.beginPath()
-                                        ctx.arc(hx, hy, 6, 0, Math.PI * 2)
-                                        ctx.fillStyle = Qt.alpha(lineCol, 0.25)
-                                        ctx.fill()
-
-                                        ctx.beginPath()
-                                        ctx.arc(hx, hy, 3.2, 0, Math.PI * 2)
-                                        ctx.fillStyle = lineCol
-                                        ctx.fill()
-                                    } else {
-                                        const lx = xAt(pts.length - 1)
-                                        const ly = yAt(pts[pts.length - 1].p)
-                                        ctx.beginPath()
-                                        ctx.arc(lx, ly, 5.5, 0, Math.PI * 2)
-                                        ctx.fillStyle = Qt.alpha(lineCol, 0.24)
-                                        ctx.fill()
-
-                                        ctx.beginPath()
-                                        ctx.arc(lx, ly, 2.8, 0, Math.PI * 2)
-                                        ctx.fillStyle = lineCol
-                                        ctx.fill()
-                                    }
-                                }
-                            }
-
-                            MouseArea {
-                                id: chartHoverArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                acceptedButtons: Qt.NoButton
-                                cursorShape: Qt.CrossCursor
-
-                                function updateIdx(mx) {
-                                    const pts = popupChart.chartData?.points
-                                    if (!pts || pts.length < 2) {
-                                        popupChart.hoverIndex = -1
-                                        return
-                                    }
-                                    const padX = 4
-                                    const plotW = Math.max(1, width - padX * 2)
-                                    const ratio = Math.max(0, Math.min(1, (mx - padX) / plotW))
-                                    popupChart.hoverIndex = Math.round(ratio * (pts.length - 1))
-                                }
-
-                                onPositionChanged: (mouse) => updateIdx(mouse.x)
-                                onEntered: updateIdx(mouseX)
-                                onExited: popupChart.hoverIndex = -1
-                            }
-
-                            StyledText {
-                                visible: Stocks.loadingChart && (!root.chart || root.chart.points.length === 0)
-                                anchors.centerIn: parent
-                                text: Translation.tr("Loading chart...")
-                                font.pixelSize: Appearance.font.pixelSize.smallest
-                                color: Appearance.colors.colOnSurfaceVariant
-                                opacity: 0.7
-                            }
+                        StyledText {
+                            visible: Stocks.loadingChart && (!root.chart || root.chart.points.length === 0)
+                            anchors.centerIn: parent
+                            text: Translation.tr("Loading chart...")
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            color: Appearance.colors.colOnSurfaceVariant
+                            opacity: 0.7
                         }
                     }
 
                     // Timeframe Pills
-                    RowLayout {
+                    StockRangeBar {
                         Layout.fillWidth: true
+                        ranges: Stocks.availableRanges
+                        activeRange: Stocks.activeRange
+                        accentColor: root.trendColor
+                        pillBgColor: Qt.alpha(root.trendColor, 0.2)
+                        inactiveBgColor: root.tileBg
+                        inactiveTextColor: Appearance.colors.colOnSurfaceVariant
+                        barHeight: 24
                         spacing: 5
-
-                        Repeater {
-                            model: Stocks.availableRanges
-                            delegate: Rectangle {
-                                id: rngPill
-                                required property string modelData
-                                readonly property bool selected: modelData === Stocks.activeRange
-
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 24
-                                radius: Appearance.rounding.full
-                                color: selected
-                                    ? Qt.alpha(root.trendColor, 0.2)
-                                    : root.tileBg
-
-                                StyledText {
-                                    anchors.centerIn: parent
-                                    text: rngPill.modelData
-                                    font.pixelSize: Appearance.font.pixelSize.smallest
-                                    font.weight: rngPill.selected ? Font.Bold : Font.Medium
-                                    color: rngPill.selected ? root.trendColor : Appearance.colors.colOnSurfaceVariant
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: Stocks.selectRange(rngPill.modelData)
-                                }
-                            }
-                        }
+                        fontPixelSize: Appearance.font.pixelSize.smallest
+                        onRangeSelected: (range) => Stocks.selectRange(range)
                     }
 
                     // Day Range & 52W Range Card
@@ -1005,24 +672,28 @@ PopupWindow {
                             anchors { fill: parent; margins: 10 }
                             spacing: 8
 
-                            PopupRangeBar {
+                            StockPriceRangeBar {
                                 Layout.fillWidth: true
                                 title: Translation.tr("Day Range")
                                 low: root.quote.dayLow
                                 high: root.quote.dayHigh
                                 current: root.quote.price
-                                currency: root.quote.currency
+                                lowText: Stocks.formatCompactPrice(root.quote.dayLow, root.quote.currency)
+                                highText: Stocks.formatCompactPrice(root.quote.dayHigh, root.quote.currency)
                                 accent: root.trendColor
+                                thumbBorderColor: Appearance.colors.colUiPopupBackground
                             }
 
-                            PopupRangeBar {
+                            StockPriceRangeBar {
                                 Layout.fillWidth: true
                                 title: Translation.tr("52-Week Range")
                                 low: root.quote.week52Low
                                 high: root.quote.week52High
                                 current: root.quote.price
-                                currency: root.quote.currency
+                                lowText: Stocks.formatCompactPrice(root.quote.week52Low, root.quote.currency)
+                                highText: Stocks.formatCompactPrice(root.quote.week52High, root.quote.currency)
                                 accent: Appearance.colors.colPrimary
+                                thumbBorderColor: Appearance.colors.colUiPopupBackground
                             }
                         }
                     }
@@ -1032,29 +703,37 @@ PopupWindow {
                         Layout.fillWidth: true
                         spacing: 6
 
-                        StatTile {
+                        StockMetricTile {
                             Layout.fillWidth: true
                             icon: "history"
                             label: "Prev"
                             value: Stocks.formatCompactPrice(root.quote.previousClose, root.quote.currency)
+                            bgColor: root.tileBg
+                            valueColor: root.tileFg
                         }
-                        StatTile {
+                        StockMetricTile {
                             Layout.fillWidth: true
                             icon: "wb_twilight"
                             label: "Open"
                             value: Stocks.formatCompactPrice(root.quote.open, root.quote.currency)
+                            bgColor: root.tileBg
+                            valueColor: root.tileFg
                         }
-                        StatTile {
+                        StockMetricTile {
                             Layout.fillWidth: true
                             icon: "bar_chart"
                             label: "Vol"
                             value: Stocks.formatVolume(root.quote.volume)
+                            bgColor: root.tileBg
+                            valueColor: root.tileFg
                         }
-                        StatTile {
+                        StockMetricTile {
                             Layout.fillWidth: true
                             icon: "bolt"
                             label: "Tick"
                             value: Stocks.formatUpdatedTime(root.quote.lastUpdateMs)
+                            bgColor: root.tileBg
+                            valueColor: root.tileFg
                         }
                     }
 
@@ -1199,7 +878,7 @@ PopupWindow {
                         Layout.fillWidth: true
                         spacing: 8
 
-                        PopupIconBtn {
+                        StockIconButton {
                             icon: "arrow_back"
                             btnSize: 32
                             onClicked: root.toggleSwitcher()

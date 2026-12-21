@@ -6,6 +6,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
+import qs.modules.common.widgets.stocks
 import qs.modules.common.widgets.widgetCanvas
 import qs.modules.ii.background.widgets
 
@@ -237,6 +238,7 @@ AbstractBackgroundWidget {
     readonly property color textPrimary: Appearance.colors.colOnPrimaryContainer
     readonly property color tileBg: Appearance.colors.colSurfaceVariant ?? ColorUtils.transparentize(Appearance.colors.colLayer0, 0.78)
     readonly property color tileFg: Appearance.colors.colOnSurfaceVariant ?? Appearance.colors.colOnPrimaryContainer
+    readonly property color iconBtnBg: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.78)
 
     readonly property real displayChange: (Stocks.activeRange !== "1D" && root.chart)
         ? (root.chart.rangeChange ?? 0)
@@ -244,307 +246,6 @@ AbstractBackgroundWidget {
     readonly property real displayChangePercent: (Stocks.activeRange !== "1D" && root.chart)
         ? (root.chart.rangeChangePercent ?? 0)
         : (root.quote?.changePercent ?? 0)
-
-    // Reusable interactive chart component
-    component StockChart: Item {
-        id: chartRoot
-        property var chartData: null
-        property color lineColor: root.trendColor
-        property bool interactive: true
-        property bool showRefLine: true
-        property string rangeKey: Stocks.activeRange
-        property string currency: root.quote?.currency ?? "USD"
-
-        property int hoverIndex: -1
-        readonly property bool hoverActive: interactive && hoverArea.containsMouse && hoverIndex >= 0 && chartData && chartData.points && hoverIndex < chartData.points.length
-        readonly property real hoverPrice: hoverActive ? chartData.points[hoverIndex].p : 0
-        readonly property double hoverTime: hoverActive ? chartData.points[hoverIndex].t : 0
-        readonly property real hoverBase: (chartData && chartData.previousClose > 0)
-            ? chartData.previousClose
-            : ((chartData && chartData.firstPrice > 0) ? chartData.firstPrice : 0)
-        readonly property real hoverChange: hoverActive && hoverBase > 0 ? (hoverPrice - hoverBase) : 0
-        readonly property real hoverChangePercent: hoverActive && hoverBase > 0 ? ((hoverPrice - hoverBase) / hoverBase) * 100 : 0
-
-        onChartDataChanged: canvas.requestPaint()
-        onLineColorChanged: canvas.requestPaint()
-        onHoverIndexChanged: canvas.requestPaint()
-        onWidthChanged: canvas.requestPaint()
-        onHeightChanged: canvas.requestPaint()
-
-        Canvas {
-            id: canvas
-            anchors.fill: parent
-            antialiasing: true
-
-            onPaint: {
-                const ctx = getContext("2d")
-                ctx.reset()
-                const w = width
-                const h = height
-                if (w <= 4 || h <= 4) return
-
-                function drawDashedLine(x1, y1, x2, y2, dashLen, gapLen) {
-                    const dx = x2 - x1
-                    const dy = y2 - y1
-                    const dist = Math.hypot(dx, dy)
-                    if (dist <= 0) return
-                    const ux = dx / dist
-                    const uy = dy / dist
-                    let pos = 0
-                    ctx.beginPath()
-                    while (pos < dist) {
-                        const segEnd = Math.min(pos + dashLen, dist)
-                        ctx.moveTo(x1 + ux * pos, y1 + uy * pos)
-                        ctx.lineTo(x1 + ux * segEnd, y1 + uy * segEnd)
-                        pos += dashLen + gapLen
-                    }
-                    ctx.stroke()
-                }
-
-                const data = chartRoot.chartData
-                const pts = data?.points
-                if (!pts || pts.length < 2) {
-                    ctx.strokeStyle = Qt.alpha(chartRoot.lineColor, 0.25)
-                    ctx.lineWidth = 1.5
-                    drawDashedLine(4, h * 0.55, w - 4, h * 0.55, 4, 4)
-                    return
-                }
-
-                const padX = chartRoot.interactive ? 4 : 2
-                const padTop = chartRoot.interactive ? 8 : 4
-                const padBottom = chartRoot.interactive ? 8 : 4
-                const plotW = Math.max(1, w - padX * 2)
-                const plotH = Math.max(1, h - padTop - padBottom)
-
-                let minVal = data.min
-                let maxVal = data.max
-                const refVal = data.previousClose || 0
-                if (chartRoot.showRefLine && refVal > 0 && chartRoot.rangeKey === "1D") {
-                    minVal = Math.min(minVal, refVal)
-                    maxVal = Math.max(maxVal, refVal)
-                }
-                const span = Math.max(maxVal - minVal, minVal * 0.0005, 0.0001)
-
-                function xAt(idx) {
-                    return padX + (idx / (pts.length - 1)) * plotW
-                }
-                function yAt(price) {
-                    return padTop + (1 - (price - minVal) / span) * plotH
-                }
-
-                if (chartRoot.showRefLine && refVal > 0 && chartRoot.rangeKey === "1D") {
-                    const ry = yAt(refVal)
-                    ctx.strokeStyle = Qt.alpha(root.textPrimary, 0.22)
-                    ctx.lineWidth = 1
-                    drawDashedLine(padX, ry, w - padX, ry, 3, 3)
-                }
-
-                const grad = ctx.createLinearGradient(0, padTop, 0, h - padBottom)
-                grad.addColorStop(0, Qt.alpha(chartRoot.lineColor, 0.28))
-                grad.addColorStop(1, Qt.alpha(chartRoot.lineColor, 0.0))
-
-                ctx.beginPath()
-                ctx.moveTo(xAt(0), yAt(pts[0].p))
-                for (let i = 1; i < pts.length; i++) {
-                    ctx.lineTo(xAt(i), yAt(pts[i].p))
-                }
-                ctx.lineTo(xAt(pts.length - 1), h - padBottom)
-                ctx.lineTo(xAt(0), h - padBottom)
-                ctx.closePath()
-                ctx.fillStyle = grad
-                ctx.fill()
-
-                ctx.beginPath()
-                ctx.moveTo(xAt(0), yAt(pts[0].p))
-                for (let i = 1; i < pts.length; i++) {
-                    ctx.lineTo(xAt(i), yAt(pts[i].p))
-                }
-                ctx.strokeStyle = chartRoot.lineColor
-                ctx.lineWidth = chartRoot.interactive ? 2.1 : 1.7
-                ctx.lineJoin = "round"
-                ctx.lineCap = "round"
-                ctx.stroke()
-
-                if (chartRoot.hoverActive) {
-                    const hx = xAt(chartRoot.hoverIndex)
-                    const hy = yAt(pts[chartRoot.hoverIndex].p)
-
-                    ctx.strokeStyle = Qt.alpha(root.textPrimary, 0.35)
-                    ctx.lineWidth = 1
-                    drawDashedLine(hx, padTop, hx, h - padBottom, 2, 2)
-
-                    ctx.beginPath()
-                    ctx.arc(hx, hy, 6, 0, Math.PI * 2)
-                    ctx.fillStyle = Qt.alpha(chartRoot.lineColor, 0.25)
-                    ctx.fill()
-
-                    ctx.beginPath()
-                    ctx.arc(hx, hy, 3.2, 0, Math.PI * 2)
-                    ctx.fillStyle = chartRoot.lineColor
-                    ctx.fill()
-                } else if (chartRoot.interactive) {
-                    const lx = xAt(pts.length - 1)
-                    const ly = yAt(pts[pts.length - 1].p)
-                    ctx.beginPath()
-                    ctx.arc(lx, ly, 5.5, 0, Math.PI * 2)
-                    ctx.fillStyle = Qt.alpha(chartRoot.lineColor, 0.24)
-                    ctx.fill()
-
-                    ctx.beginPath()
-                    ctx.arc(lx, ly, 2.8, 0, Math.PI * 2)
-                    ctx.fillStyle = chartRoot.lineColor
-                    ctx.fill()
-                }
-            }
-        }
-
-        MouseArea {
-            id: hoverArea
-            anchors.fill: parent
-            enabled: chartRoot.interactive
-            hoverEnabled: chartRoot.interactive
-            acceptedButtons: Qt.NoButton
-            cursorShape: Qt.CrossCursor
-
-            function updateIndex(mx) {
-                const pts = chartRoot.chartData?.points
-                if (!pts || pts.length < 2) {
-                    chartRoot.hoverIndex = -1
-                    return
-                }
-                const padX = 4
-                const plotW = Math.max(1, width - padX * 2)
-                const ratio = Math.max(0, Math.min(1, (mx - padX) / plotW))
-                chartRoot.hoverIndex = Math.round(ratio * (pts.length - 1))
-            }
-
-            onPositionChanged: (mouse) => updateIndex(mouse.x)
-            onEntered: updateIndex(mouseX)
-            onExited: chartRoot.hoverIndex = -1
-        }
-    }
-
-    // Visual range slider indicator (Day Range / 52W Range)
-    component RangeBar: ColumnLayout {
-        id: rangeBarRoot
-        property string title: ""
-        property real low: 0
-        property real high: 0
-        property real current: 0
-        property string currency: "USD"
-        property color accent: root.trendColor
-
-        readonly property bool valid: low > 0 && high > low && current > 0
-        readonly property real ratio: valid ? Math.max(0, Math.min(1, (current - low) / (high - low))) : 0.5
-
-        spacing: 3
-
-        RowLayout {
-            Layout.fillWidth: true
-            StyledText {
-                text: rangeBarRoot.title
-                font.pixelSize: Appearance.font.pixelSize.smallest
-                font.weight: Font.Medium
-                color: root.tileFg
-                opacity: 0.65
-            }
-            Item { Layout.fillWidth: true }
-            StyledText {
-                text: rangeBarRoot.valid
-                    ? `${Stocks.formatCompactPrice(rangeBarRoot.low, rangeBarRoot.currency)} – ${Stocks.formatCompactPrice(rangeBarRoot.high, rangeBarRoot.currency)}`
-                    : "--"
-                font.pixelSize: Appearance.font.pixelSize.smallest
-                font.weight: Font.DemiBold
-                font.features: ({ "tnum": 1 })
-                color: root.tileFg
-            }
-        }
-
-        Item {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 8
-
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                height: 4
-                radius: 2
-                color: Qt.alpha(root.tileFg, 0.16)
-
-                Rectangle {
-                    width: parent.width * rangeBarRoot.ratio
-                    height: parent.height
-                    radius: 2
-                    color: Qt.alpha(rangeBarRoot.accent, 0.75)
-                }
-            }
-
-            Rectangle {
-                visible: rangeBarRoot.valid
-                x: Math.max(0, Math.min(parent.width - width, parent.width * rangeBarRoot.ratio - width / 2))
-                anchors.verticalCenter: parent.verticalCenter
-                width: 8
-                height: 8
-                radius: 4
-                color: rangeBarRoot.accent
-                border.width: 1.5
-                border.color: Appearance.colors.colLayer0
-            }
-        }
-    }
-
-    // Compact metric tile
-    component MetricTile: Rectangle {
-        id: tileRoot
-        property string label: ""
-        property string value: "--"
-        property string icon: ""
-
-        radius: Appearance.rounding?.small ?? 10
-        color: root.tileBg
-        implicitHeight: 38
-
-        ColumnLayout {
-            anchors {
-                fill: parent
-                leftMargin: 8
-                rightMargin: 8
-                topMargin: 4
-                bottomMargin: 4
-            }
-            spacing: 0
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 3
-                MaterialSymbol {
-                    visible: tileRoot.icon.length > 0
-                    text: tileRoot.icon
-                    iconSize: 11
-                    color: Appearance.colors.colPrimary
-                    opacity: 0.85
-                }
-                StyledText {
-                    Layout.fillWidth: true
-                    text: tileRoot.label
-                    font.pixelSize: 10
-                    color: root.tileFg
-                    opacity: 0.6
-                    elide: Text.ElideRight
-                }
-            }
-
-            StyledText {
-                Layout.fillWidth: true
-                text: tileRoot.value
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                font.weight: Font.Bold
-                font.features: ({ "tnum": 1 })
-                color: root.tileFg
-                elide: Text.ElideRight
-            }
-        }
-    }
 
     // Horizontal live watchlist chip strip (right-click any chip to pin/unpin up to 3)
     component WatchlistStrip: Item {
@@ -680,52 +381,6 @@ AbstractBackgroundWidget {
         }
     }
 
-    // Small circular icon button
-    component CircleIconBtn: Rectangle {
-        id: iconBtn
-        property string icon: ""
-        property int btnSize: 24
-        property bool spinning: false
-        property bool claimKeyboardFocus: false
-        property color iconColor: root.textPrimary
-        property color bgColor: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.78)
-        signal clicked()
-
-        implicitWidth: btnSize
-        implicitHeight: btnSize
-        radius: Appearance.rounding.full
-        color: btnMouse.containsMouse ? Qt.alpha(Appearance.colors.colPrimary, 0.22) : bgColor
-
-        Behavior on color { ColorAnimation { duration: 120 } }
-
-        MaterialSymbol {
-            anchors.centerIn: parent
-            text: iconBtn.icon
-            iconSize: Math.round(iconBtn.btnSize * 0.6)
-            color: iconBtn.iconColor
-
-            RotationAnimation on rotation {
-                from: 0
-                to: 360
-                duration: 800
-                loops: Animation.Infinite
-                alwaysRunToEnd: true
-                running: iconBtn.spinning && root.visible
-            }
-        }
-
-        MouseArea {
-            id: btnMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: {
-                if (iconBtn.claimKeyboardFocus) GlobalStates.desktopWidgetKeyboardFocus = true
-            }
-            onClicked: iconBtn.clicked()
-        }
-    }
-
     // Live status pill
     component LivePill: Rectangle {
         id: livePill
@@ -823,10 +478,13 @@ AbstractBackgroundWidget {
                                 color: root.textPrimary
                                 opacity: 0.78
                             }
-                            CircleIconBtn {
+                            StockIconButton {
                                 icon: "search"
                                 btnSize: 20
-                                claimKeyboardFocus: true
+                                iconScale: 0.6
+                                iconColor: root.textPrimary
+                                bgColor: root.iconBtnBg
+                                onPressed: GlobalStates.desktopWidgetKeyboardFocus = true
                                 onClicked: root.toggleSwitcher()
                             }
                         }
@@ -907,21 +565,27 @@ AbstractBackgroundWidget {
                                 }
                             }
 
-                            CircleIconBtn {
+                            StockIconButton {
                                 icon: "search"
                                 btnSize: 22
-                                claimKeyboardFocus: true
+                                iconScale: 0.6
+                                iconColor: root.textPrimary
+                                bgColor: root.iconBtnBg
+                                onPressed: GlobalStates.desktopWidgetKeyboardFocus = true
                                 onClicked: root.toggleSwitcher()
                             }
                         }
 
-                        StockChart {
+                        StockChartCanvas {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             chartData: root.chart
                             lineColor: root.trendColor
+                            refLineColor: Qt.alpha(root.textPrimary, 0.22)
+                            crosshairColor: Qt.alpha(root.textPrimary, 0.35)
                             interactive: false
                             showRefLine: false
+                            rangeKey: Stocks.activeRange
                         }
 
                         ColumnLayout {
@@ -993,16 +657,23 @@ AbstractBackgroundWidget {
                                 color: root.textPrimary
                                 opacity: 0.72
                             }
-                            CircleIconBtn {
+                            StockIconButton {
                                 icon: "refresh"
                                 btnSize: 20
+                                iconScale: 0.6
+                                iconColor: root.textPrimary
+                                bgColor: root.iconBtnBg
                                 spinning: Stocks.refreshing
+                                activeAnimation: root.visible
                                 onClicked: Stocks.refreshNow()
                             }
-                            CircleIconBtn {
+                            StockIconButton {
                                 icon: "search"
                                 btnSize: 20
-                                claimKeyboardFocus: true
+                                iconScale: 0.6
+                                iconColor: root.textPrimary
+                                bgColor: root.iconBtnBg
+                                onPressed: GlobalStates.desktopWidgetKeyboardFocus = true
                                 onClicked: root.toggleSwitcher()
                             }
                         }
@@ -1034,11 +705,13 @@ AbstractBackgroundWidget {
                                         elide: Text.ElideRight
                                     }
 
-                                    StockChart {
+                                    StockChartCanvas {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
                                         chartData: mini1x2Row.ch
                                         lineColor: mini1x2Row.col
+                                        refLineColor: Qt.alpha(root.textPrimary, 0.22)
+                                        crosshairColor: Qt.alpha(root.textPrimary, 0.35)
                                         interactive: false
                                         showRefLine: false
                                         rangeKey: "1D"
@@ -1167,26 +840,36 @@ AbstractBackgroundWidget {
                                 Layout.fillWidth: true
                                 spacing: 4
                                 Item { Layout.fillWidth: true }
-                                CircleIconBtn {
+                                StockIconButton {
                                     icon: "refresh"
                                     btnSize: 22
+                                    iconScale: 0.6
+                                    iconColor: root.textPrimary
+                                    bgColor: root.iconBtnBg
                                     spinning: Stocks.refreshing
+                                    activeAnimation: root.visible
                                     onClicked: Stocks.refreshNow()
                                 }
-                                CircleIconBtn {
+                                StockIconButton {
                                     icon: "search"
                                     btnSize: 22
+                                    iconScale: 0.6
+                                    iconColor: root.textPrimary
+                                    bgColor: root.iconBtnBg
                                     onClicked: root.toggleSwitcher()
                                 }
                             }
 
-                            StockChart {
+                            StockChartCanvas {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 chartData: root.chart
                                 lineColor: root.trendColor
+                                refLineColor: Qt.alpha(root.textPrimary, 0.22)
+                                crosshairColor: Qt.alpha(root.textPrimary, 0.35)
                                 interactive: false
                                 showRefLine: true
+                                rangeKey: Stocks.activeRange
                             }
 
                             RowLayout {
@@ -1244,23 +927,33 @@ AbstractBackgroundWidget {
 
                             LivePill { compact: true }
 
-                            CircleIconBtn {
+                            StockIconButton {
                                 icon: "show_chart"
                                 btnSize: 24
+                                iconScale: 0.6
+                                iconColor: root.textPrimary
+                                bgColor: root.iconBtnBg
                                 onClicked: root.multiOverviewMode = false
                             }
 
-                            CircleIconBtn {
+                            StockIconButton {
                                 icon: "refresh"
                                 btnSize: 24
+                                iconScale: 0.6
+                                iconColor: root.textPrimary
+                                bgColor: root.iconBtnBg
                                 spinning: Stocks.refreshing
+                                activeAnimation: root.visible
                                 onClicked: Stocks.refreshNow()
                             }
 
-                            CircleIconBtn {
+                            StockIconButton {
                                 icon: "search"
                                 btnSize: 24
-                                claimKeyboardFocus: true
+                                iconScale: 0.6
+                                iconColor: root.textPrimary
+                                bgColor: root.iconBtnBg
+                                onPressed: GlobalStates.desktopWidgetKeyboardFocus = true
                                 onClicked: root.toggleSwitcher()
                             }
                         }
@@ -1320,11 +1013,13 @@ AbstractBackgroundWidget {
                                         }
                                     }
 
-                                    StockChart {
+                                    StockChartCanvas {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
                                         chartData: mRow.ch
                                         lineColor: mRow.col
+                                        refLineColor: Qt.alpha(root.textPrimary, 0.22)
+                                        crosshairColor: Qt.alpha(root.textPrimary, 0.35)
                                         interactive: false
                                         showRefLine: false
                                         rangeKey: "1D"
@@ -1373,10 +1068,13 @@ AbstractBackgroundWidget {
                             Layout.fillWidth: true
                             spacing: 6
 
-                            CircleIconBtn {
+                            StockIconButton {
                                 visible: root.multiMode
                                 icon: "grid_view"
                                 btnSize: 24
+                                iconScale: 0.6
+                                iconColor: root.textPrimary
+                                bgColor: root.iconBtnBg
                                 onClicked: root.multiOverviewMode = true
                             }
 
@@ -1423,10 +1121,13 @@ AbstractBackgroundWidget {
 
                             LivePill { compact: true }
 
-                            CircleIconBtn {
+                            StockIconButton {
                                 icon: "search"
                                 btnSize: 24
-                                claimKeyboardFocus: true
+                                iconScale: 0.6
+                                iconColor: root.textPrimary
+                                bgColor: root.iconBtnBg
+                                onPressed: GlobalStates.desktopWidgetKeyboardFocus = true
                                 onClicked: root.toggleSwitcher()
                             }
                         }
@@ -1493,13 +1194,16 @@ AbstractBackgroundWidget {
                             radius: Appearance.rounding?.normal ?? 14
                             color: root.tileBg
 
-                            StockChart {
+                            StockChartCanvas {
                                 id: chart2x2
                                 anchors { fill: parent; margins: 6 }
                                 chartData: root.chart
                                 lineColor: root.trendColor
+                                refLineColor: Qt.alpha(root.textPrimary, 0.22)
+                                crosshairColor: Qt.alpha(root.textPrimary, 0.35)
                                 interactive: true
                                 showRefLine: true
+                                rangeKey: Stocks.activeRange
                             }
 
                             StyledText {
@@ -1516,40 +1220,28 @@ AbstractBackgroundWidget {
                             Layout.fillWidth: true
                             spacing: 4
 
-                            Repeater {
-                                model: Stocks.availableRanges
-                                delegate: Rectangle {
-                                    id: rngPill2x2
-                                    required property string modelData
-                                    readonly property bool selected: modelData === Stocks.activeRange
-
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 22
-                                    radius: Appearance.rounding.full
-                                    color: selected
-                                        ? Qt.alpha(root.trendColor, 0.22)
-                                        : "transparent"
-
-                                    StyledText {
-                                        anchors.centerIn: parent
-                                        text: rngPill2x2.modelData
-                                        font.pixelSize: 10
-                                        font.weight: rngPill2x2.selected ? Font.Bold : Font.Medium
-                                        color: rngPill2x2.selected ? root.trendColor : Qt.alpha(root.textPrimary, 0.6)
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: Stocks.selectRange(rngPill2x2.modelData)
-                                    }
-                                }
+                            StockRangeBar {
+                                Layout.fillWidth: true
+                                ranges: Stocks.availableRanges
+                                activeRange: Stocks.activeRange
+                                accentColor: root.trendColor
+                                pillBgColor: Qt.alpha(root.trendColor, 0.22)
+                                inactiveBgColor: "transparent"
+                                inactiveTextColor: Qt.alpha(root.textPrimary, 0.6)
+                                barHeight: 22
+                                spacing: 4
+                                fontPixelSize: 10
+                                onRangeSelected: (range) => Stocks.selectRange(range)
                             }
 
-                            CircleIconBtn {
+                            StockIconButton {
                                 icon: "refresh"
                                 btnSize: 22
+                                iconScale: 0.6
+                                iconColor: root.textPrimary
+                                bgColor: root.iconBtnBg
                                 spinning: Stocks.refreshing
+                                activeAnimation: root.visible
                                 onClicked: Stocks.refreshNow()
                             }
                         }
@@ -1596,23 +1288,33 @@ AbstractBackgroundWidget {
 
                             LivePill { compact: true }
 
-                            CircleIconBtn {
+                            StockIconButton {
                                 icon: "show_chart"
                                 btnSize: 26
+                                iconScale: 0.6
+                                iconColor: root.textPrimary
+                                bgColor: root.iconBtnBg
                                 onClicked: root.multiOverviewMode = false
                             }
 
-                            CircleIconBtn {
+                            StockIconButton {
                                 icon: "refresh"
                                 btnSize: 26
+                                iconScale: 0.6
+                                iconColor: root.textPrimary
+                                bgColor: root.iconBtnBg
                                 spinning: Stocks.refreshing
+                                activeAnimation: root.visible
                                 onClicked: Stocks.refreshNow()
                             }
 
-                            CircleIconBtn {
+                            StockIconButton {
                                 icon: "search"
                                 btnSize: 26
-                                claimKeyboardFocus: true
+                                iconScale: 0.6
+                                iconColor: root.textPrimary
+                                bgColor: root.iconBtnBg
+                                onPressed: GlobalStates.desktopWidgetKeyboardFocus = true
                                 onClicked: root.toggleSwitcher()
                             }
                         }
@@ -1726,11 +1428,13 @@ AbstractBackgroundWidget {
                                             elide: Text.ElideRight
                                         }
 
-                                        StockChart {
+                                        StockChartCanvas {
                                             Layout.fillWidth: true
                                             Layout.fillHeight: true
                                             chartData: mCol.ch
                                             lineColor: mCol.col
+                                            refLineColor: Qt.alpha(root.textPrimary, 0.22)
+                                            crosshairColor: Qt.alpha(root.textPrimary, 0.35)
                                             interactive: false
                                             showRefLine: true
                                             rangeKey: "1D"
@@ -1776,10 +1480,13 @@ AbstractBackgroundWidget {
                             Layout.fillWidth: true
                             spacing: 8
 
-                            CircleIconBtn {
+                            StockIconButton {
                                 visible: root.multiMode
                                 icon: "grid_view"
                                 btnSize: 26
+                                iconScale: 0.6
+                                iconColor: root.textPrimary
+                                bgColor: root.iconBtnBg
                                 onClicked: root.multiOverviewMode = true
                             }
 
@@ -1844,17 +1551,24 @@ AbstractBackgroundWidget {
 
                             LivePill { compact: false }
 
-                            CircleIconBtn {
+                            StockIconButton {
                                 icon: "refresh"
                                 btnSize: 26
+                                iconScale: 0.6
+                                iconColor: root.textPrimary
+                                bgColor: root.iconBtnBg
                                 spinning: Stocks.refreshing
+                                activeAnimation: root.visible
                                 onClicked: Stocks.refreshNow()
                             }
 
-                            CircleIconBtn {
+                            StockIconButton {
                                 icon: "search"
                                 btnSize: 26
-                                claimKeyboardFocus: true
+                                iconScale: 0.6
+                                iconColor: root.textPrimary
+                                bgColor: root.iconBtnBg
+                                onPressed: GlobalStates.desktopWidgetKeyboardFocus = true
                                 onClicked: root.toggleSwitcher()
                             }
                         }
@@ -1933,13 +1647,16 @@ AbstractBackgroundWidget {
                                     radius: Appearance.rounding?.normal ?? 14
                                     color: root.tileBg
 
-                                    StockChart {
+                                    StockChartCanvas {
                                         id: chart2x3
                                         anchors { fill: parent; margins: 7 }
                                         chartData: root.chart
                                         lineColor: root.trendColor
+                                        refLineColor: Qt.alpha(root.textPrimary, 0.22)
+                                        crosshairColor: Qt.alpha(root.textPrimary, 0.35)
                                         interactive: true
                                         showRefLine: true
+                                        rangeKey: Stocks.activeRange
                                     }
 
                                     StyledText {
@@ -1952,39 +1669,18 @@ AbstractBackgroundWidget {
                                     }
                                 }
 
-                                RowLayout {
+                                StockRangeBar {
                                     Layout.fillWidth: true
+                                    ranges: Stocks.availableRanges
+                                    activeRange: Stocks.activeRange
+                                    accentColor: root.trendColor
+                                    pillBgColor: Qt.alpha(root.trendColor, 0.22)
+                                    inactiveBgColor: "transparent"
+                                    inactiveTextColor: Qt.alpha(root.textPrimary, 0.6)
+                                    barHeight: 22
                                     spacing: 4
-
-                                    Repeater {
-                                        model: Stocks.availableRanges
-                                        delegate: Rectangle {
-                                            id: rngPill2x3
-                                            required property string modelData
-                                            readonly property bool selected: modelData === Stocks.activeRange
-
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: 22
-                                            radius: Appearance.rounding.full
-                                            color: selected
-                                                ? Qt.alpha(root.trendColor, 0.22)
-                                                : "transparent"
-
-                                            StyledText {
-                                                anchors.centerIn: parent
-                                                text: rngPill2x3.modelData
-                                                font.pixelSize: 10
-                                                font.weight: rngPill2x3.selected ? Font.Bold : Font.Medium
-                                                color: rngPill2x3.selected ? root.trendColor : Qt.alpha(root.textPrimary, 0.6)
-                                            }
-
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: Stocks.selectRange(rngPill2x3.modelData)
-                                            }
-                                        }
-                                    }
+                                    fontPixelSize: 10
+                                    onRangeSelected: (range) => Stocks.selectRange(range)
                                 }
                             }
 
@@ -2003,24 +1699,40 @@ AbstractBackgroundWidget {
                                         anchors { fill: parent; margins: 8 }
                                         spacing: 6
 
-                                        RangeBar {
+                                        StockPriceRangeBar {
                                             Layout.fillWidth: true
+                                            spacing: 3
                                             title: "Day"
                                             low: root.quote.dayLow
                                             high: root.quote.dayHigh
                                             current: root.quote.price
-                                            currency: root.quote.currency
+                                            lowText: Stocks.formatCompactPrice(root.quote.dayLow, root.quote.currency)
+                                            highText: Stocks.formatCompactPrice(root.quote.dayHigh, root.quote.currency)
                                             accent: root.trendColor
+                                            titleColor: root.tileFg
+                                            titleOpacity: 0.65
+                                            valueColor: root.tileFg
+                                            trackColor: Qt.alpha(root.tileFg, 0.16)
+                                            fillOpacity: 0.75
+                                            thumbBorderColor: Appearance.colors.colLayer0
                                         }
 
-                                        RangeBar {
+                                        StockPriceRangeBar {
                                             Layout.fillWidth: true
+                                            spacing: 3
                                             title: "52W"
                                             low: root.quote.week52Low
                                             high: root.quote.week52High
                                             current: root.quote.price
-                                            currency: root.quote.currency
+                                            lowText: Stocks.formatCompactPrice(root.quote.week52Low, root.quote.currency)
+                                            highText: Stocks.formatCompactPrice(root.quote.week52High, root.quote.currency)
                                             accent: Appearance.colors.colPrimary
+                                            titleColor: root.tileFg
+                                            titleOpacity: 0.65
+                                            valueColor: root.tileFg
+                                            trackColor: Qt.alpha(root.tileFg, 0.16)
+                                            fillOpacity: 0.75
+                                            thumbBorderColor: Appearance.colors.colLayer0
                                         }
                                     }
                                 }
@@ -2032,36 +1744,68 @@ AbstractBackgroundWidget {
                                     rowSpacing: 6
                                     columnSpacing: 6
 
-                                    MetricTile {
+                                    StockMetricTile {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
+                                        implicitHeight: 38
                                         icon: "history"
                                         label: "Prev"
                                         value: Stocks.formatCompactPrice(root.quote.previousClose, root.quote.currency)
+                                        bgColor: root.tileBg
+                                        iconSize: 11
+                                        iconOpacity: 0.85
+                                        labelColor: root.tileFg
+                                        labelOpacity: 0.6
+                                        valueColor: root.tileFg
+                                        verticalPadding: 4
                                     }
 
-                                    MetricTile {
+                                    StockMetricTile {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
+                                        implicitHeight: 38
                                         icon: "wb_twilight"
                                         label: "Open"
                                         value: Stocks.formatCompactPrice(root.quote.open, root.quote.currency)
+                                        bgColor: root.tileBg
+                                        iconSize: 11
+                                        iconOpacity: 0.85
+                                        labelColor: root.tileFg
+                                        labelOpacity: 0.6
+                                        valueColor: root.tileFg
+                                        verticalPadding: 4
                                     }
 
-                                    MetricTile {
+                                    StockMetricTile {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
+                                        implicitHeight: 38
                                         icon: "bar_chart"
                                         label: "Vol"
                                         value: Stocks.formatVolume(root.quote.volume)
+                                        bgColor: root.tileBg
+                                        iconSize: 11
+                                        iconOpacity: 0.85
+                                        labelColor: root.tileFg
+                                        labelOpacity: 0.6
+                                        valueColor: root.tileFg
+                                        verticalPadding: 4
                                     }
 
-                                    MetricTile {
+                                    StockMetricTile {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
+                                        implicitHeight: 38
                                         icon: "bolt"
                                         label: "Tick"
                                         value: Stocks.formatUpdatedTime(root.quote.lastUpdateMs)
+                                        bgColor: root.tileBg
+                                        iconSize: 11
+                                        iconOpacity: 0.85
+                                        labelColor: root.tileFg
+                                        labelOpacity: 0.6
+                                        valueColor: root.tileFg
+                                        verticalPadding: 4
                                     }
                                 }
                             }
