@@ -62,12 +62,27 @@ MouseArea {
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
     cursorShape: Qt.PointingHandCursor
 
-    Component.onCompleted: {
-        News.consumers++
-        News.ensureFresh()
+    property bool _hasLease: false
+
+    function _syncLease() {
+        if (root.enabledInBar && !root._hasLease) {
+            root._hasLease = true
+            News.consumers++
+            News.ensureFresh()
+        } else if (!root.enabledInBar && root._hasLease) {
+            root._hasLease = false
+            News.consumers = Math.max(0, News.consumers - 1)
+        }
     }
+
+    onEnabledInBarChanged: root._syncLease()
+
+    Component.onCompleted: root._syncLease()
     Component.onDestruction: {
-        News.consumers = Math.max(0, News.consumers - 1)
+        if (root._hasLease) {
+            root._hasLease = false
+            News.consumers = Math.max(0, News.consumers - 1)
+        }
     }
 
     onFeedItemsChanged: {
@@ -206,7 +221,7 @@ MouseArea {
                 StyledText {
                     Layout.fillWidth: true
                     text: root.isTickerArticle
-                        ? Translation.tr("%1 Ticker News").arg(News.ticker)
+                        ? Translation.tr("%1 Ticker News").arg(root.currentArticle?.ticker || News.ticker)
                         : Translation.tr("%1 News").arg(News.categoryMeta(News.category).name)
                     font.pixelSize: Appearance.font.pixelSize.small
                     font.weight: Font.DemiBold
@@ -216,7 +231,7 @@ MouseArea {
 
                 StyledText {
                     visible: (root.currentArticle?.publishedMs ?? 0) > 0
-                    text: News.relativeTime(root.currentArticle.publishedMs)
+                    text: News.relativeTime(root.currentArticle?.publishedMs ?? 0)
                     font.pixelSize: Appearance.font.pixelSize.smallest
                     color: Appearance.colors.colOnSurfaceVariant
                 }
@@ -236,7 +251,7 @@ MouseArea {
             StyledText {
                 Layout.fillWidth: true
                 visible: (root.currentArticle?.source ?? "").length > 0
-                text: root.currentArticle.source
+                text: root.currentArticle?.source ?? ""
                 font.pixelSize: Appearance.font.pixelSize.smallest
                 color: Appearance.colors.colPrimary
             }

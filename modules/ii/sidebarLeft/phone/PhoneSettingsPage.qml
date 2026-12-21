@@ -34,13 +34,6 @@ Item {
             checked: Config.options.phone.kdeconnectEnabled
         },
         {
-            key: "mirrorNotifications",
-            icon: "notifications",
-            title: Translation.tr("Mirror phone notifications to desktop"),
-            desc: Translation.tr("Show phone notifications in desktop popups and notification center"),
-            checked: Config.options.phone.mirrorNotificationsToDesktop
-        },
-        {
             key: "showPeripheralCards",
             icon: "smart_display",
             title: Translation.tr("Show Screen Mirror & ADB card"),
@@ -178,13 +171,6 @@ Item {
 
     readonly property var appModeToggles: [
         {
-            key: "appModeEnabled",
-            icon: "apps",
-            title: Translation.tr("Enable Android App Mode"),
-            desc: Translation.tr("Launch individual Android apps in dedicated windows"),
-            checked: root.appMode.enabled
-        },
-        {
             key: "flexDisplay",
             icon: "desktop_windows",
             title: Translation.tr("Use virtual display (--flex-display)"),
@@ -249,7 +235,6 @@ Item {
 
     function applyToggle(key, val) {
         if (key === "kdeconnectEnabled") Config.options.phone.kdeconnectEnabled = val
-        else if (key === "mirrorNotifications") Config.options.phone.mirrorNotificationsToDesktop = val
         else if (key === "showPeripheralCards") Config.options.phone.showPeripheralCards = val
         else if (key === "remoteCommands") Config.options.phone.remoteCommands = val
         else if (key === "contactsEnabled") Config.options.phone.contacts.enabled = val
@@ -268,7 +253,6 @@ Item {
         else if (key === "showTouches") root.scrcpy.showTouches = val
         else if (key === "fullscreen") root.scrcpy.fullscreen = val
         else if (key === "alwaysOnTop") root.scrcpy.alwaysOnTop = val
-        else if (key === "appModeEnabled") root.appMode.enabled = val
         else if (key === "flexDisplay") root.appMode.flexDisplay = val
         else if (key === "autoUnlock") root.appMode.autoUnlock = val
         else if (key === "keepActive") root.appMode.keepActive = val

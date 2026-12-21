@@ -27,21 +27,23 @@ Singleton {
     ]
     property int ipProviderIndex: 0
     property int ipRequestId: 0
+    property bool initialized: false
 
-    onUseUSCSChanged: root.fetchWeather()
+    onUseUSCSChanged: {
+        if (root.initialized) root.fetchWeather()
+    }
     onCityChanged: {
-        if (!root.autoLocation) {
+        if (root.initialized && !root.autoLocation) {
             root.fetchWeather()
         }
     }
     onAutoLocationChanged: {
         root.gpsActive = root.autoLocation
+        if (!root.initialized) return
         if (root.autoLocation) {
             root.startLocationDetection()
         } else {
-            positionSource.stop()
-            gpsFallbackTimer.stop()
-            locationRetryTimer.stop()
+            root.stopLocationDetection()
             root.fetchWeather()
         }
     }
@@ -192,6 +194,18 @@ Singleton {
         gpsFallbackTimer.restart()
     }
 
+    function stopLocationDetection() {
+        root.ipRequestId += 1
+        ipLocator.pendingCommand = null
+        ipLocator.pendingRequestId = -1
+        ipLocator.activeRequestId = -1
+        ipLocator.running = false
+        ipStepTimer.stop()
+        positionSource.stop()
+        gpsFallbackTimer.stop()
+        locationRetryTimer.stop()
+    }
+
     function detectLocationByIp() {
         if (!root.autoLocation) return
         root.ipRequestId += 1
@@ -201,6 +215,7 @@ Singleton {
     }
 
     function runCurrentIpProvider() {
+        if (!root.autoLocation) return
         if (root.ipProviderIndex >= root.ipProviders.length) {
             console.warn("[WeatherService] All IP geolocation providers failed; falling back to configured city.")
             if (!root.location.valid) {
@@ -212,11 +227,19 @@ Singleton {
 
         const provider = root.ipProviders[root.ipProviderIndex]
         const reqId = root.ipRequestId
-        ipLocator.activeRequestId = -1
-        ipLocator.running = false
-        ipLocator.activeRequestId = reqId
-        ipLocator.command = ["curl", "-sS", "--max-time", "6", provider.url]
-        ipLocator.running = true
+        const cmd = ["curl", "-sS", "--max-time", "6", provider.url]
+        if (ipLocator.running) {
+            ipLocator.activeRequestId = -1
+            ipLocator.pendingCommand = cmd
+            ipLocator.pendingRequestId = reqId
+            ipLocator.running = false
+        } else {
+            ipLocator.pendingCommand = null
+            ipLocator.pendingRequestId = -1
+            ipLocator.activeRequestId = reqId
+            ipLocator.command = cmd
+            ipLocator.running = true
+        }
     }
 
     function parseIpProviderResponse(providerName, rawText) {
@@ -304,12 +327,19 @@ Singleton {
         url += `&units=${units}`
         url += `&appid=${apiKey}`
 
-        fetcher.running = false
-        fetcher.command = ["curl", "-sS", "--max-time", "10", url]
-        fetcher.running = true
+        const cmd = ["curl", "-sS", "--max-time", "10", url]
+        if (fetcher.running) {
+            fetcher.pendingCommand = cmd
+            fetcher.running = false
+        } else {
+            fetcher.pendingCommand = null
+            fetcher.command = cmd
+            fetcher.running = true
+        }
     }
 
     Component.onCompleted: {
+        root.initialized = true
         if (root.autoLocation) {
             root.startLocationDetection()
         } else {
@@ -320,10 +350,26 @@ Singleton {
     Process {
         id: ipLocator
         property int activeRequestId: -1
+        property var pendingCommand: null
+        property int pendingRequestId: -1
         command: []
+        onExited: {
+            if (root.autoLocation && ipLocator.pendingCommand && ipLocator.pendingRequestId === root.ipRequestId) {
+                const nextCmd = ipLocator.pendingCommand
+                const nextReqId = ipLocator.pendingRequestId
+                ipLocator.pendingCommand = null
+                ipLocator.pendingRequestId = -1
+                ipLocator.activeRequestId = nextReqId
+                ipLocator.command = nextCmd
+                ipLocator.running = true
+            } else {
+                ipLocator.pendingCommand = null
+                ipLocator.pendingRequestId = -1
+            }
+        }
         stdout: StdioCollector {
             onStreamFinished: {
-                if (ipLocator.activeRequestId !== root.ipRequestId) return
+                if (!root.autoLocation || ipLocator.activeRequestId !== root.ipRequestId) return
 
                 const provider = root.ipProviders[root.ipProviderIndex]
                 let detected = null
@@ -355,7 +401,9 @@ Singleton {
         id: ipStepTimer
         interval: 25
         repeat: false
-        onTriggered: root.runCurrentIpProvider()
+        onTriggered: {
+            if (root.autoLocation) root.runCurrentIpProvider()
+        }
     }
 
     Timer {
@@ -382,7 +430,16 @@ Singleton {
 
     Process {
         id: fetcher
+        property var pendingCommand: null
         command: []
+        onExited: {
+            if (fetcher.pendingCommand) {
+                const nextCmd = fetcher.pendingCommand
+                fetcher.pendingCommand = null
+                fetcher.command = nextCmd
+                fetcher.running = true
+            }
+        }
         stdout: StdioCollector {
             onStreamFinished: {
                 if (text.trim().length === 0)
@@ -409,6 +466,7 @@ Singleton {
         updateInterval: root.fetchInterval
 
         onPositionChanged: {
+            if (!root.autoLocation) return
             if (position.latitudeValid && position.longitudeValid) {
                 const lat = position.coordinate.latitude
                 const lon = position.coordinate.longitude

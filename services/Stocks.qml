@@ -98,10 +98,26 @@ Singleton {
     property var chartCache: ({})
     property int dataRevision: 0
 
+    readonly property int maxChartPoints: 500
+    readonly property int maxChartCacheEntries: 30
+
     // Binance Alpha / bStocks directory & Spot confirmation caches
     property var alphaTokenMap: ({})
     property var binanceSpotBases: ({ "BTC": true, "ETH": true, "SOL": true, "BNB": true, "XRP": true, "DOGE": true })
     property double lastAlphaListMs: 0
+    readonly property int alphaRefreshBaseMs: 5 * 60 * 1000
+    readonly property int alphaRefreshMaxMs: 60 * 60 * 1000
+    property int alphaRefreshDelayMs: 5 * 60 * 1000
+    property int alphaFailureCount: 0
+    property double nextAlphaRetryMs: 0
+    property bool alphaFetchHandled: false
+
+    readonly property int cryptoLiveBaseMs: 15000
+    readonly property int cryptoLiveMaxMs: 120000
+    property int cryptoLiveDelayMs: 15000
+    property int cryptoEmptyStreak: 0
+    property bool cryptoResultRecorded: false
+
     property double lastBinanceWsMs: 0
     property int binanceRevision: 0
 
@@ -112,19 +128,42 @@ Singleton {
     property bool searching: false
     property string pendingSearchQuery: ""
     property int searchRequestId: 0
+    property int chartRequestId: 0
+    property int watchlistRequestId: 0
 
     property int reconnectDelayMs: 1500
     property bool wsForceClosing: false
     property double wsOpenedMs: 0
+    property double yahooConnectingSinceMs: 0
     property double lastWsMessageMs: 0
+
+    property int binanceReconnectDelayMs: 1500
+    property bool binanceWsForceClosing: false
+    property double binanceWsOpenedMs: 0
+    property double binanceConnectingSinceMs: 0
+
     property double lastWatchdogMs: Date.now()
     property bool chartForcePrice: false
     property bool batchForcePrice: false
 
     readonly property bool socketDesired: root.active && !root.wsForceClosing
-    readonly property bool wsConnected: (stockSocket.status === WebSocket.Open && !root.wsForceClosing)
-        || (binanceSocket.status === WebSocket.Open && binanceStreamUrl.length > 0)
-    readonly property bool refreshing: root.loadingChart || watchlistProcess.running || root.wsForceClosing
+    readonly property bool binanceSocketDesired: root.active && !root.binanceWsForceClosing && root.binanceStreamUrl.length > 0
+    readonly property bool yahooWsConnected: stockSocket.status === WebSocket.Open && !root.wsForceClosing
+    readonly property bool binanceWsConnected: binanceSocket.status === WebSocket.Open && !root.binanceWsForceClosing && root.binanceStreamUrl.length > 0
+    readonly property bool wsConnected: root.yahooWsConnected || root.binanceWsConnected
+    readonly property bool needsYahooFeed: {
+        void(binanceRevision)
+        const syms = root.subscribedSymbols
+        if (!syms || syms.length === 0) return false
+        for (let i = 0; i < syms.length; i++) {
+            const base = extractCryptoBase(syms[i])
+            if (!base || root.binanceSpotBases[base] !== true || !root.binanceWsConnected) {
+                return true
+            }
+        }
+        return false
+    }
+    readonly property bool refreshing: root.loadingChart || watchlistProcess.running || root.wsForceClosing || root.binanceWsForceClosing
 
     readonly property var activeQuote: {
         void(dataRevision)
@@ -133,7 +172,9 @@ Singleton {
 
     readonly property var activeChart: {
         void(dataRevision)
-        return chartCache[`${activeSymbol}:${activeRange}`] ?? null
+        const entry = chartCache[`${activeSymbol}:${activeRange}`] ?? null
+        if (entry) entry.lastAccessMs = Date.now()
+        return entry
     }
 
     // Active crypto / bStock symbols that should receive fast direct Binance / Alpha / DEX ticks
@@ -242,7 +283,78 @@ Singleton {
         void(dataRevision)
         const s = normalizeSymbol(sym)
         const rng = rangeKey || "1D"
-        return chartCache[`${s}:${rng}`] ?? null
+        const entry = chartCache[`${s}:${rng}`] ?? null
+        if (entry) entry.lastAccessMs = Date.now()
+        return entry
+    }
+
+    function _putChartCache(key, entry) {
+        const nextCharts = Object.assign({}, root.chartCache)
+        const stamped = Object.assign({}, entry, { lastAccessMs: Date.now() })
+        nextCharts[key] = stamped
+
+        const keys = Object.keys(nextCharts)
+        if (keys.length > root.maxChartCacheEntries) {
+            const pinned = {}
+            pinned[`${root.activeSymbol}:${root.activeRange}`] = true
+            pinned[`${root.activeSymbol}:1D`] = true
+            for (let i = 0; i < root.selectedSymbols.length; i++) {
+                pinned[`${root.selectedSymbols[i]}:1D`] = true
+            }
+            pinned[key] = true
+
+            const evictable = keys.filter(k => !pinned[k])
+            evictable.sort((a, b) => {
+                const ta = nextCharts[a]?.lastAccessMs ?? nextCharts[a]?.fetchedAt ?? 0
+                const tb = nextCharts[b]?.lastAccessMs ?? nextCharts[b]?.fetchedAt ?? 0
+                return ta - tb
+            })
+
+            let excess = keys.length - root.maxChartCacheEntries
+            for (let i = 0; i < evictable.length && excess > 0; i++) {
+                delete nextCharts[evictable[i]]
+                excess--
+            }
+        }
+        root.chartCache = nextCharts
+    }
+
+    function _updateLiveChartTip(sym, price, nowSec, existingQuote) {
+        const chartKey = `${sym}:1D`
+        const existingChart = root.chartCache[chartKey]
+        if (!existingChart || !existingChart.points || existingChart.points.length === 0) return
+
+        let pts = existingChart.points.slice()
+        const lastPt = pts[pts.length - 1]
+        if (nowSec - lastPt.t >= 60) {
+            pts.push({ t: nowSec, p: price })
+        } else {
+            pts[pts.length - 1] = { t: nowSec, p: price }
+        }
+
+        const maxPts = (sym === root.activeSymbol) ? 1000 : root.maxChartPoints
+        let nextMin = Math.min(existingChart.min, price)
+        let nextMax = Math.max(existingChart.max, price)
+        if (pts.length > maxPts) {
+            pts = pts.slice(pts.length - maxPts)
+            nextMin = Infinity
+            nextMax = -Infinity
+            for (let i = 0; i < pts.length; i++) {
+                const p = pts[i].p
+                if (p < nextMin) nextMin = p
+                if (p > nextMax) nextMax = p
+            }
+        }
+
+        const base = existingChart.previousClose > 0 ? existingChart.previousClose : existingChart.firstPrice
+        root._putChartCache(chartKey, Object.assign({}, existingChart, {
+            points: pts,
+            min: nextMin,
+            max: nextMax,
+            lastPrice: price,
+            rangeChange: base > 0 ? price - base : existingQuote.change,
+            rangeChangePercent: base > 0 ? ((price - base) / base) * 100 : existingQuote.changePercent
+        }))
     }
 
     function rangeConfig(rangeKey) {
@@ -441,6 +553,8 @@ Singleton {
                 fetchWatchlistSnapshots(false)
             }
             if (root.liveCryptoSymbols.length > 0 && (selChanged || activeChanged || forceChart === true || isCryptoOrBStock(targetActive))) {
+                root.cryptoEmptyStreak = 0
+                root.cryptoLiveDelayMs = root.cryptoLiveBaseMs
                 fetchCryptoLivePrices()
             }
         }
@@ -597,10 +711,19 @@ Singleton {
     function forceReconnectSocket() {
         if (!root.active) return
         reconnectTimer.stop()
-        root.reconnectDelayMs = 1500
         root.wsOpenedMs = 0
+        root.yahooConnectingSinceMs = 0
         root.wsForceClosing = true
         wsRestartTimer.restart()
+    }
+
+    function forceReconnectBinanceSocket() {
+        if (!root.active || root.binanceStreamUrl.length === 0) return
+        binanceReconnectTimer.stop()
+        root.binanceWsOpenedMs = 0
+        root.binanceConnectingSinceMs = 0
+        root.binanceWsForceClosing = true
+        binanceWsRestartTimer.restart()
     }
 
     function refreshNow() {
@@ -608,11 +731,14 @@ Singleton {
         root.lastError = ""
         root.chartForcePrice = true
         root.batchForcePrice = true
+        root.cryptoEmptyStreak = 0
+        root.cryptoLiveDelayMs = root.cryptoLiveBaseMs
         fetchActiveChart(true, true)
         fetchWatchlistSnapshots(true)
-        fetchAlphaTokenList(true)
+        fetchAlphaTokenList(false)
         fetchCryptoLivePrices()
         forceReconnectSocket()
+        forceReconnectBinanceSocket()
     }
 
     function scheduleRecovery(delayMs) {
@@ -813,31 +939,7 @@ Singleton {
         root.quotes = nextQuotes
 
         // Live-update 1D chart tip so sparkline reflects exact Binance/DEX price
-        const chartKey = `${cleanSym}:1D`
-        const existingChart = root.chartCache[chartKey]
-        if (existingChart && existingChart.points && existingChart.points.length > 0) {
-            const pts = existingChart.points.slice()
-            const nowSec = Math.floor(nowMs / 1000)
-            const lastPt = pts[pts.length - 1]
-            if (nowSec - lastPt.t >= 60) {
-                pts.push({ t: nowSec, p: price })
-            } else {
-                pts[pts.length - 1] = { t: nowSec, p: price }
-            }
-            const nextMin = Math.min(existingChart.min, price)
-            const nextMax = Math.max(existingChart.max, price)
-            const base = existingChart.previousClose > 0 ? existingChart.previousClose : existingChart.firstPrice
-            const nextCharts = Object.assign({}, root.chartCache)
-            nextCharts[chartKey] = Object.assign({}, existingChart, {
-                points: pts,
-                min: nextMin,
-                max: nextMax,
-                lastPrice: price,
-                rangeChange: base > 0 ? price - base : existing.change,
-                rangeChangePercent: base > 0 ? ((price - base) / base) * 100 : existing.changePercent
-            })
-            root.chartCache = nextCharts
-        }
+        root._updateLiveChartTip(cleanSym, price, Math.floor(nowMs / 1000), existing)
 
         if (!deferNotify) root.dataRevision++
         return true
@@ -851,7 +953,7 @@ Singleton {
             const rows = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.data) ? parsed.data : null)
             if (!rows || rows.length < 2) return false
 
-            const points = []
+            let points = []
             let minP = Infinity
             let maxP = -Infinity
             for (let i = 0; i < rows.length; i++) {
@@ -868,14 +970,23 @@ Singleton {
             }
             if (points.length < 2) return false
 
+            if (rangeKey === "1D" && sym !== root.activeSymbol && points.length > root.maxChartPoints) {
+                points = points.slice(points.length - root.maxChartPoints)
+                minP = Infinity
+                maxP = -Infinity
+                for (let i = 0; i < points.length; i++) {
+                    if (points[i].p < minP) minP = points[i].p
+                    if (points[i].p > maxP) maxP = points[i].p
+                }
+            }
+
             const existing = root.quotes[sym]
             const firstP = (rangeKey === "1D" && existing?.previousClose > 0) ? existing.previousClose : points[0].p
             const lastP = (existing?.price > 0 && rangeKey === "1D") ? existing.price : points[points.length - 1].p
             const rChg = firstP > 0 ? (lastP - firstP) : 0
             const rChgPct = firstP > 0 ? (rChg / firstP) * 100 : 0
 
-            const nextCharts = Object.assign({}, root.chartCache)
-            nextCharts[`${sym}:${rangeKey}`] = {
+            root._putChartCache(`${sym}:${rangeKey}`, {
                 symbol: sym,
                 range: rangeKey,
                 points: points,
@@ -887,8 +998,7 @@ Singleton {
                 rangeChange: rChg,
                 rangeChangePercent: rChgPct,
                 fetchedAt: Date.now()
-            }
-            root.chartCache = nextCharts
+            })
             root.dataRevision++
             return true
         } catch (e) {
@@ -960,7 +1070,7 @@ Singleton {
             }
 
             // Build clean time-series points for the chart
-            const points = []
+            let points = []
             let minP = Infinity
             let maxP = -Infinity
             let latestClose = 0
@@ -986,7 +1096,7 @@ Singleton {
             const shouldApplyHttpPrice = !hasFreshDirectFeed && (
                 forcePrice === true
                 || !existing.hasLiveTick
-                || !root.wsConnected
+                || !root.yahooWsConnected
                 || existing.price <= 0
                 || tickAgeMs > 20000
             )
@@ -1040,6 +1150,16 @@ Singleton {
                     maxP = Math.max(maxP, existing.price)
                 }
 
+                if (rangeKey === "1D" && sym !== root.activeSymbol && points.length > root.maxChartPoints) {
+                    points = points.slice(points.length - root.maxChartPoints)
+                    minP = Infinity
+                    maxP = -Infinity
+                    for (let i = 0; i < points.length; i++) {
+                        if (points[i].p < minP) minP = points[i].p
+                        if (points[i].p > maxP) maxP = points[i].p
+                    }
+                }
+
                 const firstP = (rangeKey === "1D" && existing.previousClose > 0)
                     ? existing.previousClose
                     : points[0].p
@@ -1049,8 +1169,7 @@ Singleton {
                 const rChg = firstP > 0 ? (lastP - firstP) : 0
                 const rChgPct = firstP > 0 ? (rChg / firstP) * 100 : 0
 
-                const nextCharts = Object.assign({}, root.chartCache)
-                nextCharts[`${sym}:${rangeKey}`] = {
+                root._putChartCache(`${sym}:${rangeKey}`, {
                     symbol: sym,
                     range: rangeKey,
                     points: points,
@@ -1062,8 +1181,7 @@ Singleton {
                     rangeChange: rChg,
                     rangeChangePercent: rChgPct,
                     fetchedAt: Date.now()
-                }
-                root.chartCache = nextCharts
+                })
             }
 
             if (!deferNotify) root.dataRevision++
@@ -1131,31 +1249,7 @@ Singleton {
         root.quotes = nextQuotes
 
         // Live-update 1D chart's latest point so sparkline breathes in real time
-        const chartKey = `${sym}:1D`
-        const existingChart = root.chartCache[chartKey]
-        if (existingChart && existingChart.points && existingChart.points.length > 0) {
-            const pts = existingChart.points.slice()
-            const nowSec = Math.floor(existing.lastUpdateMs / 1000)
-            const lastPt = pts[pts.length - 1]
-            if (nowSec - lastPt.t >= 60) {
-                pts.push({ t: nowSec, p: tick.price })
-            } else {
-                pts[pts.length - 1] = { t: nowSec, p: tick.price }
-            }
-            const nextMin = Math.min(existingChart.min, tick.price)
-            const nextMax = Math.max(existingChart.max, tick.price)
-            const base = existingChart.previousClose > 0 ? existingChart.previousClose : existingChart.firstPrice
-            const nextCharts = Object.assign({}, root.chartCache)
-            nextCharts[chartKey] = Object.assign({}, existingChart, {
-                points: pts,
-                min: nextMin,
-                max: nextMax,
-                lastPrice: tick.price,
-                rangeChange: base > 0 ? tick.price - base : existing.change,
-                rangeChangePercent: base > 0 ? ((tick.price - base) / base) * 100 : existing.changePercent
-            })
-            root.chartCache = nextCharts
-        }
+        root._updateLiveChartTip(sym, tick.price, Math.floor(existing.lastUpdateMs / 1000), existing)
 
         root.dataRevision++
     }
@@ -1254,13 +1348,27 @@ Singleton {
         return out
     }
 
+    function _recordAlphaFailure() {
+        root.alphaFailureCount += 1
+        root.alphaRefreshDelayMs = Math.min(
+            root.alphaRefreshBaseMs * Math.pow(2, Math.min(root.alphaFailureCount, 4)),
+            root.alphaRefreshMaxMs
+        )
+        root.nextAlphaRetryMs = Date.now() + root.alphaRefreshDelayMs
+    }
+
     // Fetch Binance Alpha token list (covers all Binance bStocks like NVDAB, TSLAB, AAPLB, etc.)
     function fetchAlphaTokenList(force) {
         if (!root.active) return
-        if (!force && root.lastAlphaListMs > 0 && (Date.now() - root.lastAlphaListMs) < 300000) return
         if (alphaListProcess.running) return
+        const nowMs = Date.now()
+        if (!force) {
+            if (root.lastAlphaListMs > 0 && (nowMs - root.lastAlphaListMs) < root.alphaRefreshBaseMs) return
+            if (root.nextAlphaRetryMs > 0 && nowMs < root.nextAlphaRetryMs) return
+        }
+        root.alphaFetchHandled = false
         alphaListProcess.command = [
-            "curl", "-sS", "--compressed", "--connect-timeout", "5", "-m", "10",
+            "curl", "-fsS", "--compressed", "--connect-timeout", "5", "-m", "10",
             "-A", "Mozilla/5.0",
             "https://www.binance.com/bapi/wallet-direct/buw/wallet/cex/alpha/all/token/list"
         ]
@@ -1284,10 +1392,10 @@ Singleton {
         for (let i = 0; i < syms.length; i++) {
             const sym = syms[i]
             const q = root.quotes[sym]
-            // Skip if Binance Spot WebSocket just delivered a live tick < 4s ago
-            if (binanceSocket.status === WebSocket.Open
+            // Skip if Binance Spot WebSocket just delivered a live tick < 10s ago
+            if (root.binanceWsConnected
                 && q?.liveSource === "binance"
-                && (nowMs - (q.liveSourceMs ?? 0)) < 4000) {
+                && (nowMs - (q.liveSourceMs ?? 0)) < 10000) {
                 continue
             }
             const base = extractCryptoBase(sym)
@@ -1308,14 +1416,14 @@ Singleton {
             "  IFS='|' read -r sym base alphaId contract <<< \"$entry\"",
             "  (",
             "    # 1. Try Binance Spot public API first",
-            "    resp=$(curl -s --connect-timeout 3 -m 4 \"https://data-api.binance.vision/api/v3/ticker/24hr?symbol=${base}USDT\")",
+            "    resp=$(curl -fs --connect-timeout 3 -m 4 \"https://data-api.binance.vision/api/v3/ticker/24hr?symbol=${base}USDT\")",
             "    if printf '%s' \"$resp\" | grep -q '\"lastPrice\"'; then",
             "      printf '===LIVE:%s:binance===\\n%s\\n' \"$sym\" \"$resp\" > \"$tmpdir/$i.out\"",
             "      exit 0",
             "    fi",
             "    # 2. Try Binance Alpha Trade real-time ticker (bStocks & Alpha tokens)",
             "    if [ -n \"$alphaId\" ]; then",
-            "      resp=$(curl -s --compressed --connect-timeout 3 -m 4 -A 'Mozilla/5.0' \"https://www.binance.com/bapi/defi/v1/public/alpha-trade/ticker?symbol=${alphaId}USDT\")",
+            "      resp=$(curl -fs --compressed --connect-timeout 3 -m 4 -A 'Mozilla/5.0' \"https://www.binance.com/bapi/defi/v1/public/alpha-trade/ticker?symbol=${alphaId}USDT\")",
             "      if printf '%s' \"$resp\" | grep -q '\"lastPrice\"'; then",
             "        printf '===LIVE:%s:binance-alpha===\\n%s\\n' \"$sym\" \"$resp\" > \"$tmpdir/$i.out\"",
             "        exit 0",
@@ -1323,9 +1431,9 @@ Singleton {
             "    fi",
             "    # 3. Fallback to DexScreener real-time on-chain pools",
             "    if [ -n \"$contract\" ]; then",
-            "      resp=$(curl -s --connect-timeout 3 -m 5 \"https://api.dexscreener.com/latest/dex/tokens/${contract}\")",
+            "      resp=$(curl -fs --connect-timeout 3 -m 5 \"https://api.dexscreener.com/latest/dex/tokens/${contract}\")",
             "    else",
-            "      resp=$(curl -s --connect-timeout 3 -m 5 \"https://api.dexscreener.com/latest/dex/search?q=${base}\")",
+            "      resp=$(curl -fs --connect-timeout 3 -m 5 \"https://api.dexscreener.com/latest/dex/search?q=${base}\")",
             "    fi",
             "    if printf '%s' \"$resp\" | grep -q '\"priceUsd\"'; then",
             "      printf '===LIVE:%s:dexscreener===\\n%s\\n' \"$sym\" \"$resp\" > \"$tmpdir/$i.out\"",
@@ -1339,6 +1447,7 @@ Singleton {
             "done"
         ].join("\n")
 
+        root.cryptoResultRecorded = false
         cryptoLiveProcess.command = ["bash", "-c", script, "_"].concat(args)
         cryptoLiveProcess.running = true
     }
@@ -1363,20 +1472,33 @@ Singleton {
         }
 
         root.loadingChart = true
+        root.chartRequestId += 1
         if (chartProcess.running) {
             root.chartFetchQueued = true
+            chartProcess.activeRequestId = -1
             chartProcess.running = false
             return
         }
-        startChartFetch(sym, rng)
+        startChartFetch(sym, rng, root.chartRequestId)
     }
 
-    function startChartFetch(sym, rng) {
+    function startChartFetch(sym, rng, reqId) {
+        if (!root.active || !sym) {
+            root.loadingChart = false
+            return
+        }
         const cfg = rangeConfig(rng)
         const encSym = encodeURIComponent(sym)
         const prePost = cfg.includePrePost ? "&includePrePost=true" : ""
+        const id = (reqId !== undefined && reqId > 0) ? reqId : (++root.chartRequestId)
+        root.chartFetchQueued = false
         root.chartFetchSymbol = sym
         root.chartFetchRange = rng
+        chartProcess.activeRequestId = id
+        chartProcess.activeSymbol = sym
+        chartProcess.activeRange = rng
+        chartProcess.activeForcePrice = root.chartForcePrice
+        root.chartForcePrice = false
 
         // Also try live Binance 1m candles for 1D charts on Binance Spot / Alpha bStocks
         const base = extractCryptoBase(sym)
@@ -1387,7 +1509,7 @@ Singleton {
                 : `https://www.binance.com/bapi/defi/v1/public/alpha-trade/klines?symbol=${alphaId}USDT&interval=1m&limit=180`
             const yahooUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encSym}?interval=${cfg.interval}&range=${cfg.range}${prePost}`
             const script = [
-                "k=$(curl -s --compressed --connect-timeout 3 -m 5 -A 'Mozilla/5.0' \"$1\")",
+                "k=$(curl -fs --compressed --connect-timeout 3 -m 5 -A 'Mozilla/5.0' \"$1\")",
                 "if printf '%s' \"$k\" | grep -q '^\\[\\[' || printf '%s' \"$k\" | grep -q '\"data\":\\[\\['; then",
                 "  printf '===BINANCE_KLINES===\\n%s' \"$k\"",
                 "else",
@@ -1418,19 +1540,29 @@ Singleton {
 
         if (watchlistProcess.running) {
             root.batchFetchQueued = true
-            if (forceRestart) watchlistProcess.running = false
+            if (forceRestart) {
+                root.watchlistRequestId += 1
+                watchlistProcess.activeRequestId = -1
+                watchlistProcess.running = false
+            }
             return
         }
 
         const safeSyms = syms.filter(s => /^[A-Z0-9.=^/-]{1,20}$/.test(s))
         if (safeSyms.length === 0) return
 
+        root.batchFetchQueued = false
+        root.watchlistRequestId += 1
+        watchlistProcess.activeRequestId = root.watchlistRequestId
+        watchlistProcess.activeForcePrice = root.batchForcePrice
+        root.batchForcePrice = false
+
         const script = [
             "tmpdir=$(mktemp -d)",
             "trap 'rm -rf \"$tmpdir\"' EXIT",
             "i=0",
             "for sym in \"$@\"; do",
-            "  enc=$(printf '%s' \"$sym\" | sed 's/\\^/%5E/g; s/=/%3D/g')",
+            "  enc=$(printf '%s' \"$sym\" | sed 's/\\^/%5E/g; s/=/%3D/g; s|/|%2F|g')",
             "  curl -s --connect-timeout 4 -m 5 -A 'Mozilla/5.0' \"https://query1.finance.yahoo.com/v8/finance/chart/${enc}?interval=1m&range=1d&includePrePost=true\" > \"$tmpdir/$i.json\" &",
             "  i=$((i+1))",
             "done",
@@ -1450,10 +1582,24 @@ Singleton {
 
     onActiveChanged: {
         if (root.active) {
+            root.lastWatchdogMs = Date.now()
             fetchActiveChart(true)
             fetchWatchlistSnapshots()
             fetchAlphaTokenList(false)
             fetchCryptoLivePrices()
+        } else {
+            reconnectTimer.stop()
+            binanceReconnectTimer.stop()
+            networkRecoveryTimer.stop()
+            recoveryRetryTimer.stop()
+            wsRestartTimer.stop()
+            binanceWsRestartTimer.stop()
+            root.wsForceClosing = false
+            root.binanceWsForceClosing = false
+            root.chartFetchQueued = false
+            root.batchFetchQueued = false
+            root.cryptoFetchQueued = false
+            root.loadingChart = false
         }
     }
 
@@ -1464,6 +1610,8 @@ Singleton {
             stockSocket.sendTextMessage(JSON.stringify({ subscribe: root.subscribedSymbols }))
         }
         if (isCryptoOrBStock(root.activeSymbol)) {
+            root.cryptoEmptyStreak = 0
+            root.cryptoLiveDelayMs = root.cryptoLiveBaseMs
             fetchCryptoLivePrices()
         }
     }
@@ -1473,6 +1621,8 @@ Singleton {
         if (stockSocket.status === WebSocket.Open && !root.wsForceClosing) {
             stockSocket.sendTextMessage(JSON.stringify({ subscribe: root.subscribedSymbols }))
         }
+        root.cryptoEmptyStreak = 0
+        root.cryptoLiveDelayMs = root.cryptoLiveBaseMs
         fetchWatchlistSnapshots(false)
         fetchCryptoLivePrices()
     }
@@ -1552,11 +1702,12 @@ Singleton {
             const nowMs = Date.now()
             const q = root.activeQuote
             const stale = !q || q.lastUpdateMs <= 0 || (nowMs - q.lastUpdateMs) > 4000
-            if (!root.wsConnected || stale) {
+            if (!root.yahooWsConnected || (root.binanceStreamUrl.length > 0 && !root.binanceWsConnected) || stale) {
                 root.fetchActiveChart(true, true)
                 root.fetchWatchlistSnapshots(true)
                 root.fetchCryptoLivePrices()
-                if (!root.wsConnected) root.forceReconnectSocket()
+                if (!root.yahooWsConnected) root.forceReconnectSocket()
+                if (root.binanceStreamUrl.length > 0 && !root.binanceWsConnected) root.forceReconnectBinanceSocket()
             }
         }
     }
@@ -1567,6 +1718,15 @@ Singleton {
         repeat: false
         onTriggered: {
             root.wsForceClosing = false
+        }
+    }
+
+    Timer {
+        id: binanceWsRestartTimer
+        interval: 150
+        repeat: false
+        onTriggered: {
+            root.binanceWsForceClosing = false
         }
     }
 
@@ -1587,17 +1747,38 @@ Singleton {
                 return
             }
 
-            if (stockSocket.status !== WebSocket.Open && !root.wsForceClosing && !reconnectTimer.running && !wsRestartTimer.running) {
+            // 1. Yahoo Finance WebSocket health check
+            const yahooStuckConnecting = stockSocket.status === WebSocket.Connecting
+                && root.yahooConnectingSinceMs > 0
+                && (nowMs - root.yahooConnectingSinceMs) > 15000
+            if (stockSocket.status !== WebSocket.Open
+                && (stockSocket.status !== WebSocket.Connecting || yahooStuckConnecting)
+                && !root.wsForceClosing && !reconnectTimer.running && !wsRestartTimer.running) {
                 root.forceReconnectSocket()
-                return
-            }
-
-            if (stockSocket.status === WebSocket.Open && root.hasActiveMarketSession()) {
+            } else if (stockSocket.status === WebSocket.Open && root.hasActiveMarketSession()) {
                 const refMs = Math.max(root.lastWsMessageMs, root.wsOpenedMs)
                 if (refMs > 0 && (nowMs - refMs) > 30000) {
                     root.fetchActiveChart(true, true)
                     root.fetchWatchlistSnapshots(true)
                     root.forceReconnectSocket()
+                }
+            }
+
+            // 2. Binance Spot WebSocket health check
+            if (root.binanceStreamUrl.length > 0) {
+                const binanceStuckConnecting = binanceSocket.status === WebSocket.Connecting
+                    && root.binanceConnectingSinceMs > 0
+                    && (nowMs - root.binanceConnectingSinceMs) > 15000
+                if (binanceSocket.status !== WebSocket.Open
+                    && (binanceSocket.status !== WebSocket.Connecting || binanceStuckConnecting)
+                    && !root.binanceWsForceClosing && !binanceReconnectTimer.running && !binanceWsRestartTimer.running) {
+                    root.forceReconnectBinanceSocket()
+                } else if (binanceSocket.status === WebSocket.Open) {
+                    const binanceRefMs = Math.max(root.lastBinanceWsMs, root.binanceWsOpenedMs)
+                    if (binanceRefMs > 0 && (nowMs - binanceRefMs) > 30000) {
+                        root.fetchCryptoLivePrices()
+                        root.forceReconnectBinanceSocket()
+                    }
                 }
             }
         }
@@ -1610,13 +1791,18 @@ Singleton {
         active: root.socketDesired
 
         onStatusChanged: (status) => {
-            if (status === WebSocket.Open) {
+            if (status === WebSocket.Connecting) {
+                root.yahooConnectingSinceMs = Date.now()
+                reconnectTimer.stop()
+            } else if (status === WebSocket.Open) {
                 root.reconnectDelayMs = 1500
                 root.wsOpenedMs = Date.now()
+                root.yahooConnectingSinceMs = 0
                 reconnectTimer.stop()
                 stockSocket.sendTextMessage(JSON.stringify({ subscribe: root.subscribedSymbols }))
             } else if (root.active && !root.wsForceClosing && (status === WebSocket.Error || status === WebSocket.Closed)) {
                 root.wsOpenedMs = 0
+                root.yahooConnectingSinceMs = 0
                 if (!reconnectTimer.running) {
                     reconnectTimer.interval = root.reconnectDelayMs
                     root.reconnectDelayMs = Math.min(root.reconnectDelayMs * 2, 10000)
@@ -1636,7 +1822,28 @@ Singleton {
     WebSocket {
         id: binanceSocket
         url: root.binanceStreamUrl
-        active: root.active && !root.wsForceClosing && root.binanceStreamUrl.length > 0
+        active: root.binanceSocketDesired
+
+        onStatusChanged: (status) => {
+            if (status === WebSocket.Connecting) {
+                root.binanceConnectingSinceMs = Date.now()
+                binanceReconnectTimer.stop()
+            } else if (status === WebSocket.Open) {
+                root.binanceReconnectDelayMs = 1500
+                root.binanceWsOpenedMs = Date.now()
+                root.binanceConnectingSinceMs = 0
+                binanceReconnectTimer.stop()
+            } else if (root.active && !root.binanceWsForceClosing && root.binanceStreamUrl.length > 0
+                       && (status === WebSocket.Error || status === WebSocket.Closed)) {
+                root.binanceWsOpenedMs = 0
+                root.binanceConnectingSinceMs = 0
+                if (!binanceReconnectTimer.running) {
+                    binanceReconnectTimer.interval = root.binanceReconnectDelayMs
+                    root.binanceReconnectDelayMs = Math.min(root.binanceReconnectDelayMs * 2, 10000)
+                    binanceReconnectTimer.start()
+                }
+            }
+        }
 
         onTextMessageReceived: (message) => {
             try {
@@ -1668,29 +1875,29 @@ Singleton {
         }
     }
 
-    // Poll Binance Spot / Binance Alpha (bStocks) / DexScreener every 3s for real-time token prices
+    // Fallback poll for Binance Spot / Binance Alpha (bStocks) / DexScreener (throttled + backoff)
     Timer {
         id: cryptoLiveTimer
-        interval: 3000
+        interval: root.cryptoLiveDelayMs
         repeat: true
         running: root.active && root.liveCryptoSymbols.length > 0
         onTriggered: root.fetchCryptoLivePrices()
     }
 
-    // Periodically refresh the Binance Alpha bStock token directory
+    // Periodically refresh the Binance Alpha bStock token directory (backs off up to 60m on errors)
     Timer {
         id: alphaRefreshTimer
-        interval: 5 * 60 * 1000
+        interval: root.alphaRefreshDelayMs
         repeat: true
         running: root.active
-        onTriggered: root.fetchAlphaTokenList(true)
+        onTriggered: root.fetchAlphaTokenList(false)
     }
 
     Timer {
         id: keepaliveTimer
         interval: 15000
         repeat: true
-        running: root.active && stockSocket.status === WebSocket.Open && !root.wsForceClosing
+        running: root.active && root.yahooWsConnected
         onTriggered: {
             stockSocket.sendTextMessage(JSON.stringify({ subscribe: root.subscribedSymbols }))
         }
@@ -1706,6 +1913,15 @@ Singleton {
     }
 
     Timer {
+        id: binanceReconnectTimer
+        repeat: false
+        onTriggered: {
+            if (!root.active || root.binanceStreamUrl.length === 0) return
+            root.forceReconnectBinanceSocket()
+        }
+    }
+
+    Timer {
         id: chartRefreshTimer
         interval: 30000
         repeat: true
@@ -1717,7 +1933,7 @@ Singleton {
         id: fallbackPollTimer
         interval: 8000
         repeat: true
-        running: root.active && !root.wsConnected
+        running: root.active && !root.yahooWsConnected && root.needsYahooFeed
         onTriggered: {
             root.fetchActiveChart(true, true)
             root.fetchWatchlistSnapshots(true)
@@ -1748,13 +1964,33 @@ Singleton {
 
     Process {
         id: alphaListProcess
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode !== 0 && !root.alphaFetchHandled) {
+                root.alphaFetchHandled = true
+                root._recordAlphaFailure()
+            }
+        }
+        stderr: StdioCollector {}
         stdout: StdioCollector {
             onStreamFinished: {
-                if (!text || text.trim().length === 0) return
+                const trimmed = (text || "").trim()
+                if (trimmed.length === 0 || (!trimmed.startsWith("{") && !trimmed.startsWith("["))) {
+                    if (!root.alphaFetchHandled) {
+                        root.alphaFetchHandled = true
+                        root._recordAlphaFailure()
+                    }
+                    return
+                }
                 try {
-                    const parsed = JSON.parse(text)
+                    const parsed = JSON.parse(trimmed)
                     const items = Array.isArray(parsed?.data) ? parsed.data : []
-                    if (items.length === 0) return
+                    if (items.length === 0) {
+                        if (!root.alphaFetchHandled) {
+                            root.alphaFetchHandled = true
+                            root._recordAlphaFailure()
+                        }
+                        return
+                    }
 
                     const map = {}
                     for (let i = 0; i < items.length; i++) {
@@ -1779,6 +2015,10 @@ Singleton {
                         }
                     }
 
+                    root.alphaFetchHandled = true
+                    root.alphaFailureCount = 0
+                    root.alphaRefreshDelayMs = root.alphaRefreshBaseMs
+                    root.nextAlphaRetryMs = 0
                     root.alphaTokenMap = map
                     root.lastAlphaListMs = Date.now()
                     root.binanceRevision++
@@ -1802,7 +2042,10 @@ Singleton {
 
                     root.fetchCryptoLivePrices()
                 } catch (e) {
-                    console.warn("[Stocks] Binance Alpha token list parse error:", e.message)
+                    if (!root.alphaFetchHandled) {
+                        root.alphaFetchHandled = true
+                        root._recordAlphaFailure()
+                    }
                 }
             }
         }
@@ -1810,16 +2053,41 @@ Singleton {
 
     Process {
         id: cryptoLiveProcess
-        onExited: {
-            if (root.cryptoFetchQueued) {
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode !== 0 && !root.cryptoResultRecorded) {
+                root.cryptoResultRecorded = true
+                root.cryptoEmptyStreak += 1
+                root.cryptoLiveDelayMs = Math.min(
+                    root.cryptoLiveBaseMs * Math.pow(2, Math.min(root.cryptoEmptyStreak, 3)),
+                    root.cryptoLiveMaxMs
+                )
+            }
+            if (root.cryptoFetchQueued && root.active) {
+                Qt.callLater(() => {
+                    if (root.cryptoFetchQueued && root.active && !cryptoLiveProcess.running) {
+                        root.cryptoFetchQueued = false
+                        root.fetchCryptoLivePrices()
+                    }
+                })
+            } else {
                 root.cryptoFetchQueued = false
-                root.fetchCryptoLivePrices()
             }
         }
         stdout: StdioCollector {
             onStreamFinished: {
-                if (!text || text.trim().length === 0) return
-                const blocks = text.split("===LIVE:")
+                const trimmed = (text || "").trim()
+                if (trimmed.length === 0) {
+                    if (!root.cryptoResultRecorded) {
+                        root.cryptoResultRecorded = true
+                        root.cryptoEmptyStreak += 1
+                        root.cryptoLiveDelayMs = Math.min(
+                            root.cryptoLiveBaseMs * Math.pow(2, Math.min(root.cryptoEmptyStreak, 3)),
+                            root.cryptoLiveMaxMs
+                        )
+                    }
+                    return
+                }
+                const blocks = trimmed.split("===LIVE:")
                 let spotChanged = false
                 let anyUpdated = false
                 const nextSpotBases = Object.assign({}, root.binanceSpotBases)
@@ -1914,7 +2182,18 @@ Singleton {
                     }
                 }
 
-                if (anyUpdated) root.dataRevision++
+                root.cryptoResultRecorded = true
+                if (anyUpdated) {
+                    root.cryptoEmptyStreak = 0
+                    root.cryptoLiveDelayMs = root.cryptoLiveBaseMs
+                    root.dataRevision++
+                } else {
+                    root.cryptoEmptyStreak += 1
+                    root.cryptoLiveDelayMs = Math.min(
+                        root.cryptoLiveBaseMs * Math.pow(2, Math.min(root.cryptoEmptyStreak, 3)),
+                        root.cryptoLiveMaxMs
+                    )
+                }
 
                 if (spotChanged) {
                     root.binanceSpotBases = nextSpotBases
@@ -1926,21 +2205,31 @@ Singleton {
 
     Process {
         id: chartProcess
+        property int activeRequestId: -1
+        property string activeSymbol: ""
+        property string activeRange: ""
+        property bool activeForcePrice: false
         onExited: {
-            if (root.chartFetchQueued) {
-                root.chartFetchQueued = false
-                root.startChartFetch(root.activeSymbol, root.activeRange)
+            if (root.chartFetchQueued && root.active) {
+                Qt.callLater(() => {
+                    if (root.chartFetchQueued && root.active && !chartProcess.running) {
+                        root.chartFetchQueued = false
+                        root.startChartFetch(root.activeSymbol, root.activeRange, root.chartRequestId)
+                    }
+                })
             } else {
+                root.chartFetchQueued = false
                 root.loadingChart = false
             }
         }
         stdout: StdioCollector {
             onStreamFinished: {
-                const sym = root.chartFetchSymbol
-                const rng = root.chartFetchRange
-                const forceP = root.chartForcePrice
                 if (root.chartFetchQueued) return
-                root.chartForcePrice = false
+                if (chartProcess.activeRequestId !== root.chartRequestId) return
+                const sym = chartProcess.activeSymbol
+                const rng = chartProcess.activeRange
+                const forceP = chartProcess.activeForcePrice
+                if (!sym || !rng) return
 
                 let ok = false
                 if (text.startsWith("===BINANCE_KLINES===\n")) {
@@ -1960,17 +2249,25 @@ Singleton {
 
     Process {
         id: watchlistProcess
+        property int activeRequestId: -1
+        property bool activeForcePrice: false
         onExited: {
-            if (root.batchFetchQueued) {
+            if (root.batchFetchQueued && root.active) {
+                Qt.callLater(() => {
+                    if (root.batchFetchQueued && root.active && !watchlistProcess.running) {
+                        root.batchFetchQueued = false
+                        root.fetchWatchlistSnapshots(false)
+                    }
+                })
+            } else {
                 root.batchFetchQueued = false
-                root.fetchWatchlistSnapshots(false)
             }
         }
         stdout: StdioCollector {
             onStreamFinished: {
-                const forceP = root.batchForcePrice
                 if (root.batchFetchQueued) return
-                root.batchForcePrice = false
+                if (watchlistProcess.activeRequestId !== root.watchlistRequestId) return
+                const forceP = watchlistProcess.activeForcePrice
                 if (!text || text.length === 0) return
                 const blocks = text.split("===STOCK:")
                 let batchUpdated = false

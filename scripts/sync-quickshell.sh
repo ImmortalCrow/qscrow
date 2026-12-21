@@ -54,8 +54,23 @@ if [[ ! -f "$REPO_DIR/shell.qml" ]]; then
     exit 1
 fi
 
-if [[ -z "$TARGET_DIR" || "$TARGET_DIR" == "/" || "$TARGET_DIR" == "$HOME" || "$TARGET_DIR" == "$REPO_DIR" ]]; then
-    echo "Error: refusing unsafe target directory: '$TARGET_DIR'" >&2
+canonicalize_path() {
+    local path="$1"
+    if command -v realpath >/dev/null 2>&1; then
+        realpath -m -- "$path"
+    elif command -v readlink >/dev/null 2>&1; then
+        readlink -f -- "$path" 2>/dev/null || printf '%s\n' "$path"
+    else
+        printf '%s\n' "$path"
+    fi
+}
+
+RESOLVED_REPO="$(canonicalize_path "$REPO_DIR")"
+RESOLVED_TARGET="$(canonicalize_path "$TARGET_DIR")"
+RESOLVED_HOME="$(canonicalize_path "$HOME")"
+
+if [[ -z "$TARGET_DIR" || -z "$RESOLVED_TARGET" || "$TARGET_DIR" == "/" || "$RESOLVED_TARGET" == "/" || "$TARGET_DIR" == "$HOME" || "$RESOLVED_TARGET" == "$RESOLVED_HOME" || "$TARGET_DIR" == "$REPO_DIR" || "$RESOLVED_TARGET" == "$RESOLVED_REPO" ]]; then
+    echo "Error: refusing unsafe target directory: '$TARGET_DIR' (resolves to '$RESOLVED_TARGET')" >&2
     exit 1
 fi
 

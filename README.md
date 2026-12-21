@@ -45,8 +45,8 @@ Customized and maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)*
 ### 🕌 Weather Auto-Location & Islamic Prayer Times
 
 - **What it does:** Enhances the weather service with an automatic HTTPS-first IP geolocation fallback chain (`ipwho.is` → `ipapi.co` → `geojs.io` → `ip-api.com`, refreshed every 30 minutes) whenever GPS/GeoClue is unavailable, enriching city, country, coordinates, and timezone. Adds daily Islamic prayer times (`Fajr`, `Sunrise`, `Dhuhr`, `Asr`, `Maghrib`, `Isha`) via the **AlAdhan API** with automatic regional calculation method selection across 20+ countries, an **offline astronomical fallback**, a live next-prayer countdown with a 5-minute early reminder buffer, 12h/24h formatting, and audio alerts (freedesktop sound themes, synthesized fallback tone, or a custom sound file).
-- **Where to find it:** Bar **Weather** popup (live location badge, next-prayer countdown, and 6-chip prayer grid); configure auto-location/manual city and units under **Settings → Services → Weather**.
-- **Dependencies & API notes:** **No extra API keys required** (IP geolocation and AlAdhan are keyless, and astronomical calculation works offline). Uses `QtPositioning` (optional GPS), `curl`, and `pw-play` / `paplay` / `ffplay` for audio alerts.
+- **Where to find it:** Bar **Weather** popup (live location badge, next-prayer countdown, and 6-chip prayer grid); configure auto-location/manual city and units under **Settings → Services → Weather**, and customize prayer times (`enable`, `enableAlerts`, `reminderBufferMinutes`, `use12HourFormat`, `customSoundPath`, `methodId`) under `prayerTimes` (`Config.options.prayerTimes`) in `~/.config/illogical-impulse/config.json`.
+- **Dependencies & API notes:** **Works out of the box with no extra API keys** (IP geolocation and AlAdhan are keyless, astronomical calculation works offline, and OpenWeatherMap uses a shared default key — you can optionally set `apiKeys.openweather` in the shell keyring if rate-limited). Requires `QtPositioning` (`qt6-positioning`, mandatory at startup), `curl`, and `pw-play` / `paplay` / `ffplay` for audio alerts.
 
 ### 📈 Live Stock Ticker & Desktop Stocks Widget
 
@@ -55,7 +55,7 @@ Customized and maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)*
   - **Bar:** `Stock Ticker` widget (trend icon, compact or full symbol, % change, scroll-wheel watchlist cycling) with an interactive chart & switcher popup.
   - **Desktop:** Resizable `Stocks` widget (`1x1`, `1x2`, `2x2`, `2x3` snap sizes) with interactive chart and inline search.
   - **Settings:** Add to the bar in **Bar → Bar layout**, customize in **Bar → Stock Ticker**, and toggle the desktop card under **Desktop → Desktop widgets**.
-- **Dependencies & API notes:** **Zero API keys required** (public feeds). Requires `QtWebSockets` for live streaming quotes and `curl`.
+- **Dependencies & API notes:** **Zero API keys required** (public feeds). Requires `QtWebSockets` (`qt6-websockets`, mandatory at startup) for live streaming quotes and `curl`.
 
 ### 📰 News & Stock Headlines
 
@@ -67,14 +67,13 @@ Customized and maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)*
   - **Settings:** Enable the sidebar tab in **Interface → Left Sidebar**, configure provider/category/ticker sync and bar/desktop toggles in **Interface → News**, and tune bar rotation/width in **Bar → News Ticker** (or place widgets via **Bar → Bar layout** and **Desktop → Desktop widgets**).
 - **Dependencies & API notes:** **Works out of the box with zero API keys** via public RSS feeds (Google News, CNBC, BBC, NPR, ESPN), Yahoo Finance, and Hacker News. Optional **Finnhub**, **NewsAPI**, or **GNews** keys can be supplied via environment variables (`FINNHUB_API_KEY`, `NEWSAPI_KEY` / `NEWS_API_KEY`, `GNEWS_API_KEY`) or stored in the shell keyring (`KeyringStorage`). Uses Python 3 standard library only (`python3`).
 
-### 📱 Phone Integration (KDE Connect, scrcpy Mirror/Apps & DroidCam)
+### 📱 Phone Integration (KDE Connect & scrcpy Mirror/Apps)
 
-- **What it does:** Brings Android device control into the shell (inspired by [P3DROVFX/ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx)) with **KDE Connect** (grouped notifications with reply/dismiss & desktop mirroring, live phone MPRIS media controls, battery indicator with low-battery alerts, contacts sync & SMS, ring/find phone, push URL/text, drag-and-drop file sharing, SFTP browse, and Run Commands exposing shell actions to your phone) and **ADB / `scrcpy`** (wired & wireless ADB with mDNS auto-discovery and optional port `5555` pinning, standalone screen mirroring & recording, virtual-display Android App Launcher with APK icon extraction, and remote keyboard input). Helper scripts and service stubs for **DroidCam** webcam (`v4l2loopback`) and PipeWire/PulseAudio phone mic routing are also bundled, with the Webcam and Mic sidebar sub-pages disabled by default to avoid background polling and audio sink drops when DroidCam is not installed.
-- **Where to find it:** **Left Sidebar → Phone** tab (device header, quick actions, media card, notifications, Screen Mirror/Record/Wireless ADB footer, plus slide-over **Contacts**, **Android Apps**, **scrcpy**, **Keyboard**, **Settings**, and **Missing Dependencies** install-guide views). Enable the tab under **Settings → Interface → Left Sidebar → Phone**.
+- **What it does:** Brings Android device control into the shell (inspired by [P3DROVFX/ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx)) with **KDE Connect** (grouped notifications with reply/dismiss, live phone MPRIS media controls, battery indicator with low-battery alerts, contacts sync & SMS, ring/find phone, push URL/text, drag-and-drop file sharing, SFTP browse, and Run Commands exposing shell actions to your phone) and **ADB / `scrcpy`** (wired & wireless ADB with mDNS auto-discovery and optional port `5555` pinning, standalone screen mirroring & recording, virtual-display Android App Launcher with APK icon extraction, and remote keyboard input).
+- **Where to find it:** **Left Sidebar → Phone** tab (enabled by default; device header, quick actions, media card, notifications, Screen Mirror/Record/Wireless ADB footer, plus slide-over **Contacts**, **Android Apps**, **scrcpy**, **Keyboard**, **Settings**, and **Missing Dependencies** install-guide views). Toggle the tab under **Settings → Interface → Left Sidebar → Phone** (`sidebar.phone.enable`).
 - **Dependencies:**
-  - **KDE Connect:** `kdeconnect` (`kdeconnect-cli`), Python `PyGObject` (`gi`), `qdbus6` or `busctl`, `notify-send`.
+  - **KDE Connect:** `kdeconnect` (`kdeconnect-cli`), Python `PyGObject` (`gi`), `busctl`, `gdbus` (for Run Commands), `notify-send`.
   - **Mirroring, Apps & Wireless ADB:** `adb`, `scrcpy`, `wl-copy`, plus optional `avahi` (`avahi-browse` for wireless discovery) and `pyaxmlparser` / `Pillow` (APK icons).
-  - **Optional DroidCam scripts (disabled in UI by default):** `droidcam-cli`, `v4l2loopback`, `pactl` / `wpctl`.
 
 ---
 
@@ -96,9 +95,12 @@ Share your whole desktop with one button, or try someone else's in a click.
 ## ⚡ Installation
 
 > [!NOTE]
-> `qscrow` manages its own configuration folder independently (`~/.config/quickshell/qscrow`) — it does **not** overwrite or modify any existing setup. However, it does require [illogical-impulse](https://github.com/end-4/dots-hyprland) to be installed and running.
+> `qscrow` manages its own configuration folder independently (`~/.config/quickshell/qscrow`) — it does **not** overwrite or modify any existing setup. However, it requires [illogical-impulse](https://github.com/end-4/dots-hyprland) to be installed and running, as well as the mandatory Qt6 QML modules **`qt6-websockets`** and **`qt6-positioning`** (loaded unconditionally at startup).
 
 ```bash
+# Mandatory Qt6 prerequisites (Arch Linux example)
+sudo pacman -S --needed qt6-websockets qt6-positioning
+
 cd ~/.config/quickshell/
 git clone https://github.com/ImmortalCrow/qscrow.git
 killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
@@ -115,13 +117,9 @@ If you keep a separate working copy of this repository outside `~/.config/quicks
 
 ### 🔧 Set as your default shell (optional)
 
-If you like it and want it to load by default instead of `ii`, edit:
+If you like it and want it to load by default instead of `ii`:
 
-```bash
-~/.config/hypr/hyprland/variables.lua
-```
-
-And change this line:
+**Hyprland-Lua** (`~/.config/hypr/hyprland/variables.lua`): change
 
 ```lua
 hl.env("qsConfig", "ii")
@@ -133,6 +131,12 @@ to:
 hl.env("qsConfig", "qscrow")
 ```
 
+**Standard `hyprland.conf`** (`~/.config/hypr/hyprland.conf` or your env config):
+
+```ini
+env = qsConfig, qscrow
+```
+
 > [!TIP]
 > After saving, restart Hyprland or run `hyprctl reload` to apply the change.
 
@@ -142,11 +146,20 @@ hl.env("qsConfig", "qscrow")
 
 To open the settings panel, add this to your Hyprland config:
 
+**Hyprland-Lua:**
+
 ```lua
 hl.bind("SUPER + escape", hl.dsp.global("quickshell:settingsToggle"), {description = "Toggle settings"})
 ```
 
-> **Note:** Settings is an overlay panel, not a regular window — `Super + Q` won't close it. Use the same keybind to toggle it or press `Escape`.
+**Standard `hyprland.conf`:**
+
+```ini
+bind = Super, Escape, global, quickshell:settingsToggle
+```
+
+> [!NOTE]
+> Settings is an overlay panel, not a regular window — `Super + Q` won't close it. Use the same keybind to toggle it or press `Escape`.
 
 ---
 

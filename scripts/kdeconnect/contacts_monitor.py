@@ -346,11 +346,17 @@ class ContactMonitor:
 
         timer_id = [None]
 
+        def on_debounced_update():
+            timer_id[0] = None
+            self.update_and_emit()
+            return False  # GLib.SOURCE_REMOVE (one-shot)
+
         def on_change(file_monitor, file, other_file, event_type):
             if timer_id[0] is not None:
                 GLib.source_remove(timer_id[0])
+                timer_id[0] = None
             # Debounce 250ms
-            timer_id[0] = GLib.timeout_add(250, self.update_and_emit)
+            timer_id[0] = GLib.timeout_add(250, on_debounced_update)
 
         monitor.connect("changed", on_change)
 

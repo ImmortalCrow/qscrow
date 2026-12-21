@@ -106,6 +106,7 @@ StyledPopup {
 
                 // Next prayer countdown bar
                 Rectangle {
+                    visible: PrayerTimes.enable
                     Layout.fillWidth: true
                     implicitHeight: countdownRow.implicitHeight + 14
                     radius: Appearance.rounding.small
@@ -134,12 +135,12 @@ StyledPopup {
                         StyledText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
-                            // 5-minute buffer subtracted so you have time to prepare and don't miss prayer
+                            // Reminder buffer subtracted so you have time to prepare and don't miss prayer
                             text: !PrayerTimes.prayerTimes.valid
-                                ? "Detecting prayer times..."
+                                ? Translation.tr("Detecting prayer times...")
                                 : (PrayerTimes.nextPrayerInfo.inBufferWindow
-                                    ? `${PrayerTimes.nextPrayerInfo.name} Prayer`
-                                    : `Time until ${PrayerTimes.nextPrayerInfo.name}`)
+                                    ? Translation.tr("%1 Prayer").arg(Translation.tr(PrayerTimes.nextPrayerInfo.name))
+                                    : Translation.tr("Time until %1").arg(Translation.tr(PrayerTimes.nextPrayerInfo.name)))
 
                             font.pixelSize: Appearance.font.pixelSize.smaller
                             font.weight: Font.DemiBold
@@ -168,6 +169,7 @@ StyledPopup {
                 }
 
                 GridLayout {
+                    visible: PrayerTimes.enable
                     Layout.fillWidth: true
                     columns: 3
                     rowSpacing: 6
@@ -178,7 +180,7 @@ StyledPopup {
                     SunChip {
                         Layout.fillWidth: true
                         icon: "moon_stars"
-                        name: "Fajr"
+                        name: Translation.tr("Fajr")
                         label: PrayerTimes.prayerTimes.fajr
                         isNext: PrayerTimes.nextPrayerInfo.key === "fajr"
                     }
@@ -186,14 +188,14 @@ StyledPopup {
                     SunChip {
                         Layout.fillWidth: true
                         icon: "wb_twilight"
-                        name: "Sunrise"
+                        name: Translation.tr("Sunrise")
                         label: PrayerTimes.prayerTimes.sunrise
                     }
                     // 3. Dhuhr
                     SunChip {
                         Layout.fillWidth: true
                         icon: "sunny"
-                        name: "Dhuhr"
+                        name: Translation.tr("Dhuhr")
                         label: PrayerTimes.prayerTimes.dhuhr
                         isNext: PrayerTimes.nextPrayerInfo.key === "dhuhr"
                     }
@@ -201,7 +203,7 @@ StyledPopup {
                     SunChip {
                         Layout.fillWidth: true
                         icon: "partly_cloudy_day"
-                        name: "Asr"
+                        name: Translation.tr("Asr")
                         label: PrayerTimes.prayerTimes.asr
                         isNext: PrayerTimes.nextPrayerInfo.key === "asr"
                     }
@@ -209,7 +211,7 @@ StyledPopup {
                     SunChip {
                         Layout.fillWidth: true
                         icon: "wb_twilight_2"
-                        name: "Maghrib"
+                        name: Translation.tr("Maghrib")
                         label: PrayerTimes.prayerTimes.maghrib
                         isNext: PrayerTimes.nextPrayerInfo.key === "maghrib"
                     }
@@ -217,7 +219,7 @@ StyledPopup {
                     SunChip {
                         Layout.fillWidth: true
                         icon: "bedtime"
-                        name: "Isha"
+                        name: Translation.tr("Isha")
                         label: PrayerTimes.prayerTimes.isha
                         isNext: PrayerTimes.nextPrayerInfo.key === "isha"
                     }

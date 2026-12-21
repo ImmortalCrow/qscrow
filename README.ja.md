@@ -16,7 +16,7 @@
 
 <p align="center">
   <a href="https://www.youtube.com/watch?v=o0Vsh7eVchs">
-    <img src="https://img.youtube.com/vi/o0Vsh7eVchs/maxresdefault.jpg" alt="Material 3 Expressive x Linux" width="85%" style="border-radius: 12px; box-shadow: 0px 10px 30px rgba(0,0,0,0.5);"/>
+    <img src="https://github.com/user-attachments/assets/0c4345d7-42b5-47f2-b1af-e6f22ef7938a" alt="Material 3 Expressive x Linux" width="85%" style="border-radius: 12px; box-shadow: 0px 10px 30px rgba(0,0,0,0.5);" />
   </a>
 </p>
 
@@ -45,8 +45,8 @@
 ### 🕌 天気の自動位置情報取得とイスラム礼拝時刻
 
 - **機能内容：** GPS/GeoClue が利用できない場合に、HTTPS 優先の自動 IP 位置情報フォールバックチェーン（`ipwho.is` → `ipapi.co` → `geojs.io` → `ip-api.com`、30 分ごとに更新）で都市・国・座標・タイムゾーンを自動補完します。さらに **AlAdhan API** による毎日のイスラム礼拝時刻（`Fajr`、`Sunrise`、`Dhuhr`、`Asr`、`Maghrib`、`Isha`）を追加し、20 カ国以上の地域別計算方式の自動選択、**オフライン天文学計算フォールバック**、5 分前リマインダー付きの次の礼拝カウントダウン、12 時間/24 時間表記、音声アラート（freedesktop サウンドテーマ、合成フォールバック音、またはカスタム音声ファイル）に対応します。
-- **配置場所：** バーの **Weather** ポップアップ（現在地バッジ、次の礼拝カウントダウン、6 チップの礼拝時刻グリッド）。自動位置情報・手動都市・単位は **Settings → Services → Weather** で設定できます。
-- **依存関係と API 備考：** **追加の API キーは不要**（IP 位置情報と AlAdhan はキー不要で、天文学計算はオフラインでも動作）。`QtPositioning`（任意の GPS）、`curl`、音声アラート用に `pw-play` / `paplay` / `ffplay` を使用します。
+- **配置場所：** バーの **Weather** ポップアップ（現在地バッジ、次の礼拝カウントダウン、6 チップの礼拝時刻グリッド）。自動位置情報・手動都市・単位は **Settings → Services → Weather** で設定でき、礼拝時刻の各種設定（`enable`、`enableAlerts`、`reminderBufferMinutes`、`use12HourFormat`、`customSoundPath`、`methodId`）は `~/.config/illogical-impulse/config.json` の `prayerTimes`（`Config.options.prayerTimes`）で調整できます。
+- **依存関係と API 備考：** **追加の API キーなしでそのまま動作**します（IP 位置情報と AlAdhan はキー不要で、天文学計算はオフラインでも動作し、OpenWeatherMap は共有デフォルトキーを使用します。レート制限に達した場合は、任意でシェルのキーリングに `apiKeys.openweather` を設定できます）。`QtPositioning`（`qt6-positioning`、起動時に必須）、`curl`、音声アラート用に `pw-play` / `paplay` / `ffplay` が必要です。
 
 ### 📈 リアルタイム株価ティッカーとデスクトップ株価ウィジェット
 
@@ -55,7 +55,7 @@
   - **バー：** `Stock Ticker` ウィジェット（トレンドアイコン、短縮/フルシンボル、騰落率、マウスホイールによるウォッチリスト切替）およびインタラクティブチャート＆切替ポップアップ。
   - **デスクトップ：** サイズ変更可能な `Stocks` ウィジェット（`1x1`、`1x2`、`2x2`、`2x3` のスナップサイズ）、インタラクティブチャートとインライン検索付き。
   - **設定：** **Bar → Bar layout** でバーに追加し、**Bar → Stock Ticker** でカスタマイズ、**Desktop → Desktop widgets** でデスクトップカードのオン/オフを切り替えられます。
-- **依存関係と API 備考：** **API キー不要**（公開フィードを使用）。リアルタイムストリーミング用に `QtWebSockets` と `curl` が必要です。
+- **依存関係と API 備考：** **API キー不要**（公開フィードを使用）。リアルタイムストリーミング用に `QtWebSockets`（`qt6-websockets`、起動時に必須）と `curl` が必要です。
 
 ### 📰 ニュースと銘柄ヘッドライン
 
@@ -67,14 +67,13 @@
   - **設定：** **Interface → Left Sidebar** でサイドバータブを有効化し、**Interface → News** でプロバイダー/カテゴリー/銘柄同期やバー・デスクトップ表示を設定、**Bar → News Ticker** でローテーション速度や幅を調整できます（配置は **Bar → Bar layout** および **Desktop → Desktop widgets**）。
 - **依存関係と API 備考：** 公開 RSS フィード（Google News、CNBC、BBC、NPR、ESPN）、Yahoo Finance、Hacker News により **API キーなしでそのまま動作**します。任意で **Finnhub**、**NewsAPI**、**GNews** のキーを環境変数（`FINNHUB_API_KEY`、`NEWSAPI_KEY` / `NEWS_API_KEY`、`GNEWS_API_KEY`）またはシェルのキーリング（`KeyringStorage`）に設定可能です。Python 3 標準ライブラリのみ（`python3`）を使用します。
 
-### 📱 スマートフォン連携（KDE Connect、scrcpy ミラーリング/アプリ、DroidCam）
+### 📱 スマートフォン連携（KDE Connect および scrcpy ミラーリング/アプリ）
 
-- **機能内容：** [P3DROVFX/ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx) を参考に Android デバイス制御をシェルへ統合します。**KDE Connect**（返信/消去・デスクトップミラー対応のグループ通知、スマホ MPRIS メディア操作、低バッテリー通知付きバッテリー表示、連絡先同期と SMS、端末呼び出し、URL/テキスト送信、ドラッグ＆ドロップファイル共有、SFTP ブラウズ、スマホからシェル操作を呼び出す Run Commands）と **ADB / `scrcpy`**（mDNS 自動検出と任意のポート `5555` 固定に対応した有線/無線 ADB、単体画面ミラーリング＆録画、APK アイコン抽出対応の仮想ディスプレイ Android アプリランチャー、リモートキーボード入力）を備えます。さらに **DroidCam** ウェブカメラ（`v4l2loopback`）と PipeWire/PulseAudio スマホマイク入力用の補助スクリプト・サービススタブも同梱されています（DroidCam 未導入時のバックグラウンドポーリングや音声シンク低下を避けるため、Webcam と Mic のサイドバーサブページはデフォルトで無効）。
-- **配置場所：** **Left Sidebar → Phone** タブ（デバイスヘッダー、クイックアクション、メディアカード、通知、画面ミラー/録画/無線 ADB フッターに加え、スライドオーバー式の **Contacts**、**Android Apps**、**scrcpy**、**Keyboard**、**Settings**、**Missing Dependencies** インストールガイド）。**Settings → Interface → Left Sidebar → Phone** で有効化できます。
+- **機能内容：** [P3DROVFX/ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx) を参考に Android デバイス制御をシェルへ統合します。**KDE Connect**（返信/消去対応のグループ通知、スマホ MPRIS メディア操作、低バッテリー通知付きバッテリー表示、連絡先同期と SMS、端末呼び出し、URL/テキスト送信、ドラッグ＆ドロップファイル共有、SFTP ブラウズ、スマホからシェル操作を呼び出す Run Commands）と **ADB / `scrcpy`**（mDNS 自動検出と任意のポート `5555` 固定に対応した有線/無線 ADB、単体画面ミラーリング＆録画、APK アイコン抽出対応の仮想ディスプレイ Android アプリランチャー、リモートキーボード入力）を備えます。
+- **配置場所：** **Left Sidebar → Phone** タブ（デフォルトで有効。デバイスヘッダー、クイックアクション、メディアカード、通知、画面ミラー/録画/無線 ADB フッターに加え、スライドオーバー式の **Contacts**、**Android Apps**、**scrcpy**、**Keyboard**、**Settings**、**Missing Dependencies** インストールガイド）。**Settings → Interface → Left Sidebar → Phone**（`sidebar.phone.enable`）でオン/オフを切り替えられます。
 - **依存関係：**
-  - **KDE Connect：** `kdeconnect`（`kdeconnect-cli`）、Python `PyGObject`（`gi`）、`qdbus6` または `busctl`、`notify-send`。
+  - **KDE Connect：** `kdeconnect`（`kdeconnect-cli`）、Python `PyGObject`（`gi`）、`busctl`、`gdbus`（Run Commands 用）、`notify-send`。
   - **ミラーリング・アプリ・無線 ADB：** `adb`、`scrcpy`、`wl-copy`、および任意の `avahi`（無線検出用 `avahi-browse`）と `pyaxmlparser` / `Pillow`（APK アイコン抽出）。
-  - **任意の DroidCam スクリプト（UI ではデフォルト無効）：** `droidcam-cli`、`v4l2loopback`、`pactl` / `wpctl`。
 
 ---
 
@@ -96,9 +95,12 @@
 ## ⚡ インストール
 
 > [!NOTE]
-> `qscrow` は独自の設定フォルダー（`~/.config/quickshell/qscrow`）を個別に管理するため、既存の設定を上書きまたは変更することは**ありません**。ただし、[illogical-impulse](https://github.com/end-4/dots-hyprland) がインストールされ、実行中である必要があります。
+> `qscrow` は独自の設定フォルダー（`~/.config/quickshell/qscrow`）を個別に管理するため、既存の設定を上書きまたは変更することは**ありません**。ただし、[illogical-impulse](https://github.com/end-4/dots-hyprland) がインストールされ実行中であることに加え、起動時に無条件で読み込まれる必須の Qt6 QML モジュール **`qt6-websockets`** と **`qt6-positioning`** が必要です。
 
 ```bash
+# 必須の Qt6 前提パッケージ（Arch Linux の例）
+sudo pacman -S --needed qt6-websockets qt6-positioning
+
 cd ~/.config/quickshell/
 git clone https://github.com/ImmortalCrow/qscrow.git
 killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
@@ -115,13 +117,9 @@ killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
 
 ### 🔧 デフォルトのシェルに設定する（任意）
 
-気に入って、`ii` の代わりにデフォルトで読み込むようにする場合は、次のファイルを編集します。
+気に入って、`ii` の代わりにデフォルトで読み込むようにする場合：
 
-```bash
-~/.config/hypr/hyprland/variables.lua
-```
-
-次の行を、
+**Hyprland-Lua**（`~/.config/hypr/hyprland/variables.lua`）：次の行を
 
 ```lua
 hl.env("qsConfig", "ii")
@@ -133,6 +131,12 @@ hl.env("qsConfig", "ii")
 hl.env("qsConfig", "qscrow")
 ```
 
+**標準 `hyprland.conf`**（`~/.config/hypr/hyprland.conf` または環境変数設定ファイル）：
+
+```ini
+env = qsConfig, qscrow
+```
+
 > [!TIP]
 > 保存後、Hyprland を再起動するか `hyprctl reload` を実行して変更を適用してください。
 
@@ -142,11 +146,20 @@ hl.env("qsConfig", "qscrow")
 
 設定パネルを開くには、Hyprland の設定に次の内容を追加します。
 
+**Hyprland-Lua：**
+
 ```lua
 hl.bind("SUPER + escape", hl.dsp.global("quickshell:settingsToggle"), {description = "Toggle settings"})
 ```
 
-> **注意：** 設定は通常のウィンドウではなくオーバーレイパネルであるため、`Super + Q` では閉じられません。同じキーバインドで切り替えるか、`Escape` を押してください。
+**標準 `hyprland.conf`：**
+
+```ini
+bind = Super, Escape, global, quickshell:settingsToggle
+```
+
+> [!NOTE]
+> 設定は通常のウィンドウではなくオーバーレイパネルであるため、`Super + Q` では閉じられません。同じキーバインドで切り替えるか、`Escape` を押してください。
 
 ---
 

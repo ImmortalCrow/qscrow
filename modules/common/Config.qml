@@ -860,6 +860,15 @@ Singleton {
                 property bool centerIcons: true
             }
 
+            property JsonObject prayerTimes: JsonObject {
+                property bool enable: true
+                property bool enableAlerts: true
+                property int reminderBufferMinutes: 5
+                property bool use12HourFormat: true
+                property string customSoundPath: ""
+                property int methodId: -1 // -1 = auto by country
+            }
+
             property JsonObject regionSelector: JsonObject {
                 property JsonObject targetRegions: JsonObject {
                     property bool windows: true

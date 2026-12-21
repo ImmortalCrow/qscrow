@@ -216,9 +216,26 @@ Singleton {
     }
 
     // ─── Service lifecycle ──────────────────────────────────
-    readonly property bool _enabled: (Config.options?.sidebar?.phone?.enable ?? true)
+    readonly property bool _phoneEnabled: Config.options?.sidebar?.phone?.enable ?? true
+    readonly property bool _enabled: root._phoneEnabled
         && (Config.options?.phone?.kdeconnectEnabled ?? true)
     readonly property bool serviceEnabled: root._enabled
+
+    on_PhoneEnabledChanged: {
+        if (root._phoneEnabled) {
+            if (!checkScrcpyProc.running) checkScrcpyProc.running = true
+            if (!checkAdbProc.running) checkAdbProc.running = true
+            if (root.adbPresent) root._probeAdb()
+        } else {
+            adbPinTimer.stop()
+            mdnsReconnectTimer.stop()
+            root._adbProbeQueued = false
+            root.adbReachable = false
+            root.resolvedAdbSerial = ""
+            root.pinnedAdbHost = ""
+            root.adbDeviceCount = 0
+        }
+    }
 
     Component.onCompleted: {
         if (Persistent.ready) root._restorePersistedState()
@@ -1132,6 +1149,7 @@ Singleton {
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
+                if (!root._phoneEnabled) return
                 const lines = String(this.text || "").split("\n")
                 let serial = ""
                 let mdns = ""
@@ -1151,6 +1169,15 @@ Singleton {
             }
         }
         onExited: (code, status) => {
+            if (!root._phoneEnabled) {
+                root.adbReachable = false
+                root.resolvedAdbSerial = ""
+                root.pinnedAdbHost = ""
+                root.adbDeviceCount = 0
+                root._adbProbeQueued = false
+                root._flushAdbTargetCallbacks()
+                return
+            }
             const now = (code === 0)
             if (now !== root.adbReachable) {
                 root.adbReachable = now
@@ -1460,14 +1487,18 @@ Singleton {
     }
 
     // ─── Optional ADB port 5555 pinning ─────────────────────
-    readonly property bool _wantsAdbPin: root.adbReachable
+    readonly property bool _wantsAdbPin: root._phoneEnabled
+        && root.adbReachable
         && !!(Config.options?.phone?.scrcpy?.useWireless)
         && !!(Config.options?.phone?.scrcpy?.pinAdbPort)
         && root.pinnedAdbHost === ""
         && !root.scrcpyRunning
         && root.resolvedAdbSerial.indexOf(":") > 0
 
-    on_WantsAdbPinChanged: if (root._wantsAdbPin) adbPinTimer.restart()
+    on_WantsAdbPinChanged: {
+        if (root._wantsAdbPin) adbPinTimer.restart()
+        else adbPinTimer.stop()
+    }
 
     Timer {
         id: adbPinTimer
@@ -1659,7 +1690,12 @@ Singleton {
         }
     }
     function adbWakeScreen() { root._runAdbKey("224", Translation.tr("Woke phone screen")) }
-    function adbChangeVolume(direction) { root._runAdbKey(direction > 0 ? "24" : "25", "") }
+    function adbChangeVolume(direction) {
+        const str = String(direction ?? "").trim().toLowerCase()
+        const num = Number(direction)
+        const isUp = (str === "up" || str === "+") || (!Number.isNaN(num) && str !== "" && num > 0)
+        root._runAdbKey(isUp ? "24" : "25", "")
+    }
     function adbToggleMute() { root._runAdbKey("164", Translation.tr("Toggled phone mute")) }
     function adbMediaPlayPause() { root._runAdbKey("85", "") }
     function adbMediaNext() { root._runAdbKey("87", "") }
