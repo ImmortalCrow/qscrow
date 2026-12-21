@@ -16,7 +16,7 @@ Customized and maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)*
 
 <p align="center">
   <a href="https://www.youtube.com/watch?v=o0Vsh7eVchs">
-    <img src="<img width="1918" height="1078" alt="01012" src="https://github.com/user-attachments/assets/0c4345d7-42b5-47f2-b1af-e6f22ef7938a" />" alt="Material 3 Expressive x Linux" width="85%" style="border-radius: 12px; box-shadow: 0px 10px 30px rgba(0,0,0,0.5);"/>
+    <img src="https://github.com/user-attachments/assets/0c4345d7-42b5-47f2-b1af-e6f22ef7938a" alt="Material 3 Expressive x Linux" width="85%" style="border-radius: 12px; box-shadow: 0px 10px 30px rgba(0,0,0,0.5);" />
   </a>
 </p>
 
