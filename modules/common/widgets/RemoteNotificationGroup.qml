@@ -6,8 +6,8 @@ import qs.modules.common.functions
 import qs.services
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import Quickshell
+import Quickshell.Widgets
 
 /**
  * A group of remote (KDE Connect / Android) notifications from the same app.
@@ -95,13 +95,14 @@ Item {
     property real dragConfirmThreshold: 70
     property real dismissOvershoot: 20
     property var qmlParent: root?.parent?.parent
-    property var parentDragIndex: qmlParent?.dragIndex ?? -1
-    property var parentDragDistance: qmlParent?.dragDistance ?? 0
+    readonly property bool _parentSupportsDrag: Boolean(root.qmlParent && ("dragIndex" in root.qmlParent) && ("dragDistance" in root.qmlParent))
+    property var parentDragIndex: _parentSupportsDrag ? (qmlParent.dragIndex ?? -1) : -1
+    property var parentDragDistance: _parentSupportsDrag ? (qmlParent.dragDistance ?? 0) : 0
     property var dragIndexDiff: Math.abs(parentDragIndex - index)
-    property real xOffset: dragIndexDiff === 0 ? parentDragDistance :
+    property real xOffset: !_parentSupportsDrag ? dragManager.dragDiffX : (dragIndexDiff === 0 ? parentDragDistance :
         Math.abs(parentDragDistance) > dragConfirmThreshold ? 0 :
         dragIndexDiff === 1 ? (parentDragDistance * 0.3) :
-        dragIndexDiff === 2 ? (parentDragDistance * 0.1) : 0
+        dragIndexDiff === 2 ? (parentDragDistance * 0.1) : 0)
 
     // Tracks whether a real drag occurred during the press-release cycle.
     // DragManager.onClicked fires even after a slow/below-threshold drag,
@@ -119,7 +120,8 @@ Item {
         const currentX = root.xOffset
         background.anchors.leftMargin = currentX // Break binding
         background.opacity = background.opacity // Break binding
-        root.qmlParent?.resetDrag?.()
+        if (root.qmlParent && typeof root.qmlParent.resetDrag === "function")
+            root.qmlParent.resetDrag()
         destroyAnimation.left = left
         destroyAnimation.running = true
     }
@@ -188,11 +190,12 @@ Item {
         onDraggingChanged: () => {
             if (dragging) {
                 root._wasDragged = true
-                root.qmlParent.dragIndex = root.index ?? root.parent?.children?.indexOf(root) ?? -1
+                if (root.qmlParent && ("dragIndex" in root.qmlParent))
+                    root.qmlParent.dragIndex = root.index ?? root.parent?.children?.indexOf(root) ?? -1
             }
         }
         onDragDiffXChanged: () => {
-            if (root.qmlParent)
+            if (root.qmlParent && ("dragDistance" in root.qmlParent))
                 root.qmlParent.dragDistance = dragDiffX
         }
         onDragReleased: (diffX, diffY) => {
@@ -313,7 +316,7 @@ Item {
                 color: Appearance.colors.colSurfaceContainerHighest
             }
 
-            Rectangle {
+            ClippingRectangle {
                 Layout.alignment: Qt.AlignTop
                 Layout.preferredWidth: 80
                 Layout.preferredHeight: 45
@@ -331,14 +334,6 @@ Item {
                     // visual surface; notification images can be screenshots.
                     sourceSize: Qt.size(Math.max(1, Math.round(width * 2)), Math.max(1, Math.round(height * 2)))
                     cache: false
-                    layer.enabled: true
-                    layer.effect: OpacityMask {
-                        maskSource: Rectangle {
-                            width: groupThumbImage.width
-                            height: groupThumbImage.height
-                            radius: Appearance.rounding.verysmall
-                        }
-                    }
                 }
             }
 
@@ -543,6 +538,12 @@ Item {
 
                     Column {
                         id: notifChildColumn
+                        property int dragIndex: -1
+                        property real dragDistance: 0
+                        function resetDrag() {
+                            dragIndex = -1
+                            dragDistance = 0
+                        }
                         width: parent.width
                         visible: root.expanded
                         spacing: 5
@@ -565,6 +566,7 @@ Item {
 
                                 RemoteNotificationItem {
                                     width: parent.width
+                                    index: childWrapperExp.index
                                     modelData: childWrapperExp.modelData
                                     expanded: true
                                     onlyNotification: root.notificationCount === 1

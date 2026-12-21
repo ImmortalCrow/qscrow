@@ -16,7 +16,7 @@
 
 <p align="center">
   <a href="https://www.youtube.com/watch?v=o0Vsh7eVchs">
-    <img src="https://img.youtube.com/vi/o0Vsh7eVchs/maxresdefault.jpg" alt="Material 3 Expressive x Linux" width="85%" style="border-radius: 12px; box-shadow: 0px 10px 30px rgba(0,0,0,0.5);"/>
+    <img src="https://github.com/user-attachments/assets/0c4345d7-42b5-47f2-b1af-e6f22ef7938a" alt="Material 3 Expressive x Linux" width="85%" style="border-radius: 12px; box-shadow: 0px 10px 30px rgba(0,0,0,0.5);" />
   </a>
 </p>
 
@@ -45,8 +45,8 @@
 ### 🕌 天气自动定位与伊斯兰礼拜时间
 
 - **功能说明：** 当 GPS/GeoClue 不可用时，为天气服务增加了 HTTPS 优先的自动 IP 地理定位回退链（`ipwho.is` → `ipapi.co` → `geojs.io` → `ip-api.com`，每 30 分钟刷新一次），自动补充城市、国家、坐标和时区。通过 **AlAdhan API** 提供每日伊斯兰礼拜时间（`Fajr`、`Sunrise`、`Dhuhr`、`Asr`、`Maghrib`、`Isha`），支持覆盖 20 多个国家的区域计算方法自动选择、**离线天文算法回退**、带提前 5 分钟提醒缓冲的下一场礼拜实时倒计时、12/24 小时制切换以及音频提醒（freedesktop 音效主题、合成回退提示音或自定义音频文件）。
-- **使用位置：** 状态栏 **Weather** 弹窗（实时位置徽章、下一场礼拜倒计时和 6 格礼拜时间网格）；可在 **Settings → Services → Weather** 中配置自动定位/手动城市及单位。
-- **依赖与 API 说明：** **无需额外 API 密钥**（IP 定位与 AlAdhan 均免密钥，且天文计算支持离线运行）。需要 `QtPositioning`（可选 GPS）、`curl`，以及 `pw-play` / `paplay` / `ffplay` 用于音频提醒。
+- **使用位置：** 状态栏 **Weather** 弹窗（实时位置徽章、下一场礼拜倒计时和 6 格礼拜时间网格）；可在 **Settings → Services → Weather** 中配置自动定位/手动城市及单位，并在 `~/.config/illogical-impulse/config.json` 的 `prayerTimes`（`Config.options.prayerTimes`）中配置礼拜时间开关、提醒开关、提前提醒分钟数、12/24 小时制、自定义提示音和计算方法（`enable`、`enableAlerts`、`reminderBufferMinutes`、`use12HourFormat`、`customSoundPath`、`methodId`）。
+- **依赖与 API 说明：** **无需额外 API 密钥即可开箱即用**（IP 定位与 AlAdhan 均免密钥，天文计算支持离线运行，OpenWeatherMap 使用内置共享默认密钥；如遇限流可在 Shell 密钥环中可选配置 `apiKeys.openweather`）。需要 `QtPositioning`（`qt6-positioning`，启动必需）、`curl`，以及 `pw-play` / `paplay` / `ffplay` 用于音频提醒。
 
 ### 📈 实时股票行情栏与桌面股票小组件
 
@@ -55,7 +55,7 @@
   - **状态栏：** `Stock Ticker` 小组件（趋势图标、精简或完整代码、涨跌幅、滚轮切换自选标的），带交互式图表与切换弹窗。
   - **桌面：** 可调整大小的 `Stocks` 小组件（支持 `1x1`、`1x2`、`2x2`、`2x3` 吸附尺寸），内置交互式图表和内联搜索。
   - **设置：** 在 **Bar → Bar layout** 中添加到状态栏，在 **Bar → Stock Ticker** 中自定义样式，在 **Desktop → Desktop widgets** 中开关桌面卡片。
-- **依赖与 API 说明：** **无需任何 API 密钥**（公开行情源）。需要 `QtWebSockets` 以启用实时流式报价，以及 `curl`。
+- **依赖与 API 说明：** **无需任何 API 密钥**（公开行情源）。需要 `QtWebSockets`（`qt6-websockets`，启动必需）以启用实时流式报价，以及 `curl`。
 
 ### 📰 新闻与股票头条
 
@@ -67,14 +67,13 @@
   - **设置：** 在 **Interface → Left Sidebar** 中启用侧边栏标签，在 **Interface → News** 中配置数据源/分类/标的同步及状态栏/桌面开关，在 **Bar → News Ticker** 中调整轮播与宽度（或通过 **Bar → Bar layout** 与 **Desktop → Desktop widgets** 放置小组件）。
 - **依赖与 API 说明：** **零 API 密钥开箱即用**，默认通过公开 RSS 源（Google News、CNBC、BBC、NPR、ESPN）、Yahoo Finance 和 Hacker News 获取资讯。也可选配 **Finnhub**、**NewsAPI** 或 **GNews** 密钥，通过环境变量（`FINNHUB_API_KEY`、`NEWSAPI_KEY` / `NEWS_API_KEY`、`GNEWS_API_KEY`）或 Shell 密钥环（`KeyringStorage`）提供。仅依赖 Python 3 标准库（`python3`）。
 
-### 📱 手机互联（KDE Connect、scrcpy 投屏/应用与 DroidCam）
+### 📱 手机互联（KDE Connect 与 scrcpy 投屏/应用）
 
-- **功能说明：** 将 Android 设备控制集成到桌面 Shell（参考了 [P3DROVFX/ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx)），包含 **KDE Connect**（支持回复/清除与桌面镜像的分组通知、手机 MPRIS 实时媒体控制、电量显示与低电量提醒、联系人同步与短信、响铃寻机、推送 URL/文本、拖拽传文件、SFTP 浏览以及将 Shell 操作暴露给手机的 Run Commands）和 **ADB / `scrcpy`**（有线与无线 ADB，支持 mDNS 自动发现和可选 `5555` 端口固定、独立投屏与录屏、带 APK 图标提取的虚拟显示 Android 应用启动器以及远程键盘输入）。同时内置了 **DroidCam** 摄像头（`v4l2loopback`）和 PipeWire/PulseAudio 手机麦克风路由的辅助脚本与服务存根；为避免未安装 DroidCam 时出现后台轮询与音频输出异常，Webcam 和 Mic 侧边栏子页面默认关闭。
-- **使用位置：** **Left Sidebar → Phone** 标签页（设备头部、快捷操作、媒体卡片、通知列表、底部投屏/录屏/无线 ADB 控制栏，以及滑出式 **Contacts**、**Android Apps**、**scrcpy**、**Keyboard**、**Settings** 和 **Missing Dependencies** 安装引导视图）。可在 **Settings → Interface → Left Sidebar → Phone** 中启用该标签页。
+- **功能说明：** 将 Android 设备控制集成到桌面 Shell（参考了 [P3DROVFX/ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx)），包含 **KDE Connect**（支持回复/清除的分组通知、手机 MPRIS 实时媒体控制、电量显示与低电量提醒、联系人同步与短信、响铃寻机、推送 URL/文本、拖拽传文件、SFTP 浏览以及将 Shell 操作暴露给手机的 Run Commands）和 **ADB / `scrcpy`**（有线与无线 ADB，支持 mDNS 自动发现和可选 `5555` 端口固定、独立投屏与录屏、带 APK 图标提取的虚拟显示 Android 应用启动器以及远程键盘输入）。
+- **使用位置：** **Left Sidebar → Phone** 标签页（默认启用；包含设备头部、快捷操作、媒体卡片、通知列表、底部投屏/录屏/无线 ADB 控制栏，以及滑出式 **Contacts**、**Android Apps**、**scrcpy**、**Keyboard**、**Settings** 和 **Missing Dependencies** 安装引导视图）。可在 **Settings → Interface → Left Sidebar → Phone**（`sidebar.phone.enable`）中开关该标签页。
 - **依赖项：**
-  - **KDE Connect：** `kdeconnect`（`kdeconnect-cli`）、Python `PyGObject`（`gi`）、`qdbus6` 或 `busctl`、`notify-send`。
+  - **KDE Connect：** `kdeconnect`（`kdeconnect-cli`）、Python `PyGObject`（`gi`）、`busctl`、`gdbus`（用于 Run Commands）、`notify-send`。
   - **投屏、应用与无线 ADB：** `adb`、`scrcpy`、`wl-copy`，以及可选的 `avahi`（`avahi-browse` 用于无线发现）和 `pyaxmlparser` / `Pillow`（APK 图标解析）。
-  - **可选 DroidCam 脚本（UI 中默认禁用）：** `droidcam-cli`、`v4l2loopback`、`pactl` / `wpctl`。
 
 ---
 
@@ -96,9 +95,12 @@
 ## ⚡ 安装
 
 > [!NOTE]
-> `qscrow` 会独立管理自己的配置文件夹（`~/.config/quickshell/qscrow`），**不会**覆盖或修改任何现有设置。不过，它要求已安装并正在运行 [illogical-impulse](https://github.com/end-4/dots-hyprland)。
+> `qscrow` 会独立管理自己的配置文件夹（`~/.config/quickshell/qscrow`），**不会**覆盖或修改任何现有设置。不过，它要求已安装并正在运行 [illogical-impulse](https://github.com/end-4/dots-hyprland)，且必须安装 Qt6 QML 模块 **`qt6-websockets`** 与 **`qt6-positioning`**（启动时会无条件加载）。
 
 ```bash
+# 必需的 Qt6 前置依赖（Arch Linux 示例）
+sudo pacman -S --needed qt6-websockets qt6-positioning
+
 cd ~/.config/quickshell/
 git clone https://github.com/ImmortalCrow/qscrow.git
 killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
@@ -115,13 +117,9 @@ killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
 
 ### 🔧 设为默认 shell（可选）
 
-如果你喜欢它，并希望它默认加载以取代 `ii`，请编辑：
+如果你喜欢它，并希望它默认加载以取代 `ii`：
 
-```bash
-~/.config/hypr/hyprland/variables.lua
-```
-
-将这一行：
+**Hyprland-Lua**（`~/.config/hypr/hyprland/variables.lua`）：将这一行
 
 ```lua
 hl.env("qsConfig", "ii")
@@ -133,6 +131,12 @@ hl.env("qsConfig", "ii")
 hl.env("qsConfig", "qscrow")
 ```
 
+**标准 `hyprland.conf`**（`~/.config/hypr/hyprland.conf` 或环境变量配置文件）：
+
+```ini
+env = qsConfig, qscrow
+```
+
 > [!TIP]
 > 保存后，重启 Hyprland 或运行 `hyprctl reload` 即可应用更改。
 
@@ -142,11 +146,20 @@ hl.env("qsConfig", "qscrow")
 
 要打开设置面板，请将以下内容添加到 Hyprland 配置中：
 
+**Hyprland-Lua：**
+
 ```lua
 hl.bind("SUPER + escape", hl.dsp.global("quickshell:settingsToggle"), {description = "Toggle settings"})
 ```
 
-> **注意：** 设置是一个覆盖面板，而不是普通窗口，因此 `Super + Q` 无法将其关闭。请使用同一个快捷键进行切换，或按 `Escape`。
+**标准 `hyprland.conf`：**
+
+```ini
+bind = Super, Escape, global, quickshell:settingsToggle
+```
+
+> [!NOTE]
+> 设置是一个覆盖面板，而不是普通窗口，因此 `Super + Q` 无法将其关闭。请使用同一个快捷键进行切换，或按 `Escape`。
 
 ---
 

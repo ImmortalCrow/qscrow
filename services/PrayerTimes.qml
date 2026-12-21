@@ -4,30 +4,58 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import qs.modules.common
 
 Singleton {
     id: root
 
+    readonly property bool enable: Config.options?.prayerTimes?.enable ?? true
+    readonly property bool enableAlerts: Config.options?.prayerTimes?.enableAlerts ?? true
     // Optional custom audio file path for the prayer alert (leave empty to use the default water-drop sound)
-    property string customSoundPath: ""
+    readonly property string customSoundPath: Config.options?.prayerTimes?.customSoundPath ?? ""
     // Subtract minutes from the countdown as an early reminder buffer before prayer time
-    property int reminderBufferMinutes: 5
+    readonly property int reminderBufferMinutes: Math.max(0, Config.options?.prayerTimes?.reminderBufferMinutes ?? 5)
     // Display prayer times in 12-hour (AM/PM) format when true, or 24-hour format when false
-    property bool use12HourFormat: true
+    readonly property bool use12HourFormat: Config.options?.prayerTimes?.use12HourFormat ?? true
+    // Optional AlAdhan calculation method ID override (-1 = auto by country)
+    readonly property int methodIdOverride: Config.options?.prayerTimes?.methodId ?? -1
 
+    property int systemTzOffsetSec: -new Date().getTimezoneOffset() * 60
     property int currentSecOfDay: 0
     property string currentDateKey: ""
     property int currentLocYear: 0
     property int currentLocMonth: 0
     property int currentLocDay: 0
     property string lastNotifiedPrayerKey: ""
+    property bool hasAlertBaseline: false
+    property string prevNotifyKey: ""
+    property int prevDiffSec: -1
+    property real prevTickMs: 0
+    property string prevLocationKey: ""
 
     // Cached prayer timings returned by the AlAdhan API for the current location & date
     property var apiPrayerTimes: null
     property string pendingPrayerSignature: ""
     property int prayerRequestId: 0
 
+    onEnableChanged: {
+        if (!root.enable) {
+            prayerRetryTimer.stop();
+            prayerFetcher.pendingCommand = null;
+            prayerFetcher.pendingRequestId = -1;
+            prayerFetcher.pendingSignature = "";
+            prayerFetcher.activeRequestId = -1;
+            prayerFetcher.running = false;
+            root.hasAlertBaseline = false;
+        } else {
+            root.hasAlertBaseline = false;
+            root.updateClockState();
+            root.schedulePrayerFetch();
+        }
+    }
+
     function load() {
+        if (!root.enable) return;
         root.updateClockState();
         root.schedulePrayerFetch();
     }
@@ -57,7 +85,7 @@ Singleton {
     readonly property var activeLocation: {
         const wLoc = Weather.location;
         const wData = Weather.data;
-        const defaultTzOffset = -new Date().getTimezoneOffset() * 60;
+        const defaultTzOffset = root.systemTzOffsetSec;
 
         const hasLocCoords = wLoc?.valid === true
             && Number.isFinite(Number(wLoc.lat))
@@ -121,65 +149,104 @@ Singleton {
         return Translation.tr("Detecting location...");
     }
 
+    // Lookup table of supported calculation methods by AlAdhan method ID
+    function getCalculationMethodById(methodId) {
+        const id = Number(methodId);
+        switch (id) {
+            case 1: return { id: 1, name: "University of Islamic Sciences, Karachi", fajrAngle: 18.0, ishaAngle: 18.0, ishaMinutes: 0, asrFactor: 1 };
+            case 2: return { id: 2, name: "ISNA", fajrAngle: 15.0, ishaAngle: 15.0, ishaMinutes: 0, asrFactor: 1 };
+            case 3: return { id: 3, name: "Muslim World League", fajrAngle: 18.0, ishaAngle: 17.0, ishaMinutes: 0, asrFactor: 1 };
+            case 4: return { id: 4, name: "Umm Al-Qura University, Makkah", fajrAngle: 18.5, ishaAngle: 0, ishaMinutes: 90, asrFactor: 1 };
+            case 5: return { id: 5, name: "Egyptian General Authority of Survey", fajrAngle: 19.5, ishaAngle: 17.5, ishaMinutes: 0, asrFactor: 1 };
+            case 7: return { id: 7, name: "University of Tehran", fajrAngle: 17.7, ishaAngle: 14.0, ishaMinutes: 0, asrFactor: 1 };
+            case 8: return { id: 8, name: "Gulf Region", fajrAngle: 19.5, ishaAngle: 0, ishaMinutes: 90, asrFactor: 1 };
+            case 9: return { id: 9, name: "Kuwait", fajrAngle: 18.0, ishaAngle: 17.5, ishaMinutes: 0, asrFactor: 1 };
+            case 10: return { id: 10, name: "Qatar", fajrAngle: 18.0, ishaAngle: 0, ishaMinutes: 90, asrFactor: 1 };
+            case 11: return { id: 11, name: "MUIS, Singapore", fajrAngle: 20.0, ishaAngle: 18.0, ishaMinutes: 0, asrFactor: 1 };
+            case 12: return { id: 12, name: "UOIF, France", fajrAngle: 12.0, ishaAngle: 12.0, ishaMinutes: 0, asrFactor: 1 };
+            case 13: return { id: 13, name: "Diyanet, Turkey", fajrAngle: 18.0, ishaAngle: 17.0, ishaMinutes: 0, asrFactor: 1 };
+            case 14: return { id: 14, name: "Spiritual Administration of Muslims of Russia", fajrAngle: 16.0, ishaAngle: 15.0, ishaMinutes: 0, asrFactor: 1 };
+            case 16: return { id: 16, name: "Dubai", fajrAngle: 18.2, ishaAngle: 18.2, ishaMinutes: 0, asrFactor: 1 };
+            case 17: return { id: 17, name: "JAKIM, Malaysia", fajrAngle: 20.0, ishaAngle: 18.0, ishaMinutes: 0, asrFactor: 1 };
+            case 18: return { id: 18, name: "Tunisia", fajrAngle: 18.0, ishaAngle: 18.0, ishaMinutes: 0, asrFactor: 1 };
+            case 19: return { id: 19, name: "Algeria", fajrAngle: 18.0, ishaAngle: 17.0, ishaMinutes: 0, asrFactor: 1 };
+            case 20: return { id: 20, name: "KEMENAG, Indonesia", fajrAngle: 20.0, ishaAngle: 18.0, ishaMinutes: 0, asrFactor: 1 };
+            case 21: return { id: 21, name: "Morocco", fajrAngle: 19.0, ishaAngle: 17.0, ishaMinutes: 0, asrFactor: 1 };
+            case 23: return { id: 23, name: "Ministry of Awqaf, Jordan", fajrAngle: 18.0, ishaAngle: 18.0, ishaMinutes: 0, asrFactor: 1 };
+            default: return { id: id, name: "Custom", fajrAngle: 18.0, ishaAngle: 17.0, ishaMinutes: 0, asrFactor: 1 };
+        }
+    }
+
     // Select the official regional prayer calculation method based on the detected country code
     function getCalculationMethod(countryCode) {
         const cc = (countryCode || "").toUpperCase();
         switch (cc) {
             case "EG": case "SD": case "LY": case "LB": case "SY": case "PS": case "IQ":
-                return { id: 5, name: "Egyptian General Authority of Survey", fajrAngle: 19.5, ishaAngle: 17.5, ishaMinutes: 0, asrFactor: 1 };
+                return root.getCalculationMethodById(5);
             case "SA": case "YE":
-                return { id: 4, name: "Umm Al-Qura University, Makkah", fajrAngle: 18.5, ishaAngle: 0, ishaMinutes: 90, asrFactor: 1 };
+                return root.getCalculationMethodById(4);
             case "AE":
-                return { id: 16, name: "Dubai", fajrAngle: 18.2, ishaAngle: 18.2, ishaMinutes: 0, asrFactor: 1 };
+                return root.getCalculationMethodById(16);
             case "QA":
-                return { id: 10, name: "Qatar", fajrAngle: 18.0, ishaAngle: 0, ishaMinutes: 90, asrFactor: 1 };
+                return root.getCalculationMethodById(10);
             case "KW":
-                return { id: 9, name: "Kuwait", fajrAngle: 18.0, ishaAngle: 17.5, ishaMinutes: 0, asrFactor: 1 };
+                return root.getCalculationMethodById(9);
             case "BH": case "OM":
-                return { id: 8, name: "Gulf Region", fajrAngle: 19.5, ishaAngle: 0, ishaMinutes: 90, asrFactor: 1 };
+                return root.getCalculationMethodById(8);
             case "JO":
-                return { id: 23, name: "Ministry of Awqaf, Jordan", fajrAngle: 18.0, ishaAngle: 18.0, ishaMinutes: 0, asrFactor: 1 };
+                return root.getCalculationMethodById(23);
             case "TR":
-                return { id: 13, name: "Diyanet, Turkey", fajrAngle: 18.0, ishaAngle: 17.0, ishaMinutes: 0, asrFactor: 1 };
+                return root.getCalculationMethodById(13);
             case "US": case "CA":
-                return { id: 2, name: "ISNA", fajrAngle: 15.0, ishaAngle: 15.0, ishaMinutes: 0, asrFactor: 1 };
+                return root.getCalculationMethodById(2);
             case "PK": case "IN": case "BD": case "AF":
-                return { id: 1, name: "University of Islamic Sciences, Karachi", fajrAngle: 18.0, ishaAngle: 18.0, ishaMinutes: 0, asrFactor: 1 };
+                return root.getCalculationMethodById(1);
             case "FR":
-                return { id: 12, name: "UOIF, France", fajrAngle: 12.0, ishaAngle: 12.0, ishaMinutes: 0, asrFactor: 1 };
+                return root.getCalculationMethodById(12);
             case "SG":
-                return { id: 11, name: "MUIS, Singapore", fajrAngle: 20.0, ishaAngle: 18.0, ishaMinutes: 0, asrFactor: 1 };
+                return root.getCalculationMethodById(11);
             case "MY": case "BN":
-                return { id: 17, name: "JAKIM, Malaysia", fajrAngle: 20.0, ishaAngle: 18.0, ishaMinutes: 0, asrFactor: 1 };
+                return root.getCalculationMethodById(17);
             case "ID":
-                return { id: 20, name: "KEMENAG, Indonesia", fajrAngle: 20.0, ishaAngle: 18.0, ishaMinutes: 0, asrFactor: 1 };
+                return root.getCalculationMethodById(20);
             case "TN":
-                return { id: 18, name: "Tunisia", fajrAngle: 18.0, ishaAngle: 18.0, ishaMinutes: 0, asrFactor: 1 };
+                return root.getCalculationMethodById(18);
             case "DZ":
-                return { id: 19, name: "Algeria", fajrAngle: 18.0, ishaAngle: 17.0, ishaMinutes: 0, asrFactor: 1 };
+                return root.getCalculationMethodById(19);
             case "MA":
-                return { id: 21, name: "Morocco", fajrAngle: 19.0, ishaAngle: 17.0, ishaMinutes: 0, asrFactor: 1 };
+                return root.getCalculationMethodById(21);
             case "IR":
-                return { id: 7, name: "University of Tehran", fajrAngle: 17.7, ishaAngle: 14.0, ishaMinutes: 0, asrFactor: 1 };
+                return root.getCalculationMethodById(7);
             case "RU":
-                return { id: 14, name: "Spiritual Administration of Muslims of Russia", fajrAngle: 16.0, ishaAngle: 15.0, ishaMinutes: 0, asrFactor: 1 };
+                return root.getCalculationMethodById(14);
             default:
-                return { id: 3, name: "Muslim World League", fajrAngle: 18.0, ishaAngle: 17.0, ishaMinutes: 0, asrFactor: 1 };
+                return root.getCalculationMethodById(3);
         }
     }
 
-    readonly property var calculationMethod: root.getCalculationMethod(root.activeLocation.country)
+    readonly property var calculationMethod: root.methodIdOverride >= 0
+        ? root.getCalculationMethodById(root.methodIdOverride)
+        : root.getCalculationMethod(root.activeLocation.country)
 
-    // Unique cache key combining date, location (~1 km precision), and calculation method
+    // Unique cache key combining date, location (~1 km precision), timezone offset, and calculation method
     readonly property string currentPrayerSignature: {
         if (!root.activeLocation.valid || root.currentDateKey === "") return "";
-        return `${root.currentDateKey}|${root.activeLocation.lat.toFixed(2)}|${root.activeLocation.lon.toFixed(2)}|${root.calculationMethod.id}`;
+        return `${root.currentDateKey}|${root.activeLocation.lat.toFixed(2)}|${root.activeLocation.lon.toFixed(2)}|${root.activeLocation.timezoneOffsetSec}|${root.calculationMethod.id}`;
     }
 
-    onActiveLocationChanged: root.updateClockState()
-    onCurrentPrayerSignatureChanged: root.schedulePrayerFetch()
+    onActiveLocationChanged: {
+        if (root.enable) root.updateClockState();
+    }
+    onCurrentPrayerSignatureChanged: {
+        if (root.enable) root.schedulePrayerFetch();
+    }
 
     function updateClockState() {
+        const sysTz = -new Date().getTimezoneOffset() * 60;
+        if (root.systemTzOffsetSec !== sysTz) {
+            root.systemTzOffsetSec = sysTz;
+        }
+
         const localDate = new Date(Date.now() + root.activeLocation.timezoneOffsetSec * 1000);
         const year = localDate.getUTCFullYear();
         const month = localDate.getUTCMonth() + 1;
@@ -330,7 +397,7 @@ Singleton {
     }
 
     function schedulePrayerFetch() {
-        if (!prayerFetcher) return;
+        if (!root.enable || !prayerFetcher) return;
         const sig = root.currentPrayerSignature;
         if (!sig) return;
         if (root.apiPrayerTimes && root.apiPrayerTimes.signature === sig) return;
@@ -340,16 +407,26 @@ Singleton {
         const method = root.calculationMethod;
         const dateParam = `${String(root.currentLocDay).padStart(2, '0')}-${String(root.currentLocMonth).padStart(2, '0')}-${root.currentLocYear}`;
         const url = `https://api.aladhan.com/v1/timings/${dateParam}?latitude=${loc.lat}&longitude=${loc.lon}&method=${method.id}&latitudeAdjustmentMethod=3`;
+        const cmd = ["curl", "-sS", "--max-time", "10", url];
 
         root.prayerRequestId += 1;
         const reqId = root.prayerRequestId;
         root.pendingPrayerSignature = sig;
-        prayerFetcher.activeRequestId = -1;
-        prayerFetcher.running = false;
-        prayerFetcher.activeRequestId = reqId;
-        prayerFetcher.activeSignature = sig;
-        prayerFetcher.command = ["curl", "-sS", "--max-time", "10", url];
-        prayerFetcher.running = true;
+        if (prayerFetcher.running) {
+            prayerFetcher.activeRequestId = -1;
+            prayerFetcher.pendingCommand = cmd;
+            prayerFetcher.pendingRequestId = reqId;
+            prayerFetcher.pendingSignature = sig;
+            prayerFetcher.running = false;
+        } else {
+            prayerFetcher.pendingCommand = null;
+            prayerFetcher.pendingRequestId = -1;
+            prayerFetcher.pendingSignature = "";
+            prayerFetcher.activeRequestId = reqId;
+            prayerFetcher.activeSignature = sig;
+            prayerFetcher.command = cmd;
+            prayerFetcher.running = true;
+        }
     }
 
     // Active prayer times: prefers official AlAdhan API timings for the detected location,
@@ -404,6 +481,7 @@ Singleton {
             return {
                 key: "",
                 name: "--",
+                notifyKey: "",
                 countdownText: "--:--",
                 inBufferWindow: false,
                 diffSec: -1,
@@ -411,6 +489,7 @@ Singleton {
             };
         }
 
+        // Sort chronologically so high-latitude midnight-wrapped Isha (e.g. 00:15) is never skipped
         const prayers = [
             { key: "fajr", name: "Fajr", min: root.prayerTimes.fajrMin },
             { key: "dhuhr", name: "Dhuhr", min: root.prayerTimes.dhuhrMin },
@@ -418,31 +497,39 @@ Singleton {
             { key: "maghrib", name: "Maghrib", min: root.prayerTimes.maghribMin },
             { key: "isha", name: "Isha", min: root.prayerTimes.ishaMin }
         ];
+        prayers.sort((a, b) => a.min - b.min);
 
         const nowSec = root.currentSecOfDay;
         let target = null;
         let targetSec = 0;
+        let dayOffset = 0;
 
         for (let i = 0; i < prayers.length; i++) {
             const pSec = prayers[i].min * 60;
-            if (pSec > nowSec) {
+            if (pSec >= nowSec) {
                 target = prayers[i];
                 targetSec = pSec;
+                dayOffset = 0;
                 break;
             }
         }
 
-        // After Isha, the next prayer is tomorrow's Fajr
+        // After the last prayer of the calendar day, wrap to tomorrow's earliest prayer
         if (!target) {
             target = prayers[0];
             targetSec = prayers[0].min * 60 + 86400;
+            dayOffset = 1;
         }
+
+        const targetDate = new Date(Date.UTC(root.currentLocYear, root.currentLocMonth - 1, root.currentLocDay + dayOffset));
+        const targetDateKey = `${targetDate.getUTCFullYear()}-${String(targetDate.getUTCMonth() + 1).padStart(2, '0')}-${String(targetDate.getUTCDate()).padStart(2, '0')}`;
+        const notifyKey = `${targetDateKey}-${target.key}`;
 
         const diffSec = targetSec - nowSec;
         // Subtract reminder buffer (default 5 minutes = 300 seconds) so you prepare ahead of time
         const bufferSec = Math.max(0, root.reminderBufferMinutes) * 60;
         const countdownSec = Math.max(0, diffSec - bufferSec);
-        const inBufferWindow = (bufferSec > 0 && diffSec > 0 && diffSec <= bufferSec);
+        const inBufferWindow = (diffSec >= 0 && diffSec <= bufferSec);
 
         const hrs = Math.floor(countdownSec / 3600);
         const mins = Math.floor((countdownSec % 3600) / 60);
@@ -455,6 +542,7 @@ Singleton {
         return {
             key: target.key,
             name: target.name,
+            notifyKey: notifyKey,
             countdownText: countdownText,
             inBufferWindow: inBufferWindow,
             diffSec: diffSec,
@@ -463,6 +551,7 @@ Singleton {
     }
 
     Component.onCompleted: {
+        if (!root.enable) return;
         root.updateClockState();
         root.schedulePrayerFetch();
     }
@@ -472,10 +561,31 @@ Singleton {
         id: prayerFetcher
         property int activeRequestId: -1
         property string activeSignature: ""
+        property var pendingCommand: null
+        property int pendingRequestId: -1
+        property string pendingSignature: ""
         command: []
+        onExited: {
+            if (root.enable && prayerFetcher.pendingCommand && prayerFetcher.pendingRequestId === root.prayerRequestId) {
+                const nextCmd = prayerFetcher.pendingCommand;
+                const nextReqId = prayerFetcher.pendingRequestId;
+                const nextSig = prayerFetcher.pendingSignature;
+                prayerFetcher.pendingCommand = null;
+                prayerFetcher.pendingRequestId = -1;
+                prayerFetcher.pendingSignature = "";
+                prayerFetcher.activeRequestId = nextReqId;
+                prayerFetcher.activeSignature = nextSig;
+                prayerFetcher.command = nextCmd;
+                prayerFetcher.running = true;
+            } else {
+                prayerFetcher.pendingCommand = null;
+                prayerFetcher.pendingRequestId = -1;
+                prayerFetcher.pendingSignature = "";
+            }
+        }
         stdout: StdioCollector {
             onStreamFinished: {
-                if (prayerFetcher.activeRequestId !== root.prayerRequestId) return;
+                if (!root.enable || prayerFetcher.activeRequestId !== root.prayerRequestId) return;
                 const sig = prayerFetcher.activeSignature;
                 if (text.trim().length === 0) {
                     prayerRetryTimer.restart();
@@ -525,30 +635,71 @@ Singleton {
         id: prayerRetryTimer
         interval: 15 * 60 * 1000
         repeat: false
-        onTriggered: root.schedulePrayerFetch()
+        onTriggered: {
+            if (root.enable) root.schedulePrayerFetch();
+        }
     }
 
     // Update countdown every second and trigger the pre-prayer alert sound
     Timer {
         id: countdownTimer
         interval: 1000
-        running: true
+        running: root.enable
         repeat: true
         triggeredOnStart: true
         onTriggered: {
+            if (!root.enable) return;
             root.updateClockState();
 
-            if (root.prayerTimes.valid) {
-                const info = root.nextPrayerInfo;
-                const bufferSec = Math.max(0, root.reminderBufferMinutes) * 60;
-                const notifyKey = `${root.currentDateKey}-${info.key}`;
-                if (info.inBufferWindow && info.diffSec >= bufferSec - 5 && info.diffSec <= bufferSec) {
-                    if (root.lastNotifiedPrayerKey !== notifyKey) {
-                        root.lastNotifiedPrayerKey = notifyKey;
-                        root.playWaterDropSound();
-                    }
+            if (!root.prayerTimes.valid) return;
+
+            const nowMs = Date.now();
+            const info = root.nextPrayerInfo;
+            const notifyKey = info.notifyKey;
+            const loc = root.activeLocation;
+            const locKey = `${loc.lat.toFixed(2)}|${loc.lon.toFixed(2)}|${loc.timezoneOffsetSec}|${root.calculationMethod.id}`;
+
+            // Cold-start grace: establish baseline without firing a stale alert if already inside the buffer window
+            if (!root.hasAlertBaseline) {
+                if (info.inBufferWindow && notifyKey !== "") {
+                    root.lastNotifiedPrayerKey = notifyKey;
+                }
+                root.prevNotifyKey = notifyKey;
+                root.prevDiffSec = info.diffSec;
+                root.prevTickMs = nowMs;
+                root.prevLocationKey = locKey;
+                root.hasAlertBaseline = true;
+                return;
+            }
+
+            let alertKeyToFire = "";
+            if (info.inBufferWindow && notifyKey !== "" && root.lastNotifiedPrayerKey !== notifyKey) {
+                alertKeyToFire = notifyKey;
+            } else if (
+                root.prevLocationKey === locKey
+                && root.prevNotifyKey !== ""
+                && root.prevNotifyKey !== notifyKey
+                && root.prevDiffSec >= 0
+                && root.lastNotifiedPrayerKey !== root.prevNotifyKey
+            ) {
+                // Handle timer jitter/brief stall across the exact prayer second (especially when reminderBufferMinutes === 0)
+                const elapsedSec = (nowMs - root.prevTickMs) / 1000;
+                if (elapsedSec >= root.prevDiffSec - 1 && elapsedSec <= root.prevDiffSec + 60) {
+                    alertKeyToFire = root.prevNotifyKey;
                 }
             }
+
+            if (alertKeyToFire !== "") {
+                root.lastNotifiedPrayerKey = alertKeyToFire;
+                if (root.enableAlerts) {
+                    root.playWaterDropSound();
+                }
+            }
+
+            root.prevNotifyKey = notifyKey;
+            root.prevDiffSec = info.diffSec;
+            root.prevTickMs = nowMs;
+            root.prevLocationKey = locKey;
         }
     }
 }

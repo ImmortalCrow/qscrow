@@ -6,7 +6,6 @@ import qs.modules.common.functions
 import qs.services
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Widgets
 
@@ -49,10 +48,11 @@ Item {
     property real dragConfirmThreshold: 70
     property real dismissOvershoot: 20
     property var qmlParent: root?.parent?.parent
-    property var parentDragIndex: qmlParent?.dragIndex ?? -1
-    property var parentDragDistance: qmlParent?.dragDistance ?? 0
+    readonly property bool _parentSupportsDrag: Boolean(root.qmlParent && ("dragIndex" in root.qmlParent) && ("dragDistance" in root.qmlParent))
+    property var parentDragIndex: _parentSupportsDrag ? (qmlParent.dragIndex ?? -1) : -1
+    property var parentDragDistance: _parentSupportsDrag ? (qmlParent.dragDistance ?? 0) : 0
     property var dragIndexDiff: Math.abs(parentDragIndex - index)
-    property real xOffset: dragIndexDiff === 0 ? parentDragDistance : Math.abs(parentDragDistance) > dragConfirmThreshold ? 0 : dragIndexDiff === 1 ? (parentDragDistance * 0.3) : dragIndexDiff === 2 ? (parentDragDistance * 0.1) : 0
+    property real xOffset: !_parentSupportsDrag ? dragManager.dragDiffX : (dragIndexDiff === 0 ? parentDragDistance : Math.abs(parentDragDistance) > dragConfirmThreshold ? 0 : dragIndexDiff === 1 ? (parentDragDistance * 0.3) : dragIndexDiff === 2 ? (parentDragDistance * 0.1) : 0)
 
     // Suppresses onClicked after a real drag (see RemoteNotificationGroup
     // for the same fix). The DragManager fires onClicked even after a
@@ -125,7 +125,8 @@ Item {
         const currentX = root.xOffset;
         background.anchors.leftMargin = currentX; // Break binding
         background.opacity = background.opacity; // Break binding
-        root.qmlParent?.resetDrag?.();
+        if (root.qmlParent && typeof root.qmlParent.resetDrag === "function")
+            root.qmlParent.resetDrag();
         destroyAnimation.left = left;
         destroyAnimation.running = true;
     }
@@ -186,11 +187,12 @@ Item {
         onDraggingChanged: () => {
             if (dragging) {
                 root._wasDragged = true;
-                root.qmlParent.dragIndex = root.index ?? -1;
+                if (root.qmlParent && ("dragIndex" in root.qmlParent))
+                    root.qmlParent.dragIndex = root.index ?? -1;
             }
         }
         onDragDiffXChanged: () => {
-            if (root.qmlParent)
+            if (root.qmlParent && ("dragDistance" in root.qmlParent))
                 root.qmlParent.dragDistance = dragDiffX;
         }
         onDragReleased: (diffX, diffY) => {
@@ -425,7 +427,9 @@ Item {
                         }
 
                         onLinkActivated: link => {
-                            Qt.openUrlExternally(link);
+                            const clean = String(link ?? "").trim();
+                            if (!/^https?:\/\//i.test(clean)) return;
+                            Qt.openUrlExternally(clean);
                             GlobalStates.sidebarLeftOpen = false;
                         }
                     }
@@ -455,20 +459,13 @@ Item {
                     }
                 }
 
-                Item {
+                ClippingRectangle {
                     Layout.fillWidth: true
                     implicitWidth: actionsFlickable.implicitWidth
                     implicitHeight: actionsFlickable.implicitHeight
                     visible: root.expanded
-
-                    layer.enabled: true
-                    layer.effect: OpacityMask {
-                        maskSource: Rectangle {
-                            width: actionsFlickable.width
-                            height: actionsFlickable.height
-                            radius: Appearance.rounding.small
-                        }
-                    }
+                    radius: Appearance.rounding.small
+                    color: "transparent"
 
                     ScrollEdgeFade {
                         target: actionsFlickable

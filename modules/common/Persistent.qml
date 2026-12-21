@@ -25,6 +25,7 @@ Singleton {
         interval: 100
         repeat: false
         onTriggered: {
+            if (fileWriteTimer.running) return
             persistentStatesFileView.reload()
         }
     }
@@ -43,8 +44,13 @@ Singleton {
         path: root.filePath
 
         watchChanges: true
-        onFileChanged: fileReloadTimer.restart()
-        onAdapterUpdated: fileWriteTimer.restart()
+        onFileChanged: {
+            if (!fileWriteTimer.running) fileReloadTimer.restart()
+        }
+        onAdapterUpdated: {
+            fileReloadTimer.stop()
+            fileWriteTimer.restart()
+        }
         onLoaded: root.ready = true
         onLoadFailed: error => {
             console.log("Failed to load persistent states file:", error);

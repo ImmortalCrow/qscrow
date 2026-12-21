@@ -682,9 +682,10 @@ def resolve_api_keys():
     }
 
 
-def cache_path_for(kind, ident):
-    safe = re.sub(r"[^a-zA-Z0-9._-]+", "_", ident)
-    return os.path.join(CACHE_DIR, f"{kind}_{safe}.json")
+def cache_path_for(kind, ident, provider="auto"):
+    safe_ident = re.sub(r"[^a-zA-Z0-9._-]+", "_", ident)
+    safe_prov = re.sub(r"[^a-zA-Z0-9._-]+", "_", provider or "auto")
+    return os.path.join(CACHE_DIR, f"{kind}_{safe_prov}_{safe_ident}.json")
 
 
 def try_providers(provider_chain, cache_path, ttl_sec, force):
@@ -908,6 +909,7 @@ def merge_multi_ticker_results(per_symbol_results, total_limit):
     errors = []
     fetched_ms = 0
     any_ok = False
+    any_live_ok = False
     all_from_cache = True
     any_stale = False
     any_offline = False
@@ -917,6 +919,8 @@ def merge_multi_ticker_results(per_symbol_results, total_limit):
     for res in per_symbol_results:
         if res.get("ok"):
             any_ok = True
+            if not res.get("stale") and not res.get("offline"):
+                any_live_ok = True
         prov = res.get("provider") or ""
         if prov and prov not in ("none", "disabled") and prov not in providers:
             providers.append(prov)
@@ -941,12 +945,12 @@ def merge_multi_ticker_results(per_symbol_results, total_limit):
         "provider": providers[0] if providers else "none",
         "fetchedAtMs": fetched_ms,
         "fromCache": all_from_cache,
-        "stale": any_stale and len(merged_items) == 0,
-        "offline": any_offline and not any_ok,
+        "stale": any_stale,
+        "offline": any_offline and not any_live_ok,
         "rateLimited": any_rate_limited,
         "retryAfterSec": max_retry,
         "notice": "; ".join(dict.fromkeys(notices)),
-        "error": errors[0] if (not any_ok and errors) else "",
+        "error": errors[0] if ((not any_live_ok) and errors) else "",
     }
 
 
@@ -974,7 +978,7 @@ def main():
         ticker_limit = max(ticker_limit, limit)
     keys = resolve_api_keys()
 
-    cat_cache = cache_path_for("category", category)
+    cat_cache = cache_path_for("category", category, args.provider)
 
     if args.cache_only:
         cat_data = (read_json(cat_cache) or {}) if category != "stocks" else {}
@@ -982,7 +986,7 @@ def main():
             per_sym_cache = []
             per_sym_cap = max(4, (ticker_limit + len(tickers) - 1) // len(tickers) + 2)
             for sym in tickers:
-                t_data = read_json(cache_path_for("ticker", sym)) or {}
+                t_data = read_json(cache_path_for("ticker", sym, args.provider)) or {}
                 t_items = t_data.get("items", [])[:per_sym_cap]
                 t_fetched = float(t_data.get("fetchedAt", 0))
                 per_sym_cache.append(
@@ -1063,7 +1067,7 @@ def main():
         per_sym_limit = max(6, (ticker_limit + len(tickers) - 1) // len(tickers) + 2)
         per_sym_results = []
         for sym in tickers:
-            t_cache = cache_path_for("ticker", sym)
+            t_cache = cache_path_for("ticker", sym, args.provider)
             t_chain = build_ticker_chain(sym, per_sym_limit, args.provider, keys)
             per_sym_results.append(try_providers(t_chain, t_cache, TICKER_TTL_SEC, args.force))
         tick_result = merge_multi_ticker_results(per_sym_results, ticker_limit)

@@ -14,8 +14,13 @@ LazyLoader {
     property Item hoverTarget
     default property Item contentItem
     property real popupBackgroundMargin: 0
-    readonly property bool shouldShow: root.hoverTarget && root.hoverTarget.containsMouse && Config.options.bar.tooltips.enable && !GlobalStates.barStyleEditorOpen
+    readonly property bool shouldShow: Boolean(
+        root.hoverTarget
+        && root.hoverTarget.containsMouse
+        && Config.options.bar.tooltips.enable
+        && !GlobalStates.barStyleEditorOpen
         && (!Config.options.bar.tooltips.clickToShow || ((root.hoverTarget.pressedButtons ?? Qt.LeftButton) & Qt.LeftButton))
+    )
     property bool closing: false
     active: root.shouldShow || root.closing
     onShouldShowChanged: if (!root.shouldShow && root.item) root.closing = true
@@ -89,14 +94,25 @@ LazyLoader {
         implicitWidth: popupBackground.implicitWidth + Appearance.sizes.elevationMargin * 2 + root.popupBackgroundMargin + (root.barVertical ? root.bounceRoom : 0)
         implicitHeight: popupBackground.implicitHeight + Appearance.sizes.elevationMargin * 2 + root.popupBackgroundMargin + (root.barVertical ? 0 : root.bounceRoom)
 
+        property real lastValidCenterOffsetX: Appearance.sizes.elevationMargin
+        property real lastValidCenterOffsetY: Appearance.sizes.elevationMargin
+
         readonly property real centerOffsetX: {
-            const base = root.QsWindow?.mapFromItem(
+            if (!root.hoverTarget || !root.QsWindow) return popupWindow.lastValidCenterOffsetX
+            const mapped = root.QsWindow.mapFromItem(
                 root.hoverTarget,
                 (root.hoverTarget.width - popupBackground.implicitWidth) / 2, 0
-            ).x ?? 0
+            )
+            const base = mapped?.x ?? 0
             const margin = Appearance.sizes.elevationMargin
-            const maxLeft = popupWindow.screen.width - popupBackground.implicitWidth - margin - 10
+            const screenW = popupWindow.screen.width
+            const maxLeft = Math.max(margin, screenW - popupBackground.implicitWidth - margin - 10)
             return Math.max(margin, Math.min(base, maxLeft))
+        }
+        onCenterOffsetXChanged: {
+            if (root.hoverTarget && Number.isFinite(centerOffsetX)) {
+                popupWindow.lastValidCenterOffsetX = centerOffsetX
+            }
         }
         readonly property Item groupBox: root.group ? root.group.box : root.hoverTarget
         readonly property var barWin: root.hoverTarget?.QsWindow?.window ?? null
@@ -176,16 +192,32 @@ LazyLoader {
         readonly property var endFillet: filletSpec(false)
 
         readonly property real centerOffsetY: {
-            const base = root.QsWindow?.mapFromItem(
+            if (!root.hoverTarget || !root.QsWindow) return popupWindow.lastValidCenterOffsetY
+            const mapped = root.QsWindow.mapFromItem(
                 root.hoverTarget,
                 0, (root.hoverTarget.height - popupBackground.implicitHeight) / 2
-            ).y ?? 0
+            )
+            const base = mapped?.y ?? 0
             const margin = Appearance.sizes.elevationMargin
-            const maxTop = popupWindow.screen.height - popupBackground.implicitHeight - margin - 15
+            const screenH = popupWindow.screen.height
+            const maxTop = Math.max(margin, screenH - popupBackground.implicitHeight - margin - 15)
             return Math.max(margin, Math.min(base, maxTop))
         }
+        onCenterOffsetYChanged: {
+            if (root.hoverTarget && Number.isFinite(centerOffsetY)) {
+                popupWindow.lastValidCenterOffsetY = centerOffsetY
+            }
+        }
 
-        Component.onCompleted: HyprlandData.updateLayers()
+        Component.onCompleted: {
+            if (root.hoverTarget && Number.isFinite(centerOffsetX)) {
+                popupWindow.lastValidCenterOffsetX = centerOffsetX
+            }
+            if (root.hoverTarget && Number.isFinite(centerOffsetY)) {
+                popupWindow.lastValidCenterOffsetY = centerOffsetY
+            }
+            HyprlandData.updateLayers()
+        }
 
         Binding {
             target: root.group

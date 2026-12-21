@@ -89,28 +89,44 @@ Singleton {
         KdeConnectService.sendSms(KdeConnectService.activeDeviceId, cleanNum, cleanMsg)
     }
 
+    function _sanitizeDialNumber(number: string): string {
+        return String(number ?? "").replace(/[^+0-9*#,;]/g, "")
+    }
+
+    function _shellQuoteAndroid(arg: string): string {
+        return "'" + String(arg ?? "").replace(/'/g, "'\\''") + "'"
+    }
+
     function openDialer(number: string): void {
-        const cleanNum = String(number ?? "").trim()
-        if (!cleanNum) return
+        const displayNum = String(number ?? "").trim()
+        const dialNum = root._sanitizeDialNumber(displayNum)
+        if (!dialNum) {
+            KdeConnectService.dispatchActionFeedback(Translation.tr("No valid phone number"), false)
+            return
+        }
         if (!KdeConnectService.adbReachable) {
             KdeConnectService.dispatchActionFeedback(
                 Translation.tr("Dialer requires ADB (USB or Wireless Debugging)"), false)
             return
         }
-        root._startIntent("android.intent.action.DIAL", "tel:" + encodeURIComponent(cleanNum),
-            Translation.tr("Opening dialer for %1…").arg(cleanNum))
+        root._startIntent("android.intent.action.DIAL", "tel:" + encodeURIComponent(dialNum),
+            Translation.tr("Opening dialer for %1…").arg(displayNum))
     }
 
     function composeSms(number: string): void {
-        const cleanNum = String(number ?? "").trim()
-        if (!cleanNum) return
+        const displayNum = String(number ?? "").trim()
+        const dialNum = root._sanitizeDialNumber(displayNum)
+        if (!dialNum) {
+            KdeConnectService.dispatchActionFeedback(Translation.tr("No valid phone number"), false)
+            return
+        }
         if (!KdeConnectService.adbReachable) {
             KdeConnectService.dispatchActionFeedback(
                 Translation.tr("SMS app launch requires ADB — use Quick SMS to send via KDE Connect"), false)
             return
         }
-        root._startIntent("android.intent.action.SENDTO", "sms:" + encodeURIComponent(cleanNum),
-            Translation.tr("Opening SMS for %1…").arg(cleanNum))
+        root._startIntent("android.intent.action.SENDTO", "sms:" + encodeURIComponent(dialNum),
+            Translation.tr("Opening SMS for %1…").arg(displayNum))
     }
 
     function _startIntent(action: string, uri: string, feedback: string): void {
@@ -120,7 +136,7 @@ Singleton {
                 return
             }
             const cmd = ["timeout", "6", "adb"].concat(targetArgs || [])
-                .concat(["shell", "am", "start", "-a", action, "-d", uri])
+                .concat(["shell", "am", "start", "-a", root._shellQuoteAndroid(action), "-d", root._shellQuoteAndroid(uri)])
             Quickshell.execDetached(cmd)
             KdeConnectService.dispatchActionFeedback(feedback, true)
         })

@@ -75,6 +75,7 @@ LockScreen {
         interval: 150
         repeat: false
         onTriggered: {
+            if (GlobalStates.screenLocked) return
             var batch = ""
             for (var j = 0; j < Quickshell.screens.length; ++j) {
                 var monName = Quickshell.screens[j].name
@@ -96,13 +97,22 @@ LockScreen {
 
     Process {
         id: lockThemeProc
-        command: ["bash", "-c",
-            `${Directories.wallpaperSwitchScriptPath} --mode ${Appearance.m3colors.darkmode ? "dark" : "light"} --colors_lock --image '${Config.options.background.lockWall}'`
+        property string targetLockWall: ""
+        property bool targetDarkmode: false
+        command: [
+            "bash",
+            Directories.wallpaperSwitchScriptPath,
+            "--mode", Appearance.m3colors.darkmode ? "dark" : "light",
+            "--colors_lock",
+            "--image", Config.options.background.lockWall
         ]
-        onExited: {
-            MaterialThemeLoader.useLockTheme()
-            root.lastProcessedLockWall = Config.options.background.lockWall
-            root.lastProcessedDarkmode = Appearance.m3colors.darkmode
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode !== 0) return
+            root.lastProcessedLockWall = lockThemeProc.targetLockWall
+            root.lastProcessedDarkmode = lockThemeProc.targetDarkmode
+            if (GlobalStates.screenLocked) {
+                MaterialThemeLoader.useLockTheme()
+            }
         }
     }
 
@@ -113,7 +123,10 @@ LockScreen {
             var modeChanged = Appearance.m3colors.darkmode !== root.lastProcessedDarkmode
 
             if (GlobalStates.screenLocked) {
+                restoreTimer.stop()
                 if (Config.options.background.lockWall !== "" && (wallChanged || modeChanged)) {
+                    lockThemeProc.targetLockWall = Config.options.background.lockWall
+                    lockThemeProc.targetDarkmode = Appearance.m3colors.darkmode
                     lockThemeProc.running = true
                 } else if (Config.options.background.lockWall !== "") {
                     MaterialThemeLoader.useLockTheme()
@@ -129,7 +142,7 @@ LockScreen {
                     MaterialThemeLoader.useLiveTheme()
                 }
                 if (WM.compositor !== "niri") {
-                    restoreTimer.start()
+                    restoreTimer.restart()
                 }
             }
         }

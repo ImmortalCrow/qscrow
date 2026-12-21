@@ -334,7 +334,7 @@ PopupWindow {
 
                         // Tracked ticker block
                         Rectangle {
-                            visible: News.trackStock && News.tickerHeadlines.length > 0
+                            visible: !News.isStockCategory && News.trackStock && News.tickerHeadlines.length > 0
                             Layout.fillWidth: true
                             implicitHeight: tickCol.implicitHeight + 16
                             radius: Appearance.rounding.normal
@@ -431,9 +431,9 @@ PopupWindow {
                             }
                         }
 
-                        // Category headlines
+                        // Active feed headlines (category or selected stocks)
                         Repeater {
-                            model: News.categoryHeadlines.slice(0, 8)
+                            model: News.activeHeadlines.slice(0, 8)
                             delegate: RippleButton {
                                 required property var modelData
                                 Layout.fillWidth: true
@@ -468,7 +468,7 @@ PopupWindow {
                                     }
                                     StyledText {
                                         Layout.fillWidth: true
-                                        text: [modelData.source, News.relativeTime(modelData.publishedMs)].filter(Boolean).join(" · ")
+                                        text: [News.isStockCategory ? modelData.ticker : "", modelData.source, News.relativeTime(modelData.publishedMs)].filter(Boolean).join(" · ")
                                         font.pixelSize: 10
                                         color: Appearance.colors.colOnSurfaceVariant
                                     }
@@ -477,7 +477,7 @@ PopupWindow {
                         }
 
                         StyledText {
-                            visible: News.categoryHeadlines.length === 0 && !News.loading
+                            visible: News.activeHeadlines.length === 0 && !News.loading
                             Layout.fillWidth: true
                             Layout.topMargin: 24
                             horizontalAlignment: Text.AlignHCenter

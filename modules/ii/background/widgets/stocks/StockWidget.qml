@@ -104,11 +104,6 @@ AbstractBackgroundWidget {
                 root.showingSwitcher = false
             }
         }
-        function onDesktopWidgetKeyboardFocusChanged() {
-            if (root.showingSwitcher && !GlobalStates.desktopWidgetKeyboardFocus && !GlobalStates.screenLocked) {
-                GlobalStates.desktopWidgetKeyboardFocus = true
-            }
-        }
     }
 
     Timer {
@@ -403,12 +398,7 @@ AbstractBackgroundWidget {
                 radius: 3
                 color: Stocks.wsConnected ? root.upColor : Qt.alpha(root.textPrimary, 0.55)
 
-                SequentialAnimation on opacity {
-                    running: Stocks.wsConnected && root.visible
-                    loops: Animation.Infinite
-                    NumberAnimation { to: 0.35; duration: 900; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: 1.0; duration: 900; easing.type: Easing.InOutSine }
-                }
+                Behavior on color { ColorAnimation { duration: 180 } }
             }
 
             StyledText {
@@ -1937,6 +1927,11 @@ AbstractBackgroundWidget {
                                     onActiveFocusChanged: {
                                         if (activeFocus && root.showingSwitcher && !GlobalStates.screenLocked) {
                                             GlobalStates.desktopWidgetKeyboardFocus = true
+                                            Qt.callLater(() => {
+                                                if (searchInput.activeFocus && root.showingSwitcher && !GlobalStates.screenLocked) {
+                                                    GlobalStates.desktopWidgetKeyboardFocus = true
+                                                }
+                                            })
                                         }
                                     }
                                     onTextChanged: Stocks.search(text)

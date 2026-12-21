@@ -147,7 +147,9 @@ Item {
         if (e.when === "hyprbordercolor" && (WM.compositor !== "hyprland" || !Config.options.hyprland.general.borderColor.enable)) return false;
         if (e.when === "glass" && !Config.options.background.widgets.glass.enable) return false;
         if (e.when === "football" && !Config.options.sidebar.football.enable) return false;
-        if (e.when === "news" && !Config.options.sidebar.news.enable) return false;
+        if (e.when === "news" && !(Config.options.sidebar.news.enable
+            || ((Config.options.bar.newsTicker?.enable ?? true) && usedWidgets.includes("newsTicker"))
+            || Config.options.background.widgets.news.enable)) return false;
         if (e.when === "dockmagnify" && !Config.options.dock.magnify) return false;
         if (e.when === "dockhug" && Config.options.dock.style !== "hug") return false;
         if (e.when === "dockfloat" && Config.options.dock.style !== "float") return false;
