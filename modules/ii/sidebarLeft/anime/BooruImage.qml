@@ -20,7 +20,14 @@ Button {
     property string previewDownloadPath
     property string downloadPath
     property string nsfwPath
-    property string fileName: decodeURIComponent((imageData.file_url).substring((imageData.file_url).lastIndexOf('/') + 1))
+    property string fileName: {
+        const rawUrl = String(imageData?.file_url ?? "").split("?")[0].split("#")[0]
+        const tail = rawUrl.substring(rawUrl.lastIndexOf('/') + 1)
+        let decoded = tail
+        try { decoded = decodeURIComponent(tail) } catch (e) {}
+        const safe = decoded.replace(/[\\/]/g, "_").replace(/^\.+/, "")
+        return safe.length > 0 ? safe : "image"
+    }
     property string filePath: `${root.previewDownloadPath}/${root.fileName}`
     property int maxTagStringLineLength: 50
     property real imageRadius: Appearance.rounding.small
@@ -173,9 +180,15 @@ Button {
                                 root.showActions = false;
                                 const targetPath = root.imageData.is_nsfw ? root.nsfwPath : root.downloadPath;
                                 const userAgent = Config.options?.networking?.userAgent ?? ""
-                                const userAgentHeader = userAgent ? ` -H 'User-Agent: ${StringUtils.shellSingleQuoteEscape(userAgent)}'` : ""
-                                Quickshell.execDetached(["bash", "-c", 
-                                    `mkdir -p '${targetPath}' && curl '${StringUtils.shellSingleQuoteEscape(root.imageData.file_url)}'${userAgentHeader} -o '${targetPath}/${root.fileName}' && notify-send '${Translation.tr("Download complete")}' '${root.downloadPath}/${root.fileName}' -a 'Shell'`
+                                Quickshell.execDetached([
+                                    "bash", "-c",
+                                    'mkdir -p -- "$1" && if [ -n "$4" ]; then curl -sSL -H "User-Agent: $4" -o "$1/$2" -- "$3"; else curl -sSL -o "$1/$2" -- "$3"; fi && notify-send -a Shell -- "$5" "$1/$2"',
+                                    "_",
+                                    targetPath,
+                                    root.fileName,
+                                    root.imageData.file_url ?? "",
+                                    userAgent,
+                                    Translation.tr("Download complete")
                                 ])
                             }
                         }

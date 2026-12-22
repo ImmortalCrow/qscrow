@@ -42,6 +42,28 @@ Singleton {
         }
     }
 
+    function sanitizePersistedImage(imageUrl) {
+        const img = String(imageUrl ?? "");
+        return img.startsWith("image://qsimage/") ? "" : img;
+    }
+
+    function _destroyNotifs(notifs) {
+        if (!notifs || notifs.length === 0) return;
+        notifs.forEach((notif) => {
+            if (!notif) return;
+            if (notif.timer) {
+                notif.timer.stop();
+                notif.timer.destroy();
+                notif.timer = null;
+            }
+        });
+        Qt.callLater(() => {
+            notifs.forEach((notif) => {
+                if (notif) notif.destroy();
+            });
+        });
+    }
+
     function notifToJSON(notif) {
         return {
             "notificationId": notif.notificationId,
@@ -49,7 +71,7 @@ Singleton {
             "appIcon": notif.appIcon,
             "appName": notif.appName,
             "body": notif.body,
-            "image": notif.image,
+            "image": root.sanitizePersistedImage(notif.image),
             "summary": notif.summary,
             "time": notif.time,
             "urgency": notif.urgency,
@@ -71,6 +93,7 @@ Singleton {
                 return;
             }
             const notifObject = root.list[index];
+            if (notifObject.timer === this) notifObject.timer = null;
             print("[Notifications] Notification timer triggered for ID: " + notificationId + ", transient: " + notifObject?.isTransient);
             if (notifObject.isTransient) root.discardNotification(notificationId);
             else root.timeoutNotification(notificationId);
@@ -204,6 +227,7 @@ Singleton {
         // Assign a new array instead of splicing: on a list<> property, splice()
         // shifts the following elements one by one and emits listChanged for each,
         // re-running the grouping and every model bound to the list each time.
+        const discarded = root.list.filter((notif) => idSet.has(notif.notificationId));
         const remaining = root.list.filter((notif) => !idSet.has(notif.notificationId));
         if (remaining.length !== root.list.length) {
             root.list = remaining;
@@ -213,9 +237,11 @@ Singleton {
             .filter((notif) => idSet.has(notif.id + root.idOffset))
             .forEach((notif) => notif.dismiss());
         ids.forEach((id) => root.discard(id)); // Emit signal
+        root._destroyNotifs(discarded);
     }
 
     function discardAllNotifications() {
+        const discarded = Array.from(root.list);
         root.list = []
         triggerListChange()
         notifFileView.setText(stringifyList(root.list));
@@ -223,6 +249,7 @@ Singleton {
             notif.dismiss()
         })
         root.discardAll();
+        root._destroyNotifs(discarded);
     }
 
     function cancelTimeout(id) {
@@ -285,19 +312,27 @@ Singleton {
         onLoaded: {
             try {
                 const fileContents = notifFileView.text()
+                const previous = Array.from(root.list)
+                let hadStaleImages = false
                 root.list = JSON.parse(fileContents).map((notif) => {
+                    const sanitizedImage = root.sanitizePersistedImage(notif.image)
+                    if (sanitizedImage !== String(notif.image ?? "")) hadStaleImages = true
                     return notifComponent.createObject(root, {
                         "notificationId": notif.notificationId,
                         "actions": [], // Notification actions are meaningless if they're not tracked by the server or the sender is dead
                         "appIcon": notif.appIcon,
                         "appName": notif.appName,
                         "body": notif.body,
-                        "image": notif.image,
+                        "image": sanitizedImage,
                         "summary": notif.summary,
                         "time": notif.time,
                         "urgency": notif.urgency,
                     });
                 });
+                root._destroyNotifs(previous)
+                if (hadStaleImages) {
+                    notifFileView.setText(stringifyList(root.list))
+                }
                 // Find largest notificationId
                 let maxId = 0
                 root.list.forEach((notif) => {

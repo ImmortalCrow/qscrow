@@ -28,6 +28,8 @@ Singleton {
     property int ipProviderIndex: 0
     property int ipRequestId: 0
     property bool initialized: false
+    property bool _loggedKeylessFallback: false
+    property var _geocodedCity: null
 
     onUseUSCSChanged: {
         if (root.initialized) root.fetchWeather()
@@ -304,46 +306,221 @@ Singleton {
         }
     }
 
-    function fetchWeather() {
-        const defaultApiKey = "8b05d62206f459e1d298cbe5844d7d87"
-        let apiKey = KeyringStorage.keyringData?.apiKeys?.openweather || defaultApiKey
+    function resolveOpenWeatherApiKey() {
+        const fromKeyring = String(KeyringStorage.keyringData?.apiKeys?.openweather ?? "").trim()
+        if (fromKeyring.length > 0) return fromKeyring
+        return String(Quickshell.env("OPENWEATHER_API_KEY") ?? "").trim()
+    }
 
-        if (!apiKey || apiKey === "") {
-            console.error("[WeatherService] Missing OpenWeather API key.")
+    function mapWmoCode(code) {
+        const c = Number(code)
+        switch (c) {
+            case 0: return { wCode: 113, desc: "clear sky" }
+            case 1: return { wCode: 116, desc: "mainly clear" }
+            case 2: return { wCode: 116, desc: "partly cloudy" }
+            case 3: return { wCode: 122, desc: "overcast" }
+            case 45: return { wCode: 143, desc: "fog" }
+            case 48: return { wCode: 248, desc: "rime fog" }
+            case 51: return { wCode: 263, desc: "light drizzle" }
+            case 53: return { wCode: 266, desc: "moderate drizzle" }
+            case 55: return { wCode: 266, desc: "dense drizzle" }
+            case 56:
+            case 57: return { wCode: 281, desc: "freezing drizzle" }
+            case 61: return { wCode: 296, desc: "slight rain" }
+            case 63: return { wCode: 302, desc: "moderate rain" }
+            case 65: return { wCode: 308, desc: "heavy rain" }
+            case 66:
+            case 67: return { wCode: 311, desc: "freezing rain" }
+            case 71: return { wCode: 326, desc: "slight snow" }
+            case 73: return { wCode: 335, desc: "moderate snow" }
+            case 75: return { wCode: 338, desc: "heavy snow" }
+            case 77: return { wCode: 326, desc: "snow grains" }
+            case 80: return { wCode: 353, desc: "slight rain showers" }
+            case 81: return { wCode: 356, desc: "moderate rain showers" }
+            case 82: return { wCode: 359, desc: "heavy rain showers" }
+            case 85: return { wCode: 368, desc: "slight snow showers" }
+            case 86: return { wCode: 371, desc: "heavy snow showers" }
+            case 95: return { wCode: 386, desc: "thunderstorm" }
+            case 96:
+            case 99: return { wCode: 389, desc: "thunderstorm with hail" }
+            default: return { wCode: 119, desc: "cloudy" }
+        }
+    }
+
+    function refineOpenMeteoData(data, fallbackMeta) {
+        const cur = data?.current ?? {}
+        const wmo = root.mapWmoCode(cur.weather_code)
+        const tzOffset = (data?.utc_offset_seconds !== undefined && data?.utc_offset_seconds !== null)
+            ? Number(data.utc_offset_seconds)
+            : root.location.timezoneOffset
+        const apiLat = data?.latitude !== undefined ? Number(data.latitude) : null
+        const apiLon = data?.longitude !== undefined ? Number(data.longitude) : null
+
+        let temp = {}
+        temp.description = wmo.desc
+        temp.cr = cur.cloud_cover !== undefined
+            ? Math.round(Number(cur.cloud_cover) * 0.8) + "%"
+            : "0%"
+        temp.humidity = Math.round(Number(cur.relative_humidity_2m ?? 0)) + "%"
+
+        temp.sunriseUnix = Number(data?.daily?.sunrise?.[0] ?? 0)
+        temp.sunsetUnix = Number(data?.daily?.sunset?.[0] ?? 0)
+        temp.sunrise = temp.sunriseUnix ? root.formatUnixTime(temp.sunriseUnix, tzOffset) : ""
+        temp.sunset = temp.sunsetUnix ? root.formatUnixTime(temp.sunsetUnix, tzOffset) : ""
+
+        temp.lat = root.isValidCoords(apiLat, apiLon) ? apiLat : (root.location.valid ? root.location.lat : null)
+        temp.lon = root.isValidCoords(apiLat, apiLon) ? apiLon : (root.location.valid ? root.location.lon : null)
+        temp.country = String(fallbackMeta?.country || root.location.countryCode || "").toUpperCase()
+        temp.timezoneOffset = tzOffset !== null ? tzOffset : root.location.timezoneOffset
+
+        temp.windDir = Number(cur.wind_direction_10m ?? 0)
+        temp.wCode = wmo.wCode
+        temp.city = fallbackMeta?.city || root.location.city || root.city || "City"
+
+        const precipMm = Number(cur.precipitation ?? ((cur.rain ?? 0) + (cur.snowfall ?? 0)))
+        const curHourIdx = Math.min(Math.max(0, new Date().getHours()), (data?.hourly?.visibility?.length ?? 1) - 1)
+        const visibMeters = Number(data?.hourly?.visibility?.[curHourIdx] ?? 10000)
+
+        if (root.useUSCS) {
+            temp.wind = Number(cur.wind_speed_10m ?? 0).toFixed(1) + " mph"
+            temp.precip = (precipMm * 0.0394).toFixed(2) + " in"
+            temp.visib = (visibMeters / 1609).toFixed(1) + " mi"
+            temp.press = Math.round(Number(cur.surface_pressure ?? 0)) + " hPa"
+            temp.temp = Math.round(Number(cur.temperature_2m ?? 0)) + "°F"
+            temp.tempFeelsLike = Math.round(Number(cur.apparent_temperature ?? 0)) + "°F"
+        } else {
+            temp.wind = Number(cur.wind_speed_10m ?? 0).toFixed(1) + " m/s"
+            temp.precip = precipMm.toFixed(1) + " mm"
+            temp.visib = (visibMeters / 1000).toFixed(1) + " km"
+            temp.press = Math.round(Number(cur.surface_pressure ?? 0)) + " hPa"
+            temp.temp = Math.round(Number(cur.temperature_2m ?? 0)) + "°C"
+            temp.tempFeelsLike = Math.round(Number(cur.apparent_temperature ?? 0)) + "°C"
+        }
+
+        temp.lastRefresh = DateTime.time + " • " + DateTime.date
+        root.data = temp
+
+        if (!root.autoLocation && root.isValidCoords(apiLat, apiLon)) {
+            root.location = {
+                valid: true,
+                lat: apiLat,
+                lon: apiLon,
+                city: temp.city,
+                countryCode: temp.country,
+                timezone: data?.timezone || "",
+                timezoneOffset: temp.timezoneOffset,
+                source: "city"
+            }
+        } else if (root.location.valid && (root.location.timezoneOffset !== temp.timezoneOffset || root.location.city === "")) {
+            root.location = {
+                valid: true,
+                lat: root.location.lat,
+                lon: root.location.lon,
+                city: root.location.city || temp.city,
+                countryCode: root.location.countryCode || temp.country,
+                timezone: root.location.timezone || data?.timezone || "",
+                timezoneOffset: temp.timezoneOffset !== null ? temp.timezoneOffset : root.location.timezoneOffset,
+                source: root.location.source
+            }
+        }
+    }
+
+    function _startFetcher(provider, cmd, stdinPayload, meta) {
+        if (fetcher.running) {
+            fetcher.pendingJob = { provider: provider, command: cmd, stdin: stdinPayload || "", meta: meta || null }
+            fetcher.running = false
+            return
+        }
+        fetcher.pendingJob = null
+        fetcher.activeProvider = provider
+        fetcher.activeStdin = stdinPayload || ""
+        fetcher.activeMeta = meta || null
+        fetcher.command = cmd
+        fetcher.stdinEnabled = fetcher.activeStdin.length > 0
+        fetcher.running = true
+    }
+
+    function _fetchOpenMeteoForCoords(lat, lon, meta) {
+        const tempUnit = root.useUSCS ? "fahrenheit" : "celsius"
+        const windUnit = root.useUSCS ? "mph" : "ms"
+        const url = "https://api.open-meteo.com/v1/forecast?"
+            + `latitude=${lat}&longitude=${lon}`
+            + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,snowfall,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m"
+            + "&daily=sunrise,sunset&hourly=visibility&forecast_days=1&timeformat=unixtime&timezone=auto"
+            + `&temperature_unit=${tempUnit}&wind_speed_unit=${windUnit}`
+        root._startFetcher("openmeteo", ["curl", "-sS", "--max-time", "10", url], "", meta)
+    }
+
+    function fetchWeather() {
+        const apiKey = root.resolveOpenWeatherApiKey()
+
+        if (apiKey.length > 0) {
+            const units = root.useUSCS ? "imperial" : "metric"
+            let url = "https://api.openweathermap.org/data/2.5/weather?"
+
+            if (root.autoLocation && root.location.valid) {
+                url += `lat=${root.location.lat}&lon=${root.location.lon}`
+            } else if (root.city.trim() !== "") {
+                url += `q=${encodeURIComponent(root.city.trim())}`
+            } else {
+                return
+            }
+
+            url += `&units=${units}`
+            url += `&appid=${encodeURIComponent(apiKey)}`
+            const safeUrl = url.replace(/["\\\r\n]/g, "")
+            // Pass URL (including appid) over stdin via `curl -K -` so the API key never appears in process argv.
+            root._startFetcher("openweather", ["curl", "-sS", "--max-time", "10", "-K", "-"], `url = "${safeUrl}"\n`, null)
             return
         }
 
-        let units = root.useUSCS ? "imperial" : "metric"
-        let url = "https://api.openweathermap.org/data/2.5/weather?"
+        if (!root._loggedKeylessFallback) {
+            root._loggedKeylessFallback = true
+            console.info("[WeatherService] No OpenWeather API key configured; using keyless Open-Meteo fallback.")
+        }
 
         if (root.autoLocation && root.location.valid) {
-            url += `lat=${root.location.lat}&lon=${root.location.lon}`
-        } else if (root.city.trim() !== "") {
-            url += `q=${encodeURIComponent(root.city.trim())}`
-        } else {
+            root._fetchOpenMeteoForCoords(root.location.lat, root.location.lon, {
+                city: root.location.city,
+                country: root.location.countryCode
+            })
             return
         }
 
-        url += `&units=${units}`
-        url += `&appid=${apiKey}`
+        const cityQuery = root.city.trim()
+        if (cityQuery.length === 0) return
 
-        const cmd = ["curl", "-sS", "--max-time", "10", url]
-        if (fetcher.running) {
-            fetcher.pendingCommand = cmd
-            fetcher.running = false
-        } else {
-            fetcher.pendingCommand = null
-            fetcher.command = cmd
-            fetcher.running = true
+        const cached = root._geocodedCity
+        if (cached && cached.query === cityQuery.toLowerCase()) {
+            root._fetchOpenMeteoForCoords(cached.lat, cached.lon, cached)
+            return
         }
+
+        const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityQuery)}&count=1&format=json`
+        root._startFetcher("openmeteo-geocode", ["curl", "-sS", "--max-time", "10", geoUrl], "", { query: cityQuery.toLowerCase() })
     }
 
     Component.onCompleted: {
         root.initialized = true
+        if (!KeyringStorage.loaded) KeyringStorage.fetchKeyringData()
         if (root.autoLocation) {
             root.startLocationDetection()
         } else {
             root.fetchWeather()
+        }
+    }
+
+    Connections {
+        target: KeyringStorage
+        function onLoadedChanged() {
+            if (KeyringStorage.loaded && root.initialized && root.resolveOpenWeatherApiKey().length > 0) {
+                root.fetchWeather()
+            }
+        }
+        function onDataChanged() {
+            if (root.initialized && root.resolveOpenWeatherApiKey().length > 0) {
+                root.fetchWeather()
+            }
         }
     }
 
@@ -430,13 +607,26 @@ Singleton {
 
     Process {
         id: fetcher
-        property var pendingCommand: null
+        property string activeProvider: "openweather"
+        property string activeStdin: ""
+        property var activeMeta: null
+        property var pendingJob: null
         command: []
+        onRunningChanged: {
+            if (running && activeStdin.length > 0) {
+                write(activeStdin)
+                stdinEnabled = false
+            }
+        }
         onExited: {
-            if (fetcher.pendingCommand) {
-                const nextCmd = fetcher.pendingCommand
-                fetcher.pendingCommand = null
-                fetcher.command = nextCmd
+            if (fetcher.pendingJob) {
+                const next = fetcher.pendingJob
+                fetcher.pendingJob = null
+                fetcher.activeProvider = next.provider
+                fetcher.activeStdin = next.stdin
+                fetcher.activeMeta = next.meta
+                fetcher.command = next.command
+                fetcher.stdinEnabled = next.stdin.length > 0
                 fetcher.running = true
             }
         }
@@ -448,12 +638,34 @@ Singleton {
                 try {
                     const parsedData = JSON.parse(text)
 
-                    if (parsedData.cod && Number(parsedData.cod) !== 200) {
-                        console.error("[WeatherService] API error:", parsedData.message)
-                        return
+                    if (fetcher.activeProvider === "openweather") {
+                        if (parsedData.cod && Number(parsedData.cod) !== 200) {
+                            console.error("[WeatherService] API error:", parsedData.message)
+                            return
+                        }
+                        root.refineData(parsedData)
+                    } else if (fetcher.activeProvider === "openmeteo-geocode") {
+                        const hit = parsedData?.results?.[0]
+                        if (!hit || !root.isValidCoords(Number(hit.latitude), Number(hit.longitude))) {
+                            console.warn("[WeatherService] City geocoding returned no results.")
+                            return
+                        }
+                        const resolved = {
+                            query: fetcher.activeMeta?.query || root.city.trim().toLowerCase(),
+                            lat: Number(hit.latitude),
+                            lon: Number(hit.longitude),
+                            city: hit.name || root.city.trim(),
+                            country: (hit.country_code || "").toUpperCase()
+                        }
+                        root._geocodedCity = resolved
+                        Qt.callLater(() => root._fetchOpenMeteoForCoords(resolved.lat, resolved.lon, resolved))
+                    } else if (fetcher.activeProvider === "openmeteo") {
+                        if (parsedData.error) {
+                            console.error("[WeatherService] Open-Meteo error:", parsedData.reason || "unknown")
+                            return
+                        }
+                        root.refineOpenMeteoData(parsedData, fetcher.activeMeta)
                     }
-
-                    root.refineData(parsedData)
                 } catch (e) {
                     console.error("[WeatherService] JSON parse error:", e.message)
                 }

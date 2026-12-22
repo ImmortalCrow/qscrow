@@ -242,8 +242,10 @@ Singleton {
             return
         }
 
-        var wallpaperId = wallpaper.id || "unknown"
-        var extension = url.split('.').pop() || "jpg"
+        var wallpaperId = String(wallpaper.id || "unknown").replace(/[^a-zA-Z0-9_-]/g, "_")
+        var cleanUrl = String(url).split("?")[0].split("#")[0]
+        var rawExt = cleanUrl.includes(".") ? cleanUrl.split(".").pop() : "jpg"
+        var extension = rawExt.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8) || "jpg"
         var localPath = downloadDirectory + "/wallhaven_" + wallpaperId + "." + extension
 
         console.log("[WallhavenSearch] Downloading wallpaper", wallpaperId, "to", localPath)
@@ -253,7 +255,11 @@ Singleton {
         downloadProc.wallpaperId = wallpaperId
         downloadProc.command = [
             "bash", "-c",
-            `mkdir -p '${downloadDirectory}' && curl -L -s -o '${localPath}' '${url}'`
+            'mkdir -p -- "$1" && curl -L -s -o "$2" -- "$3"',
+            "_",
+            downloadDirectory,
+            localPath,
+            url
         ]
         downloadProc.running = true
     }

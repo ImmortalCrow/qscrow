@@ -88,7 +88,13 @@ Item {
         property string targetFile: ""
         property string filePath: ""
         property bool rerun: false
-        command: ["bash", "-c", `[ -s '${filePath}' ] || { curl -sSLf -m 20 '${targetFile}' -o '${filePath}.part' && mv -f '${filePath}.part' '${filePath}'; rm -f '${filePath}.part'; }; [ -s '${filePath}' ]`]
+        command: [
+            "bash", "-c",
+            '[ -s "$1" ] || { curl -sSLf -m 20 -o "$1.part" -- "$2" && mv -f -- "$1.part" "$1"; rm -f -- "$1.part"; }; [ -s "$1" ]',
+            "_",
+            downloader.filePath,
+            downloader.targetFile
+        ]
         onExited: (code, status) => {
             if (rerun || filePath !== root.artFilePath) {
                 rerun = false;

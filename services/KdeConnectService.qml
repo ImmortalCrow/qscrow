@@ -225,7 +225,7 @@ Singleton {
         if (root._phoneEnabled) {
             if (!checkScrcpyProc.running) checkScrcpyProc.running = true
             if (!checkAdbProc.running) checkAdbProc.running = true
-            if (root.adbPresent) root._probeAdb()
+            if (root._adbProbeWanted) root._probeAdb()
         } else {
             adbPinTimer.stop()
             mdnsReconnectTimer.stop()
@@ -321,7 +321,7 @@ Singleton {
         command: ["sh", "-c", "command -v adb >/dev/null 2>&1"]
         onExited: (code, status) => {
             root.adbPresent = (code === 0)
-            if (root.adbPresent) Qt.callLater(root._probeAdb)
+            if (root._adbProbeWanted) Qt.callLater(root._probeAdb)
         }
     }
 
@@ -1080,11 +1080,30 @@ Singleton {
 
     // ─── ADB probing, wireless pairing & connect ────────────
 
+    readonly property bool _hasPairedOrActivePhone: root.activeDeviceId !== ""
+        || (root.devices ?? []).some(d => d && d.paired)
+    readonly property bool _adbProbeWanted: root.adbPresent && root._phoneEnabled && (
+        root._hasPairedOrActivePhone
+        || root.adbReachable
+        || root.scrcpyRunning
+        || root.scrcpyLaunching
+        || (GlobalStates?.sidebarLeftOpen ?? false)
+    )
+    readonly property bool _adbFastPolling: (GlobalStates?.sidebarLeftOpen ?? false)
+        || root.activeReachable
+        || root.adbReachable
+        || root.scrcpyRunning
+        || root.scrcpyLaunching
+
+    on_AdbProbeWantedChanged: {
+        if (root._adbProbeWanted) Qt.callLater(root._probeAdb)
+    }
+
     Timer {
         id: adbProber
-        interval: 30000
+        interval: root._adbFastPolling ? 30000 : 120000
         repeat: true
-        running: root.adbPresent && (Config.options?.sidebar?.phone?.enable ?? true)
+        running: root._adbProbeWanted
         onTriggered: root._probeAdb()
     }
 
@@ -1196,7 +1215,7 @@ Singleton {
     on_ActiveKdeConnectIpChanged: root._checkWirelessAdbLink()
 
     function _checkWirelessAdbLink() {
-        if (!root.adbPresent || !(Config.options?.sidebar?.phone?.enable ?? true)) return
+        if (!root._adbProbeWanted) return
         if (root._adbTargetResolving) return
         root._probeAdb()
     }
@@ -1401,8 +1420,7 @@ Singleton {
     }
 
     // ─── mDNS discovery of Android 11+ wireless debugging ───
-    readonly property bool _mdnsBrowseWanted: root.adbPresent
-        && (Config.options?.sidebar?.phone?.enable ?? true)
+    readonly property bool _mdnsBrowseWanted: root._adbProbeWanted
         && !!(Config.options?.phone?.scrcpy?.useWireless)
         && !!(Config.options?.phone?.scrcpy?.autoWirelessIp)
     property var _mdnsServices: ({})
