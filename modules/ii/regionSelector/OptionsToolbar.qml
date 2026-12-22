@@ -38,21 +38,50 @@ Toolbar {
         {"icon": "qr_code_scanner", "tip": Translation.tr("Scan QR code"), "action": RegionSelection.SnipAction.QrCode}
     ]
 
+    property bool _ready: false
+    property bool _syncingTabs: false
+
     function targetIndex() {
         const index = root.targetModes.findIndex(entry => entry.mode === root.selectionMode)
         return index >= 0 ? index : 0
     }
 
+    function syncCaptureTab() {
+        const idx = root.recording ? 1 : 0
+        if (captureTabs.currentIndex === idx) return
+        root._syncingTabs = true
+        captureTabs.setCurrentIndex(idx)
+        root._syncingTabs = false
+    }
+
+    function syncTargetTab() {
+        const idx = Math.min(root.targetIndex(), Math.max(0, root.targetModes.length - 1))
+        if (targetTabs.currentIndex === idx) return
+        root._syncingTabs = true
+        targetTabs.setCurrentIndex(idx)
+        root._syncingTabs = false
+    }
+
+    Component.onCompleted: {
+        root.syncCaptureTab()
+        root.syncTargetTab()
+        root._ready = true
+    }
+
+    onRecordingChanged: if (root._ready) Qt.callLater(root.syncCaptureTab)
+    onSelectionModeChanged: if (root._ready) Qt.callLater(root.syncTargetTab)
+    onTargetModesChanged: if (root._ready) Qt.callLater(root.syncTargetTab)
+
     ToolbarTabBar {
         id: captureTabs
         tabButtonList: root.captureModes
-        currentIndex: root.recording ? 1 : 0
         onCurrentIndexChanged: {
+            if (!root._ready || root._syncingTabs) return
             const wantsRecording = currentIndex === 1
             if (wantsRecording === root.recording) return
-            root.action = wantsRecording ? RegionSelection.SnipAction.Record : RegionSelection.SnipAction.Copy
             if (wantsRecording && root.selectionMode === RegionSelection.SelectionMode.Circle)
                 root.selectionMode = RegionSelection.SelectionMode.RectCorners
+            root.action = wantsRecording ? RegionSelection.SnipAction.Record : RegionSelection.SnipAction.Copy
         }
     }
 
@@ -66,8 +95,8 @@ Toolbar {
     ToolbarTabBar {
         id: targetTabs
         tabButtonList: root.targetModes
-        currentIndex: root.targetIndex()
         onCurrentIndexChanged: {
+            if (!root._ready || root._syncingTabs) return
             const entry = root.targetModes[currentIndex]
             if (entry && root.selectionMode !== entry.mode)
                 root.selectionMode = entry.mode

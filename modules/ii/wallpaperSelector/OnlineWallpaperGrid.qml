@@ -56,13 +56,21 @@ Item {
             : urlLower.includes(".webp") ? "webp"
             : urlLower.includes(".jpeg") ? "jpg"
             : "jpg"
-        const fileName = `${item.provider}-${item.id}.${ext}`
+        const safeProvider = String(item.provider ?? "online").replace(/[^a-zA-Z0-9_-]/g, "_")
+        const safeId = String(item.id ?? "wallpaper").replace(/[^a-zA-Z0-9_-]/g, "_")
+        const fileName = `${safeProvider}-${safeId}.${ext}`
         const picturesPath = Directories.pictures.toString().replace("file://", "")
-        const fullPath = `${picturesPath}/Wallpapers/${fileName}`
+        const wallpapersDir = `${picturesPath}/Wallpapers`
+        const fullPath = `${wallpapersDir}/${fileName}`
         downloadProc.filePath = fullPath
         downloadProc.applyAfter = apply
-        downloadProc.command = ["bash", "-c",
-            `mkdir -p '${picturesPath}/Wallpapers' && curl -L --silent '${item.full}' -o '${fullPath}'`
+        downloadProc.command = [
+            "bash", "-c",
+            'mkdir -p -- "$1" && curl -L --silent -o "$2" -- "$3"',
+            "_",
+            wallpapersDir,
+            fullPath,
+            url
         ]
         downloadProc.running = true
     }

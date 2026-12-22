@@ -124,7 +124,7 @@ Scope {
         id: coverArtDownloader
         property string targetFile: root.artUrl
         property string targetPath: root.artFilePath
-        command: ["bash", "-c", `[ -f ${targetPath} ] || curl -4 -sSL '${targetFile}' -o '${targetPath}'`]
+        command: ["bash", "-c", '[ -f "$1" ] || curl -4 -sSL -o "$1" -- "$2"', "_", coverArtDownloader.targetPath, coverArtDownloader.targetFile]
         // Keep the visible art on the live MPRIS URL for the current frame -
         // do not replace it on download completion, since that can make the
         // background briefly wait on a local-file reload and can race when

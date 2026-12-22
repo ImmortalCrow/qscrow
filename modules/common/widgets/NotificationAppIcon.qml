@@ -14,6 +14,9 @@ MaterialShape { // App icon
     property var urgency: NotificationUrgency.Normal
     property bool isUrgent: urgency === NotificationUrgency.Critical
     property var image: ""
+    property bool imageLoadFailed: false
+    readonly property bool hasValidImage: String(root.image ?? "") !== "" && !root.imageLoadFailed
+    onImageChanged: root.imageLoadFailed = false
     property real materialIconScale: 0.57
     property real appIconScale: 0.8
     property real smallAppIconScale: 0.49
@@ -49,7 +52,7 @@ MaterialShape { // App icon
     }
     Loader {
         id: appIconLoader
-        active: root.image == "" && root.appIcon != ""
+        active: !root.hasValidImage && root.appIcon != ""
         anchors.centerIn: parent
         sourceComponent: IconImage {
             id: appIconImage
@@ -60,7 +63,7 @@ MaterialShape { // App icon
     }
     Loader {
         id: notifImageLoader
-        active: root.image != ""
+        active: root.hasValidImage
         anchors.fill: parent
         sourceComponent: Item {
             anchors.fill: parent
@@ -74,6 +77,9 @@ MaterialShape { // App icon
                 cache: false
                 antialiasing: true
                 asynchronous: true
+                onStatusChanged: {
+                    if (status === Image.Error) root.imageLoadFailed = true
+                }
 
                 width: size
                 height: size

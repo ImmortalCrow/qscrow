@@ -92,7 +92,7 @@ Item {
         id: coverArtDownloader
         property string targetFile: root.artUrl
         property string artFilePath: root.artFilePath
-        command: ["bash", "-c", `[ -f ${artFilePath} ] || curl -sSL '${targetFile}' -o '${artFilePath}'`]
+        command: ["bash", "-c", '[ -f "$1" ] || curl -sSL -o "$1" -- "$2"', "_", coverArtDownloader.artFilePath, coverArtDownloader.targetFile]
         onExited: (exitCode, exitStatus) => { root.downloaded = true }
     }
 

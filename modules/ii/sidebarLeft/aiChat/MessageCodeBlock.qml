@@ -90,12 +90,18 @@ ColumnLayout {
 
                     onClicked: {
                         const downloadPath = FileUtils.trimFileProtocol(Directories.downloads)
-                        Quickshell.execDetached(["bash", "-c", 
-                            `echo '${StringUtils.shellSingleQuoteEscape(segmentContent)}' > '${downloadPath}/code.${segmentLang || "txt"}'`
+                        const safeExt = String(segmentLang || "").replace(/[^a-zA-Z0-9_+-]/g, "") || "txt"
+                        const outPath = `${downloadPath}/code.${safeExt}`
+                        Quickshell.execDetached([
+                            "bash", "-c",
+                            'printf "%s\\n" "$1" > "$2"',
+                            "_",
+                            segmentContent ?? "",
+                            outPath
                         ])
-                        Quickshell.execDetached(["notify-send", 
-                            Translation.tr("Code saved to file"), 
-                            Translation.tr("Saved to %1").arg(`${downloadPath}/code.${segmentLang || "txt"}`),
+                        Quickshell.execDetached(["notify-send",
+                            Translation.tr("Code saved to file"),
+                            Translation.tr("Saved to %1").arg(outPath),
                             "-a", "Shell"
                         ])
                         saveCodeButton.activated = true

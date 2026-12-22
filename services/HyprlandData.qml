@@ -59,26 +59,26 @@ Singleton {
         onTriggered: {
             if (WM.compositor !== "hyprland") return;
             if (root._pendingClients) {
-                getClients.running = false;
-                getClients.running = true;
                 root._pendingClients = false;
+                if (getClients.running) getClients.rerun = true;
+                else getClients.running = true;
             }
             if (root._pendingMonitors) {
-                getMonitors.running = false;
-                getMonitors.running = true;
                 root._pendingMonitors = false;
+                if (getMonitors.running) getMonitors.rerun = true;
+                else getMonitors.running = true;
             }
             if (root._pendingLayers) {
-                getLayers.running = false;
-                getLayers.running = true;
                 root._pendingLayers = false;
+                if (getLayers.running) getLayers.rerun = true;
+                else getLayers.running = true;
             }
             if (root._pendingWorkspaces) {
-                getWorkspaces.running = false;
-                getWorkspaces.running = true;
-                getActiveWorkspace.running = false;
-                getActiveWorkspace.running = true;
                 root._pendingWorkspaces = false;
+                if (getWorkspaces.running) getWorkspaces.rerun = true;
+                else getWorkspaces.running = true;
+                if (getActiveWorkspace.running) getActiveWorkspace.rerun = true;
+                else getActiveWorkspace.running = true;
             }
         }
     }
@@ -157,12 +157,21 @@ Singleton {
 
     Process {
         id: getClients
+        property bool rerun: false
         command: ["hyprctl", "clients", "-j"]
+        onExited: {
+            if (rerun) {
+                rerun = false;
+                running = true;
+            }
+        }
         stdout: StdioCollector {
             id: clientsCollector
             onStreamFinished: {
+                const raw = clientsCollector.text.trim();
+                if (raw.length === 0) return;
                 try {
-                    root.windowList = JSON.parse(clientsCollector.text);
+                    root.windowList = JSON.parse(raw);
                     let tempWinByAddress = {};
                     for (var i = 0; i < root.windowList.length; ++i) {
                         var win = root.windowList[i];
@@ -179,12 +188,21 @@ Singleton {
 
     Process {
         id: getMonitors
+        property bool rerun: false
         command: ["hyprctl", "monitors", "-j"]
+        onExited: {
+            if (rerun) {
+                rerun = false;
+                running = true;
+            }
+        }
         stdout: StdioCollector {
             id: monitorsCollector
             onStreamFinished: {
+                const raw = monitorsCollector.text.trim();
+                if (raw.length === 0) return;
                 try {
-                    root.monitors = JSON.parse(monitorsCollector.text);
+                    root.monitors = JSON.parse(raw);
                 } catch (e) {
                     console.error("[HyprlandData] Failed to parse monitors:", e);
                 }
@@ -194,12 +212,21 @@ Singleton {
 
     Process {
         id: getLayers
+        property bool rerun: false
         command: ["hyprctl", "layers", "-j"]
+        onExited: {
+            if (rerun) {
+                rerun = false;
+                running = true;
+            }
+        }
         stdout: StdioCollector {
             id: layersCollector
             onStreamFinished: {
+                const raw = layersCollector.text.trim();
+                if (raw.length === 0) return;
                 try {
-                    root.layers = JSON.parse(layersCollector.text);
+                    root.layers = JSON.parse(raw);
                 } catch (e) {
                     console.error("[HyprlandData] Failed to parse layers:", e);
                 }
@@ -209,12 +236,21 @@ Singleton {
 
     Process {
         id: getWorkspaces
+        property bool rerun: false
         command: ["hyprctl", "workspaces", "-j"]
+        onExited: {
+            if (rerun) {
+                rerun = false;
+                running = true;
+            }
+        }
         stdout: StdioCollector {
             id: workspacesCollector
             onStreamFinished: {
+                const raw = workspacesCollector.text.trim();
+                if (raw.length === 0) return;
                 try {
-                    var rawWorkspaces = JSON.parse(workspacesCollector.text);
+                    var rawWorkspaces = JSON.parse(raw);
                     root.workspaces = rawWorkspaces.filter(ws => ws.id >= 1 && ws.id <= 100);
                     let tempWorkspaceById = {};
                     for (var i = 0; i < root.workspaces.length; ++i) {
@@ -232,12 +268,21 @@ Singleton {
 
     Process {
         id: getActiveWorkspace
+        property bool rerun: false
         command: ["hyprctl", "activeworkspace", "-j"]
+        onExited: {
+            if (rerun) {
+                rerun = false;
+                running = true;
+            }
+        }
         stdout: StdioCollector {
             id: activeWorkspaceCollector
             onStreamFinished: {
+                const raw = activeWorkspaceCollector.text.trim();
+                if (raw.length === 0) return;
                 try {
-                    root.activeWorkspace = JSON.parse(activeWorkspaceCollector.text);
+                    root.activeWorkspace = JSON.parse(raw);
                 } catch (e) {
                     console.error("[HyprlandData] Failed to parse active workspace:", e);
                 }
