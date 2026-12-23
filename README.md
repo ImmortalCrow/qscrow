@@ -40,7 +40,7 @@ Customized and maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)*
 
 ## ✨ Custom Features
 
-`qscrow` adds four integrated features on top of [pctrade/end4-pC](https://github.com/pctrade/end4-pC):
+`qscrow` adds six integrated features on top of [pctrade/end4-pC](https://github.com/pctrade/end4-pC):
 
 ### 🕌 Weather Auto-Location & Islamic Prayer Times
 
@@ -74,6 +74,18 @@ Customized and maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)*
 - **Dependencies:**
   - **KDE Connect:** `kdeconnect` (`kdeconnect-cli`), Python `PyGObject` (`gi`), `busctl`, `gdbus` (for Run Commands), `notify-send`.
   - **Mirroring, Apps & Wireless ADB:** `adb`, `scrcpy`, `wl-copy`, plus optional `avahi` (`avahi-browse` for wireless discovery) and `pyaxmlparser` / `Pillow` (APK icons).
+
+### 🕸️ Tailnet (Tailscale) & Taildrop Inbox
+
+- **What it does:** Adds an opt-in **Tailnet** page to the Left Sidebar with a Tailscale connect/disconnect toggle (`tailscale up`/`down`), online/total peer counter, key-expiry warnings (`<= 14` days), operator-permission guidance (`sudo tailscale set --operator=$USER`), interactive exit-node pill switcher (disabling offline exit nodes), peer reachability notifications, expandable device cards (OS icon, Tailscale IP, Direct/Relay/Last Seen status, RX/TX transfer totals, auto-ping on expand, Copy IP, Ping, interactive terminal SSH with per-host remembered usernames and terminfo handoff, and Taildrop send), plus a collapsible **Taildrop** inbox panel polling `tailscaled`'s local Unix socket for incoming files into `~/Tailnet` with single-file or Receive All actions.
+- **Where to find it:** Opt-in (disabled by default so non-Tailscale users have zero background polling). Enable under **Settings → Interface → Left Sidebar → Enable Tailnet** (`sidebar.tailnet.enable`), then open **Left Sidebar → Tailnet**.
+- **Dependencies:** `tailscale` (with `tailscaled` running), `curl`, `ssh`, `kdialog` or `zenity`, and `notify-send`.
+
+### 🔒 Enhanced NetworkManager VPN Controls
+
+- **What it does:** Upgrades the shell's NetworkManager VPN integration with a live `vpn_lock` status icon in the bar (`SystemIcons`) backed by startup and network-change refresh, both **Android** and **Classic** quick-panel toggles, a **12-protocol** VPN import picker (`WireGuard`, `OpenVPN`, `OpenConnect`, `vpnc`, `Fortinet SSLVPN`, `Libreswan`, `strongSwan`, `L2TP`, `PPTP`, `SSTP`, `Iodine`, `SSH`) with `kdialog`/`zenity` fallback, automatic `connection.autoconnect no` on imported profiles, inline error banners, active interface display (`Connected · wg0`), per-profile busy spinners/switches, two-step delete confirmation, `Disconnect all`, and automatic `Stocks` feed recovery on VPN state changes.
+- **Where to find it:** Right Sidebar Quick Toggles (**Classic** or **Android** style — left-click to toggle or open setup when empty, right-click / menu button to manage profiles) and the bar's `SystemIcons` widget when connected.
+- **Dependencies:** `nmcli` (`networkmanager`), `kdialog` or `zenity`, and the matching NetworkManager VPN plugin for non-WireGuard protocols (WireGuard is supported natively).
 
 ---
 

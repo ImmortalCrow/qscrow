@@ -28,6 +28,7 @@ Item {
     function styleFor(key) {
         switch (key) {
         case "ai": return { shape: MaterialShape.Shape.Cookie9Sided, container: Appearance.colors.colTertiaryContainer, onContainer: Appearance.colors.colOnTertiaryContainer, accent: Appearance.colors.colTertiary, onAccent: Appearance.colors.colOnTertiary };
+        case "tailnet": return { shape: MaterialShape.Shape.Diamond, container: Appearance.colors.colPrimaryContainer, onContainer: Appearance.colors.colOnPrimaryContainer, accent: Appearance.colors.colPrimary, onAccent: Appearance.colors.colOnPrimary };
         case "translator": return { shape: MaterialShape.Shape.Clover4Leaf, container: Appearance.colors.colSecondaryContainer, onContainer: Appearance.colors.colOnSecondaryContainer, accent: Appearance.colors.colSecondary, onAccent: Appearance.colors.colOnSecondary };
         case "media": return { shape: MaterialShape.Shape.Sunny, container: Appearance.colors.colPrimaryContainer, onContainer: Appearance.colors.colOnPrimaryContainer, accent: Appearance.colors.colPrimary, onAccent: Appearance.colors.colOnPrimary };
         case "phone": return { shape: MaterialShape.Shape.Gem, container: Appearance.colors.colPrimaryContainer, onContainer: Appearance.colors.colOnPrimaryContainer, accent: Appearance.colors.colPrimary, onAccent: Appearance.colors.colOnPrimary };
@@ -44,6 +45,10 @@ Item {
             const count = Ai.messageIDs.length;
             return count > 0 ? `${name} · ${Translation.tr("%1 messages").arg(count)}` : name;
         }
+        case "tailnet":
+            return Taildrop.count > 0
+                ? Translation.tr("%1 incoming file(s)").arg(Taildrop.count)
+                : Translation.tr("Tailscale devices & Taildrop");
         case "translator":
             return Translation.tr("Translate text");
         case "media":
@@ -72,6 +77,7 @@ Item {
 
     function isLive(key) {
         if (key === "media") return root.player?.isPlaying ?? false;
+        if (key === "tailnet") return Taildrop.count > 0;
         if (key === "phone") return KdeConnectService.activeReachable;
         if (key === "news") return News.trackStock && News.tickerHeadlines.length > 0 && !News.offline;
         if (key === "sports") return root.liveMatches.length > 0;

@@ -399,6 +399,15 @@ ContentPage {
                             onCheckedChanged: { Config.options.sidebar.football.enable = checked }
                         }
                     }
+                    RowLayout {
+                        spacing: 8
+                        ConfigSwitch {
+                            buttonIcon: "hub"
+                            text: Translation.tr("Enable Tailnet")
+                            checked: Config.options.sidebar.tailnet.enable
+                            onCheckedChanged: { Config.options.sidebar.tailnet.enable = checked }
+                        }
+                    }
                 }
             }
 

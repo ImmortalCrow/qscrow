@@ -187,6 +187,7 @@ Singleton {
         "interface:Left Sidebar/Enable": root.optionSwitch("sidebar.media.enable"),
         "interface:Follow Album Colors": root.optionSwitch("sidebar.media.artColors"),
         "interface:Enable Translator": root.optionSwitch("sidebar.translator.enable"),
+        "interface:Enable Tailnet": root.optionSwitch("sidebar.tailnet.enable"),
         "interface:Enable Phone": root.optionSwitch("sidebar.phone.enable"),
         "interface:Enable News": root.optionSwitch("sidebar.news.enable"),
         "interface:News/Bar ticker": root.toggle(() => News.barIntegrationEnabled, value => News.setBarIntegration(value)),
