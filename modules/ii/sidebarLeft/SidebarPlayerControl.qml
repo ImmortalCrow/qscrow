@@ -300,7 +300,8 @@ Item {
                 Lyrics {
                     id: lyricsComp
                     anchors.fill: parent
-                    opacity: (MprisController.activePlayer !== null && Config.options.sidebar.media.showLyrics) ? 1 : 0
+                    player: root.player
+                    opacity: (root.player !== null && Config.options.sidebar.media.showLyrics) ? 1 : 0
                     textAlignment: Text.AlignHCenter
                     textColor: blendedColors.colOnLayer0
                     activeColor: blendedColors.colPrimary
@@ -432,7 +433,7 @@ Item {
                                     value: (sliderLoader.player?.position ?? 0) / (sliderLoader.player?.length ?? 1)
                                     onMoved: {
                                         sliderLoader.player.position = value * sliderLoader.player.length
-                                        lyricsComp.restartLyrics()
+                                        lyricsComp.resync()
                                     }
                                 }
                             }

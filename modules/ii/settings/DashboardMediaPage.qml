@@ -385,6 +385,7 @@ Item {
             Lyrics {
                 id: lyricsView
                 anchors.fill: parent
+                player: MprisController.activePlayer
                 fontScale: 1.8
                 animateTransitions: true
                 lineSpacing: 28
