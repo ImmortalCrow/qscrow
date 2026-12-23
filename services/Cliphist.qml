@@ -68,14 +68,19 @@ Singleton {
         return root.pinIndex(entry) !== -1
     }
 
+    function isValidId(id) {
+        return /^\d+$/.test(String(id ?? "").trim());
+    }
+
     function togglePin(entry) {
         const pins = (Config.options.search.clipboardPins ?? []).slice()
         const index = root.pinIndex(entry)
+        const id = root.entryId(entry)
         if (index !== -1) pins.splice(index, 1)
-        else pins.push({ id: root.entryId(entry), text: root.entryIsImage(entry) ? "" : root.entryText(entry), content: "" })
+        else pins.push({ id: id, text: root.entryIsImage(entry) ? "" : root.entryText(entry), content: "" })
         Config.options.search.clipboardPins = pins
-        if (index === -1 && !root.entryIsImage(entry)) {
-            pinContentProc.pinId = root.entryId(entry);
+        if (index === -1 && !root.entryIsImage(entry) && root.isValidId(id)) {
+            pinContentProc.pinId = id;
             pinContentProc.running = true;
         }
     }
@@ -97,7 +102,13 @@ Singleton {
     Process {
         id: pinContentProc
         property string pinId: ""
-        command: ["bash", "-c", `${root.cliphistBinary} decode ${pinContentProc.pinId} | head -c 20000`]
+        command: [
+            "bash", "-c",
+            '[[ "$2" =~ ^[0-9]+$ ]] && "$1" decode "$2" | head -c 20000',
+            "_",
+            root.cliphistBinary,
+            pinContentProc.pinId
+        ]
         stdout: StdioCollector {
             id: pinContentOut
         }
@@ -136,19 +147,21 @@ Singleton {
 
     function copy(entry) {
         if (root.cliphistBinary.includes("cliphist")) // Classic cliphist
-            Quickshell.execDetached(["bash", "-c", `printf '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | wl-copy`]);
+            Quickshell.execDetached(["bash", "-c", 'printf "%s" "$2" | "$1" decode | wl-copy', "_", root.cliphistBinary, entry]);
         else { // Stash
             const entryNumber = entry.split("\t")[0];
-            Quickshell.execDetached(["bash", "-c", `${root.cliphistBinary} decode ${entryNumber} | wl-copy`]);
+            if (!root.isValidId(entryNumber)) return;
+            Quickshell.execDetached(["bash", "-c", '"$1" decode "$2" | wl-copy', "_", root.cliphistBinary, entryNumber]);
         }
     }
 
     function paste(entry) {
         if (root.cliphistBinary.includes("cliphist")) // Classic cliphist
-            Quickshell.execDetached(["bash", "-c", `printf '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | wl-copy && wl-paste`]);
+            Quickshell.execDetached(["bash", "-c", 'printf "%s" "$2" | "$1" decode | wl-copy && wl-paste', "_", root.cliphistBinary, entry]);
         else { // Stash
             const entryNumber = entry.split("\t")[0];
-            Quickshell.execDetached(["bash", "-c", `${root.cliphistBinary} decode ${entryNumber} | wl-copy; ${root.pressPasteCommand}`]);
+            if (!root.isValidId(entryNumber)) return;
+            Quickshell.execDetached(["bash", "-c", '"$1" decode "$2" | wl-copy; ' + root.pressPasteCommand, "_", root.cliphistBinary, entryNumber]);
         }
     }
 

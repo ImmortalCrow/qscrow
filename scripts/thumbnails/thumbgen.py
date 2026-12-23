@@ -28,7 +28,9 @@ thumbnail_size_map = {
 factory = None
 logger.remove()
 logger.add(sys.stdout, level="INFO")
-logger.add("/tmp/thumbgen.log", level="DEBUG", rotation="100 MB")
+_log_dir = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache")) / "quickshell"
+_log_dir.mkdir(parents=True, exist_ok=True)
+logger.add(str(_log_dir / "thumbgen.log"), level="DEBUG", rotation="100 MB")
 
 def make_thumbnail(fpath: str) -> bool:
     mtime = os.path.getmtime(fpath)

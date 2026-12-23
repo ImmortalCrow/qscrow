@@ -4,9 +4,11 @@ import argparse
 import cv2
 import json
 import numpy as np
+import os
 import sys
 
-DEFAULT_IMAGE_PATH = '/tmp/quickshell/media/screenshot/image'
+_RUNTIME_BASE = os.environ.get("XDG_RUNTIME_DIR") or os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+DEFAULT_IMAGE_PATH = os.path.join(_RUNTIME_BASE, "quickshell", "media", "screenshot", "image")
 
 def iou(boxA, boxB):
     # Compute intersection over union for two boxes

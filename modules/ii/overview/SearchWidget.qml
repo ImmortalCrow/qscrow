@@ -25,7 +25,7 @@ Item { // Wrapper
     implicitHeight: searchWidgetContent.implicitHeight + searchBar.verticalPadding * 2 + Appearance.sizes.elevationMargin * 2
 
     property Item previewItem: null
-    property alias clipboardPopover: clipboardPopover
+    property alias clipboardPopover: clipboardPopoverItem
     property real previewAnchorY: 0
     property real previewMinY: 8
     property real previewMaxBottom: 100000
@@ -33,7 +33,7 @@ Item { // Wrapper
         const winWidth = root.Window.width
         const rightEdge = searchWidgetContent.x + searchWidgetContent.width
         const sceneRight = root.mapToItem(null, rightEdge, 0).x
-        return sceneRight + clipboardPopover.arrowSize + clipboardPopover.maxContentWidth + 60 < winWidth
+        return sceneRight + clipboardPopoverItem.arrowSize + clipboardPopoverItem.maxContentWidth + 60 < winWidth
     }
 
     function updatePreviewAnchor() {
@@ -49,7 +49,7 @@ Item { // Wrapper
         interval: 120
         onTriggered: {
             root.updatePreviewAnchor()
-            clipboardPopover.entry = root.previewItem?.entry ?? null
+            clipboardPopoverItem.entry = root.previewItem?.entry ?? null
         }
     }
 
@@ -57,7 +57,7 @@ Item { // Wrapper
         const wantsPreview = selected && Config.options.search.clipboardPreviewPopup && (item.entry?.clipboard ?? false)
         if (wantsPreview) {
             root.previewItem = item
-            previewDelay.interval = clipboardPopover.active ? 60 : 220
+            previewDelay.interval = clipboardPopoverItem.active ? 60 : 220
             previewDelay.restart()
         } else if (root.previewItem === item) {
             previewDelay.stop()
@@ -70,7 +70,7 @@ Item { // Wrapper
         previewDelay.stop()
         previewCloseDelay.stop()
         root.previewItem = null
-        clipboardPopover.reset()
+        clipboardPopoverItem.reset()
     }
 
     Connections {
@@ -84,16 +84,16 @@ Item { // Wrapper
         id: previewCloseDelay
         interval: 220
         onTriggered: {
-            if (clipboardPopover.hovered) return
+            if (clipboardPopoverItem.hovered) return
             root.previewItem = null
-            clipboardPopover.entry = null
+            clipboardPopoverItem.entry = null
         }
     }
 
     Connections {
-        target: clipboardPopover
+        target: clipboardPopoverItem
         function onHoveredChanged() {
-            if (!clipboardPopover.hovered && root.previewItem) previewCloseDelay.restart()
+            if (!clipboardPopoverItem.hovered && root.previewItem) previewCloseDelay.restart()
         }
     }
 
@@ -175,7 +175,7 @@ Item { // Wrapper
     }
 
     ClipboardPopover {
-        id: clipboardPopover
+        id: clipboardPopoverItem
         z: 50
         pointLeft: root.previewOnRight
         anchorX: root.previewOnRight ? searchWidgetContent.x + searchWidgetContent.width + 2 : searchWidgetContent.x - 2

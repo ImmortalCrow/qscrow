@@ -86,7 +86,7 @@ Item {
         property string label: ""
         property string value: ""
         property color accent: Appearance.colors.colPrimaryContainer
-        property color onAccent: Appearance.colors.colOnPrimaryContainer
+        property color accentText: Appearance.colors.colOnPrimaryContainer
         spacing: 8
 
         Rectangle {
@@ -100,7 +100,7 @@ Item {
                 text: tile.icon
                 iconSize: 18
                 fill: 1
-                color: tile.onAccent
+                color: tile.accentText
             }
         }
 
@@ -631,7 +631,7 @@ Item {
                             label: "CPU"
                             value: SystemInfo.cpu
                             accent: Appearance.colors.colTertiaryContainer
-                            onAccent: Appearance.colors.colOnTertiaryContainer
+                            accentText: Appearance.colors.colOnTertiaryContainer
                         }
                         InfoTile {
                             Layout.fillWidth: true
@@ -640,7 +640,7 @@ Item {
                             label: "GPU"
                             value: SystemInfo.gpu
                             accent: Appearance.colors.colTertiaryContainer
-                            onAccent: Appearance.colors.colOnTertiaryContainer
+                            accentText: Appearance.colors.colOnTertiaryContainer
                         }
                         InfoTile {
                             Layout.fillWidth: true
@@ -648,7 +648,7 @@ Item {
                             label: Translation.tr("Kernel")
                             value: SystemInfo.kernelVersion
                             accent: Appearance.colors.colSecondaryContainer
-                            onAccent: Appearance.colors.colOnSecondaryContainer
+                            accentText: Appearance.colors.colOnSecondaryContainer
                         }
                         InfoTile {
                             Layout.fillWidth: true
@@ -656,7 +656,7 @@ Item {
                             label: Translation.tr("Shell")
                             value: SystemInfo.shell
                             accent: Appearance.colors.colSecondaryContainer
-                            onAccent: Appearance.colors.colOnSecondaryContainer
+                            accentText: Appearance.colors.colOnSecondaryContainer
                         }
                     }
                 }

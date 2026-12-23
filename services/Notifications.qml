@@ -94,7 +94,6 @@ Singleton {
             }
             const notifObject = root.list[index];
             if (notifObject.timer === this) notifObject.timer = null;
-            print("[Notifications] Notification timer triggered for ID: " + notificationId + ", transient: " + notifObject?.isTransient);
             if (notifObject.isTransient) root.discardNotification(notificationId);
             else root.timeoutNotification(notificationId);
             destroy()
@@ -222,7 +221,6 @@ Singleton {
     }
 
     function discardNotifications(ids) {
-        console.log("[Notifications] Discarding notifications with IDs: " + ids.join(", "));
         const idSet = new Set(ids);
         // Assign a new array instead of splicing: on a list<> property, splice()
         // shifts the following elements one by one and emits listChanged for each,

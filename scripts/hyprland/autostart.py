@@ -5,7 +5,9 @@ import subprocess
 import sys
 import time
 
-LOCK_FILE = "/tmp/qs-autostart.lock"
+RUNTIME_DIR = os.environ.get("XDG_RUNTIME_DIR") or os.path.join(os.path.expanduser("~"), ".cache")
+os.makedirs(RUNTIME_DIR, exist_ok=True)
+LOCK_FILE = os.path.join(RUNTIME_DIR, "qs-autostart.lock")
 CONFIG_FILE = os.path.join(os.environ["HOME"], ".config", "illogical-impulse", "config.json")
 force = "--force" in sys.argv
 

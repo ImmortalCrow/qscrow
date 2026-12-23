@@ -12,11 +12,11 @@ RowLayout {
     id: root
     spacing: 6
     property bool animateWidth: false
-    property alias searchInput: searchInput
+    property alias searchInput: searchInputField
     property string searchingText
 
     function forceFocus() {
-        searchInput.forceActiveFocus();
+        searchInputField.forceActiveFocus();
     }
 
     enum SearchPrefixType { Action, App, Clipboard, Emojis, Symbols, Math, ShellCommand, WebSearch, Keybinds, SpotifyPlay, SpotifyQueue, AskAI, DefaultSearch }
@@ -74,7 +74,7 @@ RowLayout {
         }
     }
     ToolbarTextField { // Search box
-        id: searchInput
+        id: searchInputField
         Layout.topMargin: 4
         Layout.bottomMargin: 4
         implicitHeight: 40
@@ -110,7 +110,7 @@ RowLayout {
                 if (LauncherSearch.results.length === 0) return;
                 const tabbedText = LauncherSearch.results[0].name;
                 LauncherSearch.query = tabbedText;
-                searchInput.text = tabbedText;
+                searchInputField.text = tabbedText;
                 event.accepted = true;
             }
         }

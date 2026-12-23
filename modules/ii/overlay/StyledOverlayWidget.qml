@@ -183,7 +183,7 @@ AbstractOverlayWidget {
 
     function center() {
         const targetX = (root.parent.width - contentColumn.width) / 2 - root.resizeMargin
-        const targetY = (root.parent.height - contentContainer.height) / 2 - titleBar.implicitHeight + border.border.width - root.resizeMargin
+        const targetY = (root.parent.height - contentContainer.height) / 2 - titleBar.implicitHeight + frameBorder.border.width - root.resizeMargin
         root.x = targetX
         root.y = targetY
         root.savePosition(targetX, targetY)
@@ -194,7 +194,7 @@ AbstractOverlayWidget {
     implicitHeight: contentColumn.implicitHeight + resizeMargin * 2
 
     Rectangle {
-        id: border
+        id: frameBorder
         anchors {
             fill: parent
             margins: root.resizeMargin
@@ -207,8 +207,8 @@ AbstractOverlayWidget {
         layer.enabled: GlobalStates.overlayOpen
         layer.effect: OpacityMask {
             maskSource: Rectangle {
-                width: border.width
-                height: border.height
+                width: frameBorder.width
+                height: frameBorder.height
                 radius: root.radius
             }
         }
@@ -296,7 +296,7 @@ AbstractOverlayWidget {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.margins: root.fancyBorders ? root.padding : 0
-                Layout.topMargin: -border.border.width // Border of a rectangle is drawn inside its bounds, so we do this to make the gap not too big
+                Layout.topMargin: -frameBorder.border.width // Border of a rectangle is drawn inside its bounds, so we do this to make the gap not too big
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                 implicitWidth: Math.max(root.persistentStateEntry.width, root.minimumWidth)
                 implicitHeight: Math.max(root.persistentStateEntry.height, root.minimumHeight)

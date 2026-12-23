@@ -68,7 +68,7 @@ ApiStrategy {
     }
 
     function buildScriptFileSetup(filePath) {
-        return "mkdir -p /tmp/quickshell/ai\n";
+        return 'AI_TMP_DIR="${XDG_RUNTIME_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}}/quickshell/ai"\nmkdir -p -m 700 -- "$AI_TMP_DIR"\n';
     }
 
     function finalizeScriptContent(scriptContent: string): string {
@@ -95,11 +95,13 @@ ApiStrategy {
 
         let res = "";
         res += prefixBeforeCurl;
-        res += `cat << 'QUICKSHELL_AI_PAYLOAD_EOF' > /tmp/quickshell/ai/payload_template.json\n`;
+        res += 'AI_TMP_DIR="${XDG_RUNTIME_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}}/quickshell/ai"\n';
+        res += 'mkdir -p -m 700 -- "$AI_TMP_DIR"\n';
+        res += `cat << 'QUICKSHELL_AI_PAYLOAD_EOF' > "$AI_TMP_DIR/payload_template.json"\n`;
         res += `${jsonPayload}\n`;
         res += `QUICKSHELL_AI_PAYLOAD_EOF\n\n`;
-        res += `python3 '${pythonScriptPath}' /tmp/quickshell/ai/payload_template.json /tmp/quickshell/ai/payload.json\n\n`;
-        res += `${curlCmd} --data-binary "@/tmp/quickshell/ai/payload.json"\n`;
+        res += `python3 '${CF.StringUtils.shellSingleQuoteEscape(pythonScriptPath)}' "$AI_TMP_DIR/payload_template.json" "$AI_TMP_DIR/payload.json"\n\n`;
+        res += `${curlCmd} --data-binary "@\${AI_TMP_DIR}/payload.json"\n`;
         return res;
     }
 

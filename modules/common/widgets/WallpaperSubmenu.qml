@@ -11,14 +11,14 @@ import QtQuick.Layouts
 
 Item {
     id: root
-    implicitHeight: col.implicitHeight
+    implicitHeight: rootCol.implicitHeight
 
     readonly property var shapeOptions: [
         "Circle", "Square", "Cookie12Sided", "Clover4Leaf", "Pill", "Heart"
     ]
 
     ColumnLayout {
-        id: col
+        id: rootCol
         width: root.width
         spacing: 8
 

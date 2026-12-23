@@ -18,7 +18,7 @@ RowLayout {
     property bool fixedWidth: false
     property bool searchable: false
 
-    readonly property var comboBox: root.searchable ? searchComboBox : comboBox
+    readonly property var comboBox: root.searchable ? searchComboBox : baseComboBox
 
     signal selected(var newValue)
 
@@ -53,7 +53,7 @@ RowLayout {
     }
 
     StyledComboBox {
-        id: comboBox
+        id: baseComboBox
         visible: !root.searchable
         Layout.fillWidth: !root.fixedWidth
         Layout.preferredWidth: root.fieldWidth
@@ -68,7 +68,7 @@ RowLayout {
         }
 
         onActivated: index => {
-            root.selected(comboBox.model[index].value);
+            root.selected(baseComboBox.model[index].value);
         }
     }
 

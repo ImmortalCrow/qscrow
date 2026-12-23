@@ -195,6 +195,7 @@ Singleton {
         id: orderFileView
         path: `${Directories.shellConfig}/wallpaper_order.json`
         watchChanges: false
+        printErrors: false
         onLoaded: {
             try {
                 const txt = orderFileView.text();

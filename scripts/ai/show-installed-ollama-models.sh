@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
 # Get the list, skip the header, and extract the first column (model names)
-model_names=$(ollama list | tail -n +2 | awk '{print $1}')
+model_names=$(ollama list 2>/dev/null | tail -n +2 | awk '{print $1}' || true)
 
 # Build a JSON array
 json_array="["

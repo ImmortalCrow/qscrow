@@ -207,8 +207,10 @@ ApiStrategy {
         content += `IMAGE_PATH='${CF.StringUtils.shellSingleQuoteEscape(trimmedFilePath)}'\n`;
         content += `${fileMimeTypeVarName}=$(file -b --mime-type "$IMAGE_PATH")\n`;
         content += 'NUM_BYTES=$(wc -c < "${IMAGE_PATH}")\n';
-        content += 'tmp_header_file="/tmp/quickshell/ai/upload-header.tmp"\n';
-        content += 'tmp_file_info_file="/tmp/quickshell/ai/file-info.json.tmp"\n';
+        content += 'AI_TMP_DIR="${XDG_RUNTIME_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}}/quickshell/ai"\n';
+        content += 'mkdir -p -m 700 -- "$AI_TMP_DIR"\n';
+        content += 'tmp_header_file="${AI_TMP_DIR}/upload-header.tmp"\n';
+        content += 'tmp_file_info_file="${AI_TMP_DIR}/file-info.json.tmp"\n';
 
         // Initial resumable request defining metadata.
         // The upload url is in the response headers dump them to a file.
