@@ -11,7 +11,7 @@ import Quickshell.Services.Pipewire
 RadioButton {
     id: root
     padding: 4
-    implicitHeight: contentItem.implicitHeight + padding * 2
+    implicitHeight: radioContentRow.implicitHeight + padding * 2
     property string description
     property color activeColor: Appearance?.colors.colPrimary ?? "#685496"
     property color inactiveColor: Appearance?.m3colors.m3onSurfaceVariant ?? "#45464F"
@@ -21,7 +21,7 @@ RadioButton {
     indicator: Item{}
     
     contentItem: RowLayout {
-        id: contentItem
+        id: radioContentRow
         Layout.fillWidth: true
         spacing: 12
         Rectangle {

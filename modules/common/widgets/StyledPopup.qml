@@ -12,10 +12,12 @@ import Quickshell.Wayland
 LazyLoader {
     id: root
     property Item hoverTarget
+    property bool suppressed: false
     default property Item contentItem
     property real popupBackgroundMargin: 0
     readonly property bool shouldShow: Boolean(
         root.hoverTarget
+        && !root.suppressed
         && root.hoverTarget.containsMouse
         && Config.options.bar.tooltips.enable
         && !GlobalStates.barStyleEditorOpen

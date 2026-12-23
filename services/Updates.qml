@@ -22,7 +22,6 @@ Singleton {
     function load() {}
     function refresh() {
         if (!available) return;
-        print("[Updates] Checking for system updates")
         checkUpdatesProc.running = true;
     }
 
@@ -30,10 +29,7 @@ Singleton {
         interval: Config.options.updates.checkInterval * 60 * 1000
         repeat: true
         running: Config.ready && Config.options.updates.enableCheck
-        onTriggered: {
-            print("[Updates] Periodic update check due")
-            root.refresh();
-        }
+        onTriggered: root.refresh()
     }
 
     Process {

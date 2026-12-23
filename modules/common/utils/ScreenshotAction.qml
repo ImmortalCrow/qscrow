@@ -32,53 +32,47 @@ Singleton {
         const ry = Math.round(y);
         const rw = Math.round(width);
         const rh = Math.round(height);
-        const cropBase = `magick ${StringUtils.shellSingleQuoteEscape(screenshotPath)} `
+        const quotedPath = `'${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`;
+        const cropBase = `magick ${quotedPath} `
             + `-crop ${rw}x${rh}+${rx}+${ry} +repage`
         const cropToStdout = `${cropBase} PNG:-`
-        const cropInPlace = `${cropBase} '${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
-        const cleanup = `rm '${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
+        const cropInPlace = `${cropBase} ${quotedPath}`
+        const cleanup = `rm -f -- ${quotedPath}`
         const slurpRegion = `${rx},${ry} ${rw}x${rh}`
         const uploadAndGetUrl = (filePath) => {
-            return `curl -sF files[]=@'${StringUtils.shellSingleQuoteEscape(filePath)}' ${root.fileUploadApiEndpoint} | jq -r '.files[0].url'`
+            return `curl -sF files[]=@'${StringUtils.shellSingleQuoteEscape(filePath)}' '${StringUtils.shellSingleQuoteEscape(root.fileUploadApiEndpoint)}' | jq -r '.files[0].url'`
         }
         const audioFlags = (systemAudio ? " --sound" : "") + (microphone ? " --mic" : "")
         const annotationCommand = `${Config.options.regionSelector.annotation.useSatty ? "satty" : "swappy"} -f -`;
+        const quotedRecordScript = `'${StringUtils.shellSingleQuoteEscape(Directories.recordScriptPath)}'`;
         switch (action) {
             case ScreenshotAction.Action.Copy:
                 if (saveDir === "") {
                     // not saving the screenshot, just copy to clipboard
                     return ["bash", "-c", `${cropToStdout} | wl-copy --type image/png && ${cleanup}`]
-                    break;
                 }
                 return [
                     "bash", "-c",
-                    `mkdir -p '${StringUtils.shellSingleQuoteEscape(saveDir)}' && \
+                    `saveDir='${StringUtils.shellSingleQuoteEscape(saveDir)}' && \
+                    mkdir -p -- "$saveDir" && \
                     saveFileName="screenshot-$(date '+%Y-%m-%d_%H.%M.%S').png" && \
-                    savePath="${saveDir}/$saveFileName" && \
+                    savePath="$saveDir/$saveFileName" && \
                     ${cropToStdout} | tee >(wl-copy --type image/png) > "$savePath" && \
                     ${cleanup}`
                 ]
-
-                break;
             case ScreenshotAction.Action.Edit:
                 return ["bash", "-c", `${cropToStdout} | ${annotationCommand} && ${cleanup}`]
-                break;
             case ScreenshotAction.Action.Search:
-                return ["bash", "-c", `${cropInPlace} && xdg-open "${root.imageSearchEngineBaseUrl}$(${uploadAndGetUrl(screenshotPath)})" && ${cleanup}`]
-                break;
+                return ["bash", "-c", `${cropInPlace} && uploadedUrl=$(${uploadAndGetUrl(screenshotPath)}) && xdg-open '${StringUtils.shellSingleQuoteEscape(root.imageSearchEngineBaseUrl)}'"$uploadedUrl" && ${cleanup}`]
             case ScreenshotAction.Action.CharRecognition:
-                return ["bash", "-c", `${cropInPlace} && tesseract '${StringUtils.shellSingleQuoteEscape(screenshotPath)}' stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | tr '\\n' '+' | sed 's/\\+$/\\n/') | wl-copy && ${cleanup}`]
-                break;
+                return ["bash", "-c", `${cropInPlace} && tesseract ${quotedPath} stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | tr '\\n' '+' | sed 's/\\+$/\\n/') | wl-copy && ${cleanup}`]
             case ScreenshotAction.Action.QrCode:
                 // NOTE: zxing-cpp handles 1px/module and inverted codes that zbar misses
-                return ["bash", "-c", `${cropInPlace} && { if ! command -v ZXingReader >/dev/null; then notify-send -a "Screen Snip" "QR scan unavailable" "Install the zxing-cpp package"; else qrText=$(ZXingReader -single -bytes '${StringUtils.shellSingleQuoteEscape(screenshotPath)}' 2>/dev/null); if [ -n "$qrText" ]; then printf '%s' "$qrText" | wl-copy && notify-send -a "Screen Snip" "QR code copied" "$qrText"; else notify-send -a "Screen Snip" "No QR code found" "Try a larger or sharper selection"; fi; fi; }; ${cleanup}`]
-                break;
+                return ["bash", "-c", `${cropInPlace} && { if ! command -v ZXingReader >/dev/null; then notify-send -a "Screen Snip" "QR scan unavailable" "Install the zxing-cpp package"; else qrText=$(ZXingReader -single -bytes ${quotedPath} 2>/dev/null); if [ -n "$qrText" ]; then printf '%s' "$qrText" | wl-copy && notify-send -a "Screen Snip" "QR code copied" "$qrText"; else notify-send -a "Screen Snip" "No QR code found" "Try a larger or sharper selection"; fi; fi; }; ${cleanup}`]
             case ScreenshotAction.Action.Record:
-                return ["bash", "-c", `${Directories.recordScriptPath} --region '${slurpRegion}'${audioFlags}`]
-                break;
+                return ["bash", "-c", `${quotedRecordScript} --region '${slurpRegion}'${audioFlags}`]
             case ScreenshotAction.Action.RecordWithSound:
-                return ["bash", "-c", `${Directories.recordScriptPath} --region '${slurpRegion}' --sound${microphone ? " --mic" : ""}`]
-                break;
+                return ["bash", "-c", `${quotedRecordScript} --region '${slurpRegion}' --sound${microphone ? " --mic" : ""}`]
             default:
                 console.warn("[Region Selector] Unknown snip action, skipping snip.");
                 return;

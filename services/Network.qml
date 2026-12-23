@@ -157,14 +157,28 @@ Singleton {
         }
     }
 
+    property bool _publicIpDirty: false
+    property string _lastConnSignature: ""
+    property string _lastNetDetailsSignature: ""
+
+    Timer {
+        id: nmMonitorDebounce
+        interval: 350
+        repeat: false
+        onTriggered: root.update(root._publicIpDirty)
+    }
+
     // Status update
-    function update() {
-        updateConnectionType.startCheck();
-        wifiStatusProcess.running = true
-        updateNetworkName.running = true;
-        updateNetworkStrength.running = true;
-        updateNetworkDetails.running = true;
-        updatePublicIp.running = true;
+    function update(refreshPublicIp = false) {
+        if (refreshPublicIp) root._publicIpDirty = false;
+        if (!updateConnectionType.running) updateConnectionType.startCheck();
+        if (!wifiStatusProcess.running) wifiStatusProcess.running = true;
+        if (!updateNetworkName.running) updateNetworkName.running = true;
+        if (!updateNetworkStrength.running) updateNetworkStrength.running = true;
+        if (!updateNetworkDetails.running) updateNetworkDetails.running = true;
+        if (refreshPublicIp && (root.ethernet || root.wifi) && !updatePublicIp.running) {
+            updatePublicIp.running = true;
+        }
     }
 
     Process {
@@ -172,7 +186,20 @@ Singleton {
         running: true
         command: ["nmcli", "monitor"]
         stdout: SplitParser {
-            onRead: root.update()
+            onRead: line => {
+                const lower = String(line ?? "").toLowerCase();
+                if (lower.includes("connectivity")
+                    || lower.includes("connected")
+                    || lower.includes("disconnected")
+                    || lower.includes("using connection")
+                    || lower.includes("primary connection")
+                    || lower.includes("default")
+                    || lower.includes("unavailable")
+                    || lower.includes("removed")) {
+                    root._publicIpDirty = true;
+                }
+                nmMonitorDebounce.restart();
+            }
         }
     }
 
@@ -223,6 +250,16 @@ Singleton {
             root.wifiStatus = wifiStatus;
             root.ethernet = hasEthernet;
             root.wifi = hasWifi;
+            const connSig = `${hasEthernet}|${hasWifi}|${wifiStatus}|${connectivity}`;
+            if (connSig !== root._lastConnSignature) {
+                root._lastConnSignature = connSig;
+                if (hasEthernet || hasWifi) {
+                    if (!updatePublicIp.running) updatePublicIp.running = true;
+                } else {
+                    publicIpRetryTimer.stop();
+                    root.publicIpAddress = "";
+                }
+            }
         }
     }
 
@@ -279,6 +316,13 @@ Singleton {
                 root.ipAddress = ipAddress;
                 root.gateway = gateway;
                 root.macAddress = macAddress;
+                const detailsSig = `${networkInterface}|${ipAddress}|${gateway}`;
+                if (detailsSig !== root._lastNetDetailsSignature) {
+                    root._lastNetDetailsSignature = detailsSig;
+                    if (ipAddress !== "" && !updatePublicIp.running) {
+                        updatePublicIp.running = true;
+                    }
+                }
             }
         }
     }
@@ -296,7 +340,7 @@ Singleton {
             }
         }
         onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0 || root.publicIpAddress === "")
+            if ((exitCode !== 0 || root.publicIpAddress === "") && (root.ethernet || root.wifi))
                 publicIpRetryTimer.restart();
         }
     }
@@ -304,7 +348,10 @@ Singleton {
     Timer {
         id: publicIpRetryTimer
         interval: 30000
-        onTriggered: updatePublicIp.running = true
+        onTriggered: {
+            if ((root.ethernet || root.wifi) && !updatePublicIp.running)
+                updatePublicIp.running = true;
+        }
     }
 
     Process {

@@ -202,7 +202,8 @@ MouseArea {
     // Hover preview tooltip
     StyledPopup {
         id: hoverPreview
-        hoverTarget: popupLoader.active ? null : root
+        hoverTarget: root
+        suppressed: popupLoader.active
 
         ColumnLayout {
             implicitWidth: 270

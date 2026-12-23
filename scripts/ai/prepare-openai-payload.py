@@ -10,9 +10,15 @@ from PIL import Image
 
 MAX_DIMENSION = 4096
 
+def _ai_temp_dir():
+    base = os.environ.get("XDG_RUNTIME_DIR") or os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+    path = os.path.join(base, "quickshell", "ai")
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    return path
+
 def convert_svg_to_png(svg_path):
-    os.makedirs("/tmp/quickshell/ai", exist_ok=True)
-    png_path = f"/tmp/quickshell/ai/converted_{os.path.basename(svg_path)}.png"
+    ai_dir = _ai_temp_dir()
+    png_path = os.path.join(ai_dir, f"converted_{os.path.basename(svg_path)}.png")
     try:
         subprocess.run(
             ["rsvg-convert", "-a", "-w", "2048", svg_path, "-o", png_path],

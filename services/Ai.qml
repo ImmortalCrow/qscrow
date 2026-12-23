@@ -338,10 +338,15 @@ Singleton {
         }
     }
 
-    property string requestScriptFilePath: "/tmp/quickshell/ai/request.sh"
+    readonly property string runtimeAiDir: {
+        const base = Quickshell.env("XDG_RUNTIME_DIR") || CF.FileUtils.trimFileProtocol(Directories.cache);
+        return `${base}/quickshell/ai`;
+    }
+    property string requestScriptFilePath: `${runtimeAiDir}/request.sh`
     property string pendingFilePath: ""
 
     Component.onCompleted: {
+        Quickshell.execDetached(["mkdir", "-p", "-m", "700", root.runtimeAiDir]);
         if (Persistent.states?.ai?.model === "mistral-medium-3") {
             Persistent.states.ai.model = "mistral-medium-latest";
         }
@@ -715,7 +720,7 @@ Singleton {
             const authHeader = requester.currentStrategy.buildAuthorizationHeader(root.apiKeyEnvVarName);
             
             /* Script shebang */
-            const scriptShebang = "#!/usr/bin/env bash\n";
+            const scriptShebang = "#!/usr/bin/env bash\numask 077\n";
 
             /* Create extra setup when there's an attached file */
             let scriptFileSetupContent = ""
@@ -738,7 +743,7 @@ Singleton {
             const shellScriptPath = CF.FileUtils.trimFileProtocol(root.requestScriptFilePath)
             requesterScriptFile.path = Qt.resolvedUrl(shellScriptPath)
             requesterScriptFile.setText(scriptContent)
-            requester.command = baseCommand.concat([shellScriptPath]);
+            requester.command = ["bash", "-c", 'chmod 600 -- "$1" 2>/dev/null || true; exec bash "$1"', "_", shellScriptPath];
             requester.running = true
         }
 
