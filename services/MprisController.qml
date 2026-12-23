@@ -1,181 +1,447 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
-// From https://git.outfoxxed.me/outfoxxed/nixnew
-// It does not have a license, but the author is okay with redistribution.
+// Adapted from https://git.outfoxxed.me/outfoxxed/nixnew
 
 import QtQml.Models
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
+import qs
 import qs.modules.common
 
 /**
- * A service that provides easy access to the active Mpris player.
+ * Unified MPRIS player resolver shared by Bar, desktop Media widget, and Sidebar Media tab.
+ * - Filters phantom/empty/stale players and duplicates.
+ * - Debounces pause/stop by 400ms before dropping a player from the Playing set.
+ * - Auto-switches: 1 Playing -> immediate; multiple Playing -> user selection if Playing else FIFO.
+ * - Manual dropdown selection acts as a soft pin (5s paused/inactive timeout, or cleared on Sidebar reopen).
  */
 Singleton {
-	id: root;
-	property list<MprisPlayer> players: Mpris.players.values.filter(player => isRealPlayer(player));
-	property MprisPlayer trackedPlayer: null;
+	id: root
 
-	readonly property string preferredPlayerName: Config.options.bar.media.preferredPlayer.trim().toLowerCase();
-	readonly property MprisPlayer preferredPlayer: {
-		if (preferredPlayerName.length === 0) return null;
-		const _ = root.players.length;
-		for (const p of root.players) {
-			if ((p.identity ?? "").toLowerCase().includes(preferredPlayerName) ||
-				(p.desktopEntry ?? "").toLowerCase().includes(preferredPlayerName))
-				return p;
-		}
-		return null;
+	readonly property int pauseDebounceMs: 400
+	readonly property int softPinTimeoutMs: 5000
+
+	property int _stateRevision: 0
+	property int _playSeq: 0
+	property var _playingSince: ({})
+	property var _dropDeadlines: ({})
+
+	property list<MprisPlayer> players: {
+		const _ = root._stateRevision
+		return Mpris.players.values.filter(player => root.isValidPlayer(player))
 	}
 
-	property MprisPlayer manualPlayer: null;
-	property MprisPlayer activePlayer: manualPlayer ?? preferredPlayer ?? trackedPlayer ?? Mpris.players.values[0] ?? null;
-	signal trackChanged(reverse: bool);
+	property MprisPlayer trackedPlayer: null
+	property MprisPlayer manualPlayer: null
+	property MprisPlayer activePlayer: null
 
-	property bool __reverse: false;
+	readonly property string preferredPlayerName: Config.options.bar.media.preferredPlayer.trim().toLowerCase()
+	readonly property MprisPlayer preferredPlayer: {
+		if (preferredPlayerName.length === 0) return null
+		const list = root.players
+		for (let i = 0; i < list.length; i++) {
+			const p = list[i]
+			if ((p.identity ?? "").toLowerCase().includes(preferredPlayerName) ||
+				(p.desktopEntry ?? "").toLowerCase().includes(preferredPlayerName)) {
+				return p
+			}
+		}
+		return null
+	}
 
-	property var activeTrack;
+	signal trackChanged(reverse: bool)
+
+	property bool __reverse: false
+	property var activeTrack
 
 	readonly property bool hasActivePlasmaIntegration: Mpris.players.values.some(
-		p => p.dbusName?.startsWith('org.mpris.MediaPlayer2.plasma-browser-integration')
+		p => p.dbusName?.startsWith("org.mpris.MediaPlayer2.plasma-browser-integration")
 	)
+
+	function _playerKey(player) {
+		if (!player) return ""
+		return String(player.dbusName ?? "").trim()
+	}
+
 	function isRealPlayer(player) {
-        if (!Config.options.media.filterDuplicatePlayers) {
-            return true;
-        }
-        return (
-            // Remove native browser buses only if plasma-browser-integration is actually active on D-Bus
-            !(hasActivePlasmaIntegration && player.dbusName.startsWith('org.mpris.MediaPlayer2.firefox')) && !(hasActivePlasmaIntegration && player.dbusName.startsWith('org.mpris.MediaPlayer2.chromium')) &&
-            // playerctld just copies other buses and we don't need duplicates
-            !player.dbusName?.startsWith('org.mpris.MediaPlayer2.playerctld') &&
-            // Non-instance mpd bus
-            !(player.dbusName?.endsWith('.mpd') && !player.dbusName.endsWith('MediaPlayer2.mpd')));
-    }
+		if (!player) return false
+		const bus = String(player.dbusName ?? "").trim()
+		if (bus.length === 0) return false
+		if (!Config.options.media.filterDuplicatePlayers) {
+			return true
+		}
+		return (
+			// Remove native browser buses only if plasma-browser-integration is actually active on D-Bus
+			!(hasActivePlasmaIntegration && bus.startsWith("org.mpris.MediaPlayer2.firefox")) &&
+			!(hasActivePlasmaIntegration && bus.startsWith("org.mpris.MediaPlayer2.chromium")) &&
+			// playerctld just copies other buses and we don't need duplicates
+			!bus.startsWith("org.mpris.MediaPlayer2.playerctld") &&
+			// Non-instance mpd bus
+			!(bus.endsWith(".mpd") && !bus.endsWith("MediaPlayer2.mpd"))
+		)
+	}
 
-	// Original stuff from fox below
-	Instantiator {
-		model: Mpris.players;
+	function isValidPlayer(player) {
+		if (!root.isRealPlayer(player)) return false
+		const title = String(player.trackTitle ?? "").trim()
+		if (title.length > 0) return true
+		// Keep a player briefly during a <400ms track-switch blank title if still in Playing debounce
+		const key = root._playerKey(player)
+		return key.length > 0 && root._playingSince[key] !== undefined
+	}
 
-		Connections {
-			required property MprisPlayer modelData;
-			target: modelData;
+	function _scheduleDebounceTimer() {
+		const keys = Object.keys(root._dropDeadlines)
+		if (keys.length === 0) {
+			debounceTimer.stop()
+			return
+		}
+		const now = Date.now()
+		let earliest = Infinity
+		for (let i = 0; i < keys.length; i++) {
+			const dl = root._dropDeadlines[keys[i]]
+			if (dl < earliest) earliest = dl
+		}
+		debounceTimer.interval = Math.max(10, Math.ceil(earliest - now))
+		debounceTimer.restart()
+	}
 
-			Component.onCompleted: {
-				if (root.trackedPlayer == null || modelData.isPlaying) {
-					root.trackedPlayer = modelData;
+	function _updatePlayerPlayback(player) {
+		if (!player) return
+		const key = root._playerKey(player)
+		if (!key) return
+
+		const playingMap = root._playingSince
+		const dropMap = root._dropDeadlines
+
+		if (player.isPlaying && root.isValidPlayer(player)) {
+			delete dropMap[key]
+			if (playingMap[key] === undefined) {
+				root._playSeq += 1
+				playingMap[key] = root._playSeq
+			}
+		} else {
+			if (playingMap[key] !== undefined && dropMap[key] === undefined) {
+				dropMap[key] = Date.now() + root.pauseDebounceMs
+			}
+		}
+
+		root._playingSince = playingMap
+		root._dropDeadlines = dropMap
+		root._scheduleDebounceTimer()
+	}
+
+	function _purgePlayer(player) {
+		const key = root._playerKey(player)
+		if (key) {
+			const playingMap = root._playingSince
+			const dropMap = root._dropDeadlines
+			delete playingMap[key]
+			delete dropMap[key]
+			root._playingSince = playingMap
+			root._dropDeadlines = dropMap
+			root._scheduleDebounceTimer()
+		}
+		if (root.manualPlayer === player) {
+			root.manualPlayer = null
+			softPinTimer.stop()
+		}
+		if (root.trackedPlayer === player) {
+			root.trackedPlayer = null
+		}
+	}
+
+	function _pruneStaleKeys() {
+		const liveKeys = new Set()
+		const raw = Mpris.players.values
+		for (let i = 0; i < raw.length; i++) {
+			const k = root._playerKey(raw[i])
+			if (k) liveKeys.add(k)
+		}
+		const playingMap = root._playingSince
+		const dropMap = root._dropDeadlines
+		for (const k of Object.keys(playingMap)) {
+			if (!liveKeys.has(k)) delete playingMap[k]
+		}
+		for (const k of Object.keys(dropMap)) {
+			if (!liveKeys.has(k)) delete dropMap[k]
+		}
+		root._playingSince = playingMap
+		root._dropDeadlines = dropMap
+	}
+
+	function _resolveActivePlayer() {
+		root._pruneStaleKeys()
+		const valid = Mpris.players.values.filter(p => root.isValidPlayer(p))
+		const validSet = new Set(valid)
+
+		if (root.manualPlayer && !validSet.has(root.manualPlayer)) {
+			root.manualPlayer = null
+			softPinTimer.stop()
+		}
+		if (root.trackedPlayer && !validSet.has(root.trackedPlayer)) {
+			root.trackedPlayer = null
+		}
+
+		const effectivePlaying = []
+		for (let i = 0; i < valid.length; i++) {
+			const p = valid[i]
+			const key = root._playerKey(p)
+			if (root._playingSince[key] !== undefined) {
+				effectivePlaying.push({ player: p, seq: root._playingSince[key] })
+			}
+		}
+		effectivePlaying.sort((a, b) => a.seq - b.seq)
+		const playingPlayers = effectivePlaying.map(item => item.player)
+
+		// Manage soft-pin expiry for manualPlayer
+		if (root.manualPlayer) {
+			if (playingPlayers.includes(root.manualPlayer)) {
+				softPinTimer.stop()
+			} else if (!softPinTimer.running) {
+				softPinTimer.restart()
+			}
+		} else {
+			softPinTimer.stop()
+		}
+
+		let preferred = null
+		if (root.preferredPlayerName.length > 0) {
+			for (let i = 0; i < valid.length; i++) {
+				const p = valid[i]
+				if ((p.identity ?? "").toLowerCase().includes(root.preferredPlayerName) ||
+					(p.desktopEntry ?? "").toLowerCase().includes(root.preferredPlayerName)) {
+					preferred = p
+					break
 				}
 			}
+		}
 
-			Component.onDestruction: {
-				if (root.trackedPlayer == null || !root.trackedPlayer.isPlaying) {
-					for (const player of Mpris.players.values) {
-						if (player.isPlaying) {
-							root.trackedPlayer = player;
-							break;
-						}
-					}
+		let next = null
+		if (root.manualPlayer) {
+			next = root.manualPlayer
+		} else if (playingPlayers.length === 1) {
+			next = playingPlayers[0]
+		} else if (playingPlayers.length > 1) {
+			if (preferred && playingPlayers.includes(preferred)) {
+				next = preferred
+			} else {
+				next = playingPlayers[0]
+			}
+		} else {
+			if (root.trackedPlayer && validSet.has(root.trackedPlayer)) {
+				next = root.trackedPlayer
+			} else if (preferred && validSet.has(preferred)) {
+				next = preferred
+			} else {
+				next = valid[0] ?? null
+			}
+		}
 
-					if (trackedPlayer == null && Mpris.players.values.length != 0) {
-						trackedPlayer = Mpris.players.values[0];
+		if (next) {
+			root.trackedPlayer = next
+		}
+		root._stateRevision += 1
+		if (root.activePlayer !== next) {
+			root.activePlayer = next
+		}
+	}
+
+	function selectPlayer(player: MprisPlayer) {
+		if (!player || !root.isValidPlayer(player)) {
+			root.clearManualPin()
+			return
+		}
+		if (root.activePlayer) {
+			const list = root.players
+			root.__reverse = list.indexOf(player) < list.indexOf(root.activePlayer)
+		} else {
+			root.__reverse = false
+		}
+		root.manualPlayer = player
+		root._updatePlayerPlayback(player)
+		if (player.isPlaying) {
+			softPinTimer.stop()
+		} else {
+			softPinTimer.restart()
+		}
+		root._resolveActivePlayer()
+	}
+
+	function clearManualPin() {
+		if (root.manualPlayer !== null) {
+			root.manualPlayer = null
+		}
+		softPinTimer.stop()
+		root._resolveActivePlayer()
+	}
+
+	Timer {
+		id: debounceTimer
+		repeat: false
+		onTriggered: {
+			const now = Date.now()
+			const raw = Mpris.players.values
+			const byKey = {}
+			for (let i = 0; i < raw.length; i++) {
+				const k = root._playerKey(raw[i])
+				if (k) byKey[k] = raw[i]
+			}
+
+			const playingMap = root._playingSince
+			const dropMap = root._dropDeadlines
+			for (const key of Object.keys(dropMap)) {
+				if (dropMap[key] <= now) {
+					delete dropMap[key]
+					const p = byKey[key]
+					if (!p || !p.isPlaying || String(p.trackTitle ?? "").trim().length === 0) {
+						delete playingMap[key]
 					}
 				}
 			}
+			root._playingSince = playingMap
+			root._dropDeadlines = dropMap
+			root._scheduleDebounceTimer()
+			root._resolveActivePlayer()
+		}
+	}
 
-			function onPlaybackStateChanged() {
-				if (root.trackedPlayer !== modelData) root.trackedPlayer = modelData;
+	Timer {
+		id: softPinTimer
+		interval: root.softPinTimeoutMs
+		repeat: false
+		onTriggered: {
+			if (root.manualPlayer && !root.manualPlayer.isPlaying) {
+				root.clearManualPin()
 			}
 		}
 	}
 
 	Connections {
-		target: activePlayer
-
-		function onPostTrackChanged() {
-			root.updateTrack();
-		}
-
-		function onTrackArtUrlChanged() {
-			if (root.activePlayer?.uniqueId == root.activeTrack?.uniqueId && root.activePlayer?.trackArtUrl != root.activeTrack?.artUrl) {
-				// cantata likes to send cover updates *BEFORE* updating the track info.
-				// as such, art url changes shouldn't be able to break the reverse animation
-				const r = root.__reverse;
-				root.updateTrack();
-				root.__reverse = r;
+		target: GlobalStates
+		function onSidebarLeftOpenChanged() {
+			if (GlobalStates.sidebarLeftOpen && root.manualPlayer && !root.manualPlayer.isPlaying) {
+				root.clearManualPin()
 			}
 		}
 	}
 
-	onActivePlayerChanged: this.updateTrack();
+	onPreferredPlayerNameChanged: root._resolveActivePlayer()
+	onHasActivePlasmaIntegrationChanged: root._resolveActivePlayer()
+
+	Instantiator {
+		model: Mpris.players
+
+		Connections {
+			required property MprisPlayer modelData
+			target: modelData
+
+			Component.onCompleted: {
+				root._updatePlayerPlayback(modelData)
+				root._resolveActivePlayer()
+			}
+
+			Component.onDestruction: {
+				root._purgePlayer(modelData)
+				root._resolveActivePlayer()
+			}
+
+			function onPlaybackStateChanged() {
+				root._updatePlayerPlayback(modelData)
+				root._resolveActivePlayer()
+			}
+
+			function onTrackTitleChanged() {
+				root._updatePlayerPlayback(modelData)
+				root._resolveActivePlayer()
+			}
+		}
+	}
+
+	Connections {
+		target: root.activePlayer
+
+		function onPostTrackChanged() {
+			root.updateTrack()
+		}
+
+		function onTrackArtUrlChanged() {
+			if (root.activePlayer?.uniqueId == root.activeTrack?.uniqueId && root.activePlayer?.trackArtUrl != root.activeTrack?.artUrl) {
+				const r = root.__reverse
+				root.updateTrack()
+				root.__reverse = r
+			}
+		}
+	}
+
+	onActivePlayerChanged: this.updateTrack()
+
+	Component.onCompleted: {
+		const raw = Mpris.players.values
+		for (let i = 0; i < raw.length; i++) {
+			root._updatePlayerPlayback(raw[i])
+		}
+		root._resolveActivePlayer()
+	}
 
 	function updateTrack() {
-		//console.log(`update: ${this.activePlayer?.trackTitle ?? ""} : ${this.activePlayer?.trackArtists}`)
 		this.activeTrack = {
 			uniqueId: this.activePlayer?.uniqueId ?? 0,
 			artUrl: this.activePlayer?.trackArtUrl ?? "",
 			title: this.activePlayer?.trackTitle || Translation.tr("Unknown Title"),
 			artist: this.activePlayer?.trackArtist || Translation.tr("Unknown Artist"),
 			album: this.activePlayer?.trackAlbum || Translation.tr("Unknown Album"),
-		};
+		}
 
-		this.trackChanged(__reverse);
-		this.__reverse = false;
+		this.trackChanged(__reverse)
+		this.__reverse = false
 	}
 
-	property bool isPlaying: this.activePlayer && this.activePlayer.isPlaying;
-	property bool canTogglePlaying: this.activePlayer?.canTogglePlaying ?? false;
+	property bool isPlaying: this.activePlayer && this.activePlayer.isPlaying
+	property bool canTogglePlaying: this.activePlayer?.canTogglePlaying ?? false
 	function togglePlaying() {
-		if (this.canTogglePlaying) this.activePlayer.togglePlaying();
+		if (this.canTogglePlaying) this.activePlayer.togglePlaying()
 	}
 
-	property bool canGoPrevious: this.activePlayer?.canGoPrevious ?? false;
+	property bool canGoPrevious: this.activePlayer?.canGoPrevious ?? false
 	function previous() {
 		if (this.canGoPrevious) {
-			this.__reverse = true;
-			this.activePlayer.previous();
+			this.__reverse = true
+			this.activePlayer.previous()
 		}
 	}
 
-	property bool canGoNext: this.activePlayer?.canGoNext ?? false;
+	property bool canGoNext: this.activePlayer?.canGoNext ?? false
 	function next() {
 		if (this.canGoNext) {
-			this.__reverse = false;
-			this.activePlayer.next();
+			this.__reverse = false
+			this.activePlayer.next()
 		}
 	}
 
-	property bool canChangeVolume: this.activePlayer && this.activePlayer.volumeSupported && this.activePlayer.canControl;
+	property bool canChangeVolume: this.activePlayer && this.activePlayer.volumeSupported && this.activePlayer.canControl
 
-	property bool loopSupported: this.activePlayer && this.activePlayer.loopSupported && this.activePlayer.canControl;
-	property var loopState: this.activePlayer?.loopState ?? MprisLoopState.None;
+	property bool loopSupported: this.activePlayer && this.activePlayer.loopSupported && this.activePlayer.canControl
+	property var loopState: this.activePlayer?.loopState ?? MprisLoopState.None
 	function setLoopState(loopState: var) {
 		if (this.loopSupported) {
-			this.activePlayer.loopState = loopState;
+			this.activePlayer.loopState = loopState
 		}
 	}
 
-	property bool shuffleSupported: this.activePlayer && this.activePlayer.shuffleSupported && this.activePlayer.canControl;
-	property bool hasShuffle: this.activePlayer?.shuffle ?? false;
+	property bool shuffleSupported: this.activePlayer && this.activePlayer.shuffleSupported && this.activePlayer.canControl
+	property bool hasShuffle: this.activePlayer?.shuffle ?? false
 	function setShuffle(shuffle: bool) {
 		if (this.shuffleSupported) {
-			this.activePlayer.shuffle = shuffle;
+			this.activePlayer.shuffle = shuffle
 		}
 	}
 
 	function setActivePlayer(player: MprisPlayer) {
-		const targetPlayer = player ?? Mpris.players[0];
-		console.log(`[Mpris] Active player ${targetPlayer} << ${activePlayer}`)
-
-		if (targetPlayer && this.activePlayer) {
-			this.__reverse = Mpris.players.indexOf(targetPlayer) < Mpris.players.indexOf(this.activePlayer);
-		} else {
-			// always animate forward if going to null
-			this.__reverse = false;
-		}
-
-		this.trackedPlayer = targetPlayer;
+		root.selectPlayer(player ?? root.players[0] ?? null)
 	}
 
 	IpcHandler {
@@ -183,12 +449,12 @@ Singleton {
 
 		function pauseAll(): void {
 			for (const player of Mpris.players.values) {
-				if (player.canPause) player.pause();
+				if (player.canPause) player.pause()
 			}
 		}
 
-		function playPause(): void { root.togglePlaying(); }
-		function previous(): void { root.previous(); }
-		function next(): void { root.next(); }
+		function playPause(): void { root.togglePlaying() }
+		function previous(): void { root.previous() }
+		function next(): void { root.next() }
 	}
 }

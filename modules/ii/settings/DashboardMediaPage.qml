@@ -413,7 +413,7 @@ Item {
                 splitIndicator: true
                 textRole: "displayName"
                 model: players.map(p => ({ displayName: `${p.identity ?? p.desktopEntry ?? Translation.tr("Unknown")} · ${p.trackTitle || "—"}`, icon: "music_note" }))
-                onActivated: index => MprisController.manualPlayer = players[index]
+                onActivated: index => MprisController.selectPlayer(players[index])
 
                 function syncIndex() {
                     playerSelector.currentIndex = playerSelector.activeIndex;
