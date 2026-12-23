@@ -50,6 +50,10 @@ Item {
         if (lyricsLoader.item) lyricsLoader.item.restartLyrics()
     }
 
+    function resyncLyrics() {
+        if (lyricsLoader.item) lyricsLoader.item.resync()
+    }
+
     component TrackChangeButton: RippleButton {
         implicitWidth: 24
         implicitHeight: 24
@@ -168,6 +172,7 @@ Item {
         visible: opacity > 0.01
 
         sourceComponent: Lyrics {
+            player: root.player
             textColor: root.blendedColors.colOnLayer0
             activeColor: root.blendedColors.colPrimary
             dimColor: root.blendedColors.colSubtext
@@ -250,7 +255,7 @@ Item {
                 value: root.player?.position / root.player?.length
                 onMoved: {
                     root.player.position = value * root.player.length
-                    root.restartLyrics()
+                    root.resyncLyrics()
                 }
             }
         }

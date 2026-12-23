@@ -743,6 +743,7 @@ AbstractBackgroundWidget {
                         anchors.fill: parent
                         anchors.leftMargin: 16
                         anchors.rightMargin: 16
+                        player: root.currentPlayer
                         textAlignment: Text.AlignHCenter
                         textColor: Appearance.colors.colOnPrimaryContainer
                         activeColor: Appearance.colors.colPrimary
@@ -886,6 +887,7 @@ AbstractBackgroundWidget {
                     Lyrics {
                         anchors.fill: parent
                         anchors.margins: 10
+                        player: root.currentPlayer
                         textAlignment: Text.AlignHCenter
                         textColor: Appearance.colors.colOnPrimaryContainer
                         activeColor: Appearance.colors.colPrimary
