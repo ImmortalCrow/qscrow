@@ -21,9 +21,11 @@ Item {
     property bool footballEnabled: Config.options.sidebar.football.enable
     property bool newsEnabled: Config.options.sidebar.news.enable
     property bool phoneEnabled: Config.options.sidebar.phone.enable
+    property bool tailnetEnabled: Config.options.sidebar.tailnet.enable
 
     readonly property var featurePages: [
         ...(root.aiChatEnabled ? [{"key": "ai", "icon": "neurology", "name": Translation.tr("Intelligence")}] : []),
+        ...(root.tailnetEnabled ? [{"key": "tailnet", "icon": "hub", "name": Translation.tr("Tailnet")}] : []),
         ...(root.translatorEnabled ? [{"key": "translator", "icon": "translate", "name": Translation.tr("Translator")}] : []),
         ...(root.mediaEnabled ? [{"key": "media", "icon": "music_note", "name": Translation.tr("Media")}] : []),
         ...(root.phoneEnabled ? [{"key": "phone", "icon": "smartphone", "name": Translation.tr("Phone")}] : []),
@@ -37,7 +39,7 @@ Item {
     readonly property var currentPage: root.featurePages.find(page => page.key === root.currentKey) ?? null
     property bool restored: false
     property int direction: 1
-    readonly property bool glassPage: ["media", "news", "sports", "ai", "anime", "translator"].includes(root.currentKey)
+    readonly property bool glassPage: ["media", "news", "sports", "ai", "anime", "translator", "tailnet"].includes(root.currentKey)
 
     function goTo(key) {
         if (root.pageKeys.indexOf(key) < 0) key = "home"
@@ -170,7 +172,7 @@ Item {
 
             WindowGlass {
                 anchors.fill: parent
-                glassEnabled: root.currentKey === "sports" || root.currentKey === "news" || root.currentKey === "ai" || root.currentKey === "anime" || root.currentKey === "translator"
+                glassEnabled: root.currentKey === "sports" || root.currentKey === "news" || root.currentKey === "ai" || root.currentKey === "anime" || root.currentKey === "translator" || root.currentKey === "tailnet"
                 cardRadius: pagesBox.radius
             }
 
@@ -228,6 +230,7 @@ Item {
 
                 PageSlot { pageKey: "home"; page: home }
                 PageSlot { pageKey: "ai"; enabledPage: root.aiChatEnabled; page: aiChat }
+                PageSlot { pageKey: "tailnet"; enabledPage: root.tailnetEnabled; page: tailnet }
                 PageSlot { pageKey: "translator"; enabledPage: root.translatorEnabled; page: translator }
                 PageSlot { pageKey: "media"; enabledPage: root.mediaEnabled; page: media }
                 PageSlot { pageKey: "phone"; enabledPage: root.phoneEnabled; page: phone }
@@ -247,6 +250,10 @@ Item {
         Component {
             id: aiChat
             AiChat {}
+        }
+        Component {
+            id: tailnet
+            Tailnet {}
         }
         Component {
             id: translator

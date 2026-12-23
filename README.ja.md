@@ -40,7 +40,7 @@
 
 ## ✨ カスタム機能
 
-`qscrow` は [pctrade/end4-pC](https://github.com/pctrade/end4-pC) の上に 4 つの統合機能を追加しています：
+`qscrow` は [pctrade/end4-pC](https://github.com/pctrade/end4-pC) の上に 6 つの統合機能を追加しています：
 
 ### 🕌 天気の自動位置情報取得とイスラム礼拝時刻
 
@@ -74,6 +74,18 @@
 - **依存関係：**
   - **KDE Connect：** `kdeconnect`（`kdeconnect-cli`）、Python `PyGObject`（`gi`）、`busctl`、`gdbus`（Run Commands 用）、`notify-send`。
   - **ミラーリング・アプリ・無線 ADB：** `adb`、`scrcpy`、`wl-copy`、および任意の `avahi`（無線検出用 `avahi-browse`）と `pyaxmlparser` / `Pillow`（APK アイコン抽出）。
+
+### 🕸️ Tailnet（Tailscale）と Taildrop 受信トレイ
+
+- **機能内容：** 左サイドバーにオプトイン式の **Tailnet** ページを追加します。Tailscale 接続スイッチ（`tailscale up`/`down`）、オンライン/総デバイス数、鍵の有効期限警告（14 日以内）、operator 権限ガイド（`sudo tailscale set --operator=$USER`）、オフラインノードを自動無効化する出口ノード切替ピル、ピアのオンライン/オフライン通知、展開式デバイスカード（OS アイコン、Tailscale IP、Direct/Relay/最終接続表示、送受信量、展開時自動 Ping、IP コピー、Ping、ホスト別ユーザー名記憶と terminfo 引き継ぎ付きインタラクティブ SSH、Taildrop ファイル送信）に加え、`tailscaled` のローカル Unix ソケットから受信待ちファイルを取得して `~/Tailnet` へ個別/一括保存できる折りたたみ式 **Taildrop** 受信トレイを備えます。
+- **配置場所：** デフォルト無効（無効時はバックグラウンドポーリングなし）。**Settings → Interface → Left Sidebar → Enable Tailnet**（`sidebar.tailnet.enable`）を有効化し、**Left Sidebar → Tailnet** から開きます。
+- **依存関係：** `tailscale`（`tailscaled` 稼働中）、`curl`、`ssh`、`kdialog` または `zenity`、`notify-send`。
+
+### 🔒 強化版 NetworkManager VPN コントロール
+
+- **機能内容：** シェルの NetworkManager VPN 統合を強化し、起動時・ネットワーク変更時に同期されるバーの `vpn_lock` ステータスアイコン（`SystemIcons`）、**Android**／**Classic** 両クイックパネル対応トグル、`kdialog`/`zenity` フォールバック付きの **12 プロトコル**対応インポートピッカー（`WireGuard`、`OpenVPN`、`OpenConnect`、`vpnc`、`Fortinet SSLVPN`、`Libreswan`、`strongSwan`、`L2TP`、`PPTP`、`SSTP`、`Iodine`、`SSH`）、インポート後の自動 `connection.autoconnect no` 設定、インラインエラー表示、接続インターフェース表示（`Connected · wg0`）、プロファイル別スピナー＆スイッチ、2 段階削除確認、`Disconnect all`、および VPN 切替時の `Stocks` フィード自動復帰を追加します。
+- **配置場所：** 右サイドバーのクイックトグル（**Classic**／**Android** スタイル。左クリックで切替または未登録時に設定ダイアログ表示、右クリック／メニューからプロファイル管理）および接続時のバー `SystemIcons`。
+- **依存関係：** `nmcli`（`networkmanager`）、`kdialog` または `zenity`、および WireGuard 以外のプロトコルに対応する NetworkManager VPN プラグイン（WireGuard は標準対応）。
 
 ---
 

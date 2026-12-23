@@ -40,7 +40,7 @@
 
 ## ✨ 定制功能
 
-`qscrow` 在 [pctrade/end4-pC](https://github.com/pctrade/end4-pC) 的基础上集成了四项定制功能：
+`qscrow` 在 [pctrade/end4-pC](https://github.com/pctrade/end4-pC) 的基础上集成了六项定制功能：
 
 ### 🕌 天气自动定位与伊斯兰礼拜时间
 
@@ -74,6 +74,18 @@
 - **依赖项：**
   - **KDE Connect：** `kdeconnect`（`kdeconnect-cli`）、Python `PyGObject`（`gi`）、`busctl`、`gdbus`（用于 Run Commands）、`notify-send`。
   - **投屏、应用与无线 ADB：** `adb`、`scrcpy`、`wl-copy`，以及可选的 `avahi`（`avahi-browse` 用于无线发现）和 `pyaxmlparser` / `Pillow`（APK 图标解析）。
+
+### 🕸️ Tailnet（Tailscale）与 Taildrop 收件箱
+
+- **功能说明：** 在左侧边栏中新增可选的 **Tailnet** 页面，支持 Tailscale 连接开关（`tailscale up`/`down`）、在线/总设备计数、密钥过期预警（`<= 14` 天）、operator 权限提示（`sudo tailscale set --operator=$USER`）、交互式出口节点切换（自动禁用离线出口节点）、节点上下线通知、可展开设备卡片（系统图标、Tailscale IP、直连/中继/上次在线状态、收发流量统计、展开自动 Ping、复制 IP、Ping、记住各主机登录用户的交互式终端 SSH 与 terminfo 传递、Taildrop 发送文件），以及可折叠的 **Taildrop** 收件箱面板（通过 `tailscaled` 本地 Unix 套接字监听待接收文件，支持单文件或全部接收至 `~/Tailnet`）。
+- **使用位置：** 默认关闭（未启用时无后台轮询）。可在 **Settings → Interface → Left Sidebar → Enable Tailnet**（`sidebar.tailnet.enable`）中开启，随后进入 **Left Sidebar → Tailnet**。
+- **依赖项：** `tailscale`（需运行 `tailscaled`）、`curl`、`ssh`、`kdialog` 或 `zenity`、`notify-send`。
+
+### 🔒 增强版 NetworkManager VPN 控制
+
+- **功能说明：** 强化了 Shell 的 NetworkManager VPN 集成：在状态栏 `SystemIcons` 中增加启动即同步的 `vpn_lock` 实时指示图标，同时支持 **Android** 与 **Classic** 快捷开关面板，提供支持 **12 种协议** 的导入选择器（`WireGuard`、`OpenVPN`、`OpenConnect`、`vpnc`、`Fortinet SSLVPN`、`Libreswan`、`strongSwan`、`L2TP`、`PPTP`、`SSTP`、`Iodine`、`SSH`）并具备 `kdialog`/`zenity` 回退、导入后自动禁用 `connection.autoconnect no`、内联错误提示栏、活跃接口显示（`Connected · wg0`）、逐项加载动画与开关、二次确认删除、`Disconnect all`，以及在 VPN 状态切换时自动触发 `Stocks` 行情恢复。
+- **使用位置：** 右侧边栏快捷开关（**Classic** 或 **Android** 样式——左键切换或在无配置时打开导入弹窗，右键/菜单按钮管理配置文件），连接后状态栏 `SystemIcons` 会自动显示锁形图标。
+- **依赖项：** `nmcli`（`networkmanager`）、`kdialog` 或 `zenity`，以及非 WireGuard 协议对应的 NetworkManager VPN 插件（WireGuard 原生支持）。
 
 ---
 
