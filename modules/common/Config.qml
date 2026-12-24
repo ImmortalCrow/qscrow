@@ -853,6 +853,7 @@ Singleton {
                     property bool uppercase: false
                     property bool filterProfanity: false
                     property bool showHistory: false
+                    property bool forceLiveCaptions: false
                     property string modelPath: ""
                 }
             }

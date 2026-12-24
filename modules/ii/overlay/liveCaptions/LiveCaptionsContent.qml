@@ -206,6 +206,16 @@ OverlayBackground {
 
                 Item { Layout.fillWidth: true }
 
+                // Force Live Captions (override lyrics / auto-pause)
+                MiniIconButton {
+                    symbol: "closed_caption"
+                    toggled: LiveCaptionsService.forceLiveCaptions
+                    tooltipText: LiveCaptionsService.forceLiveCaptions
+                        ? Translation.tr("Force Live Captions: On (overriding lyrics)")
+                        : Translation.tr("Force Live Captions (override lyrics)")
+                    onClicked: LiveCaptionsService.setForceLiveCaptions(!LiveCaptionsService.forceLiveCaptions)
+                }
+
                 // Font size -/+
                 RowLayout {
                     spacing: 1
@@ -301,6 +311,13 @@ OverlayBackground {
                         rightMargin: 8
                     }
                     spacing: 5
+
+                    OptionChip {
+                        symbol: "closed_caption"
+                        label: Translation.tr("Force Live Captions")
+                        toggled: LiveCaptionsService.forceLiveCaptions
+                        onClicked: LiveCaptionsService.setForceLiveCaptions(!LiveCaptionsService.forceLiveCaptions)
+                    }
 
                     OptionChip {
                         symbol: "title"
