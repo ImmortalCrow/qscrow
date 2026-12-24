@@ -40,7 +40,7 @@
 
 ## ✨ 定制功能
 
-`qscrow` 在 [pctrade/end4-pC](https://github.com/pctrade/end4-pC) 的基础上集成了六项定制功能：
+`qscrow` 在 [pctrade/end4-pC](https://github.com/pctrade/end4-pC) 的基础上集成了七项定制功能：
 
 ### 🕌 天气自动定位与伊斯兰礼拜时间
 
@@ -86,6 +86,12 @@
 - **功能说明：** 强化了 Shell 的 NetworkManager VPN 集成：在状态栏 `SystemIcons` 中增加启动即同步的 `vpn_lock` 实时指示图标，同时支持 **Android** 与 **Classic** 快捷开关面板，提供支持 **12 种协议** 的导入选择器（`WireGuard`、`OpenVPN`、`OpenConnect`、`vpnc`、`Fortinet SSLVPN`、`Libreswan`、`strongSwan`、`L2TP`、`PPTP`、`SSTP`、`Iodine`、`SSH`）并具备 `kdialog`/`zenity` 回退、导入后自动禁用 `connection.autoconnect no`、内联错误提示栏、活跃接口显示（`Connected · wg0`）、逐项加载动画与开关、二次确认删除、`Disconnect all`，以及在 VPN 状态切换时自动触发 `Stocks` 行情恢复。
 - **使用位置：** 右侧边栏快捷开关（**Classic** 或 **Android** 样式——左键切换或在无配置时打开导入弹窗，右键/菜单按钮管理配置文件），连接后状态栏 `SystemIcons` 会自动显示锁形图标。
 - **依赖项：** `nmcli`（`networkmanager`）、`kdialog` 或 `zenity`，以及非 WireGuard 协议对应的 NetworkManager VPN 插件（WireGuard 原生支持）。
+
+### 💬 实时字幕与同步歌词浮层
+
+- **功能说明：** 新增惰性、固定后才启动的 `Super + G` 浮层小组件，采用紧凑的 3 行显示。每当有 MPRIS 歌曲正在播放且具备同步歌词时，会自动切换至 `qscrow` 内置的同步 `LyricsService`（保持 ASR 后端停止，0% CPU / 0 MB 模型内存）；仅在已固定且无播放、播放暂停或曲目无同步歌词时，回退至离线 April ASR（`livecaptions` / `libaprilasr.so` + `parec`）。支持桌面音频/麦克风源切换、暂停/继续、字号调节、自然句首大写（带实时 `UPPERCASE` 大写切换）、脏话过滤、一键复制最后一行、可滚动会话历史、多模型切换，以及未安装 `livecaptions` 时的内联缺失依赖安装引导。
+- **使用位置：** 按 `Super + G` → 点击浮层任务栏上的 **Live Captions**（`closed_caption`）图标 → 固定小组件即可启动（未固定时保持完全空闲，0% CPU / 0 MB 内存）。
+- **依赖项：** AUR 包 `livecaptions`（`yay -S livecaptions`，提供 `/usr/bin/livecaptions`、`libaprilasr.so` 及 `.april` 模型）、`parec`（`pipewire-pulse` / `libpulse`），以及 `python3`（仅使用标准库）。
 
 ---
 

@@ -189,6 +189,14 @@ Singleton {
                     property real width: 460
                     property real height: 330
                 }
+                property JsonObject liveCaptions: JsonObject {
+                    property bool pinned: false
+                    property bool clickthrough: true
+                    property real x: 560
+                    property real y: 860
+                    property real width: 620
+                    property real height: 102
+                }
             }
 
             property JsonObject timer: JsonObject {
