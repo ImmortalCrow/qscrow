@@ -67,6 +67,7 @@ Singleton {
     readonly property bool uppercase: Config.options.overlay.liveCaptions.uppercase
     readonly property bool filterProfanity: Config.options.overlay.liveCaptions.filterProfanity
     readonly property bool showHistory: Config.options.overlay.liveCaptions.showHistory
+    readonly property bool forceLiveCaptions: Config.options.overlay.liveCaptions.forceLiveCaptions
     readonly property string modelPath: Config.options.overlay.liveCaptions.modelPath
 
     // ---- MPRIS + LyricsService bindings ----
@@ -88,8 +89,8 @@ Singleton {
         ? LyricsService.getTimingOffset(activeTrackKey, LyricsService.revision)
         : 0.0
 
-    readonly property bool lyricsModeActive: pinned && !paused && musicPlaying && trackHasLyrics
-    readonly property bool lyricsPending: pinned && !paused && musicPlaying && !trackHasLyrics && (
+    readonly property bool lyricsModeActive: pinned && !paused && !forceLiveCaptions && musicPlaying && trackHasLyrics
+    readonly property bool lyricsPending: pinned && !paused && !forceLiveCaptions && musicPlaying && !trackHasLyrics && (
         (hasLyricsMetadata && (lyricsEntry === null || lyricsEntryStatus === "loading"))
         || _lyricsGraceActive
     )
@@ -232,7 +233,7 @@ Singleton {
     }
 
     function _maybeRequestLyrics() {
-        if (!root.pinned || root.paused || !root.musicPlaying || !root.activePlayer) return;
+        if (!root.pinned || root.paused || root.forceLiveCaptions || !root.musicPlaying || !root.activePlayer) return;
         if (!root.hasLyricsMetadata) return;
         if (root.trackHasLyrics) {
             root._resyncLyrics();
@@ -244,7 +245,7 @@ Singleton {
     }
 
     function _armTrackMetadataGrace() {
-        if (root.pinned && !root.paused && root.musicPlaying && root._trackTitle.length > 0 && root.activeTrackArtist.length === 0) {
+        if (root.pinned && !root.paused && !root.forceLiveCaptions && root.musicPlaying && root._trackTitle.length > 0 && root.activeTrackArtist.length === 0) {
             root._lyricsGraceActive = true;
             lyricsGraceTimer.restart();
         } else {
@@ -305,6 +306,8 @@ Singleton {
 
         // ASR mode desired
         lyricsFetchDebounce.stop();
+        lyricsGraceTimer.stop();
+        root._lyricsGraceActive = false;
         root._resetLyricsSync();
 
         if (checkProc.running) {
@@ -465,6 +468,12 @@ Singleton {
         root._scheduleAsrRestartIfActive();
     }
 
+    function setForceLiveCaptions(enabled) {
+        const val = !!enabled;
+        if (Config.options.overlay.liveCaptions.forceLiveCaptions === val) return;
+        Config.options.overlay.liveCaptions.forceLiveCaptions = val;
+    }
+
     function adjustFontSize(delta) {
         const next = Math.max(13, Math.min(36, Config.options.overlay.liveCaptions.fontSize + delta));
         Config.options.overlay.liveCaptions.fontSize = next;
@@ -550,10 +559,18 @@ Singleton {
     onActiveTrackKeyChanged: {
         root._resetLyricsSync();
         if (!root.pinned) return;
-        if (root.activePlayerKey) {
+        if (!root.forceLiveCaptions && root.activePlayerKey) {
             LyricsService.cancelStaleRequestForPlayer(root.activePlayerKey, root.activeTrackKey);
         }
         root._armTrackMetadataGrace();
+        root.syncMode();
+    }
+
+    onForceLiveCaptionsChanged: {
+        if (!root.pinned) return;
+        if (!root.forceLiveCaptions) {
+            root._armTrackMetadataGrace();
+        }
         root.syncMode();
     }
 
