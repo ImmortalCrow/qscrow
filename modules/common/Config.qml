@@ -847,6 +847,14 @@ Singleton {
                     property string imageSource: "https://media.tenor.com/H5U5bJzj3oAAAAAi/kukuru.gif"
                     property real scale: 0.5
                 }
+                property JsonObject liveCaptions: JsonObject {
+                    property string source: "desktop" // "desktop" or "mic"
+                    property int fontSize: 18
+                    property bool uppercase: false
+                    property bool filterProfanity: false
+                    property bool showHistory: false
+                    property string modelPath: ""
+                }
             }
 
             property JsonObject overview: JsonObject {

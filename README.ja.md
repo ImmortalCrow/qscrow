@@ -40,7 +40,7 @@
 
 ## ✨ カスタム機能
 
-`qscrow` は [pctrade/end4-pC](https://github.com/pctrade/end4-pC) の上に 6 つの統合機能を追加しています：
+`qscrow` は [pctrade/end4-pC](https://github.com/pctrade/end4-pC) の上に 7 つの統合機能を追加しています：
 
 ### 🕌 天気の自動位置情報取得とイスラム礼拝時刻
 
@@ -86,6 +86,12 @@
 - **機能内容：** シェルの NetworkManager VPN 統合を強化し、起動時・ネットワーク変更時に同期されるバーの `vpn_lock` ステータスアイコン（`SystemIcons`）、**Android**／**Classic** 両クイックパネル対応トグル、`kdialog`/`zenity` フォールバック付きの **12 プロトコル**対応インポートピッカー（`WireGuard`、`OpenVPN`、`OpenConnect`、`vpnc`、`Fortinet SSLVPN`、`Libreswan`、`strongSwan`、`L2TP`、`PPTP`、`SSTP`、`Iodine`、`SSH`）、インポート後の自動 `connection.autoconnect no` 設定、インラインエラー表示、接続インターフェース表示（`Connected · wg0`）、プロファイル別スピナー＆スイッチ、2 段階削除確認、`Disconnect all`、および VPN 切替時の `Stocks` フィード自動復帰を追加します。
 - **配置場所：** 右サイドバーのクイックトグル（**Classic**／**Android** スタイル。左クリックで切替または未登録時に設定ダイアログ表示、右クリック／メニューからプロファイル管理）および接続時のバー `SystemIcons`。
 - **依存関係：** `nmcli`（`networkmanager`）、`kdialog` または `zenity`、および WireGuard 以外のプロトコルに対応する NetworkManager VPN プラグイン（WireGuard は標準対応）。
+
+### 💬 ライブ字幕＆同期歌詞オーバーレイ
+
+- **機能内容：** ピン留め時のみ起動する遅延起動型の `Super + G` オーバーレイウィジェットを追加し、コンパクトな 3 行表示を提供します。MPRIS で同期歌詞付きの楽曲が再生中の場合は自動で `qscrow` の同期 `LyricsService` へ切り替わり（ASR バックエンドを停止して CPU 0% / モデル RAM 0 MB を維持）、ピン留め状態で未再生・一時停止中・または同期歌詞がない楽曲の場合にのみオフライン April ASR（`livecaptions` / `libaprilasr.so` + `parec`）へフォールバックします。デスクトップ音声/マイク切替、一時停止/再開、フォントサイズ調整、自然なセンテンスケース（リアルタイム `UPPERCASE` 切替付き）、不適切語フィルター、最終行ワンクリックコピー、スクロール可能なセッション履歴、複数モデル選択、および `livecaptions` 未インストール時のインライン不足依存ガイドを備えます。
+- **配置場所：** `Super + G` を押す → オーバーレイタスクバーの **Live Captions**（`closed_caption`）アイコンをクリック → ウィジェットをピン留めして開始（未ピン留め時は完全にアイドル状態・CPU 0% / RAM 0 MB）。
+- **依存関係：** AUR パッケージ `livecaptions`（`yay -S livecaptions`：`/usr/bin/livecaptions`、`libaprilasr.so`、`.april` モデルを提供）、`parec`（`pipewire-pulse` / `libpulse`）、および `python3`（標準ライブラリのみ）。
 
 ---
 

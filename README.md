@@ -40,7 +40,7 @@ Customized and maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)*
 
 ## ✨ Custom Features
 
-`qscrow` adds six integrated features on top of [pctrade/end4-pC](https://github.com/pctrade/end4-pC):
+`qscrow` adds seven integrated features on top of [pctrade/end4-pC](https://github.com/pctrade/end4-pC):
 
 ### 🕌 Weather Auto-Location & Islamic Prayer Times
 
@@ -86,6 +86,12 @@ Customized and maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)*
 - **What it does:** Upgrades the shell's NetworkManager VPN integration with a live `vpn_lock` status icon in the bar (`SystemIcons`) backed by startup and network-change refresh, both **Android** and **Classic** quick-panel toggles, a **12-protocol** VPN import picker (`WireGuard`, `OpenVPN`, `OpenConnect`, `vpnc`, `Fortinet SSLVPN`, `Libreswan`, `strongSwan`, `L2TP`, `PPTP`, `SSTP`, `Iodine`, `SSH`) with `kdialog`/`zenity` fallback, automatic `connection.autoconnect no` on imported profiles, inline error banners, active interface display (`Connected · wg0`), per-profile busy spinners/switches, two-step delete confirmation, `Disconnect all`, and automatic `Stocks` feed recovery on VPN state changes.
 - **Where to find it:** Right Sidebar Quick Toggles (**Classic** or **Android** style — left-click to toggle or open setup when empty, right-click / menu button to manage profiles) and the bar's `SystemIcons` widget when connected.
 - **Dependencies:** `nmcli` (`networkmanager`), `kdialog` or `zenity`, and the matching NetworkManager VPN plugin for non-WireGuard protocols (WireGuard is supported natively).
+
+### 💬 Live Captions & Synced Lyrics Overlay
+
+- **What it does:** Adds a lazy, pin-gated `Super + G` overlay widget with a compact 3-line display. Automatically switches to `qscrow`'s synced `LyricsService` whenever an MPRIS song is actively playing with synced lyrics (keeping the ASR backend stopped at 0% CPU / 0 MB model RAM), and falls back to offline April ASR (`livecaptions` / `libaprilasr.so` + `parec`) only when pinned and nothing is playing, playback is paused, or the track has no synced lyrics. Includes Desktop/Mic source switching, Pause/Resume, font sizing, normal sentence casing (with a live `UPPERCASE` toggle), profanity filter, quick copy-last-line, scrollable session history, multi-model selection, and an inline missing-dependency guide when `livecaptions` is not installed.
+- **Where to find it:** Press `Super + G` → click the **Live Captions** (`closed_caption`) icon on the overlay taskbar → pin the widget to start (stays completely idle at 0% CPU / 0 MB RAM while unpinned).
+- **Dependencies:** AUR package `livecaptions` (`yay -S livecaptions`, providing `/usr/bin/livecaptions`, `libaprilasr.so`, and `.april` models), `parec` (`pipewire-pulse` / `libpulse`), and `python3` (standard library only).
 
 ---
 
