@@ -15,7 +15,7 @@ import qs.modules.common.functions
  * - Zero processes at Quickshell startup or while idle.
  * - Spawns `scripts/overlay/mpv_overlay.py` only when a video file or URL is loaded.
  * - Keeps the borderless, non-interactive `mpv` window aligned to the VideoPlayer
- *   overlay widget's viewport rect so closing `Super + G` leaves ONLY the video.
+ *   overlay widget's unscaled viewport rect so closing `Super + G` leaves ONLY the video.
  */
 Singleton {
     id: root
@@ -32,8 +32,11 @@ Singleton {
     property string socketPath: ""
 
     // Widget / lifecycle state
+    readonly property bool widgetInOpenList: Persistent.states.overlay.open.includes("videoPlayer")
+    readonly property bool filePickerOpen: filePickerProc.running
     property bool widgetOpen: false
     property bool widgetPinned: false
+    property bool textInputActive: false
     property bool hasMedia: false
     property bool _windowReady: false
     property bool _windowMapped: false
@@ -42,7 +45,10 @@ Singleton {
     property string _pendingReloadUrl: ""
     property var _pendingCommands: []
 
-    // Tracked viewport geometry (local to Overlay window + global compositor coords)
+    // Brief OSD toast (shown inside VideoPlayerContent ONLY while GlobalStates.overlayOpen is true)
+    property string osdText: ""
+
+    // Tracked viewport geometry (unscaled local to Overlay window + global compositor coords)
     property var viewportRect: ({ x: 0, y: 0, globalX: 0, globalY: 0, width: 640, height: 360, valid: false })
     property real _lastAppliedX: -99999
     property real _lastAppliedY: -99999
@@ -52,7 +58,7 @@ Singleton {
 
     // Live mpv state
     readonly property bool running: mpvProc.running
-    readonly property bool shouldShowWindow: running && hasMedia && widgetOpen && (GlobalStates.overlayOpen || widgetPinned)
+    readonly property bool shouldShowWindow: running && hasMedia && widgetInOpenList && (GlobalStates.overlayOpen || widgetPinned)
     readonly property bool hasActiveWindow: _windowReady && shouldShowWindow
 
     property bool paused: false
@@ -81,6 +87,14 @@ Singleton {
     property bool hflip: false
     property string fitMode: "fit" // "fit" | "fill" | "stretch" | "16:9" | "4:3"
     property real videoZoom: 0.0
+    property real videoScaleX: 1.0
+    property real videoScaleY: 1.0
+    property real videoPanX: 0.0
+    property real videoPanY: 0.0
+    property int contrast: 0
+    property int brightness: 0
+    property int gamma: 0
+    property int saturation: 0
     property string errorMessage: ""
 
     readonly property real windowOpacity: {
@@ -90,6 +104,16 @@ Singleton {
 
     signal mediaLoadRequested()
     signal requestResize(real width, real height)
+
+    function showOsd(msg) {
+        if (!GlobalStates.overlayOpen) return;
+        root.osdText = String(msg ?? "");
+        if (root.osdText.length > 0) {
+            osdTimer.restart();
+        } else {
+            osdTimer.stop();
+        }
+    }
 
     // ---- Availability check (lazy) ----
     function checkAvailable(force = false) {
@@ -107,6 +131,7 @@ Singleton {
             if (!root.checked) root.checkAvailable();
             root._syncWindowVisibility();
         } else {
+            root.textInputActive = false;
             root.stop();
         }
     }
@@ -170,6 +195,7 @@ Singleton {
     }
 
     function _hideWindow() {
+        restoreMoveTimer.stop();
         restorePinTimer.stop();
         if (!root._windowReady || root._windowHidden) return;
         root._windowHidden = true;
@@ -180,12 +206,15 @@ Singleton {
 
     function _restoreWindow() {
         if (!root._windowReady) return;
+        restoreMoveTimer.stop();
         restorePinTimer.stop();
         if (root._windowHidden) {
-            root._windowHidden = false;
-            const wsId = Number(HyprlandData.activeWorkspace?.id ?? 1) || 1;
-            root._dispatchHypr(`hl.dsp.window.move({ workspace = ${wsId}, follow = false, window = "${root.windowSelector}" })`);
-            restorePinTimer.restart();
+            // Delay slightly when restoring on Super+G reopen so HyprlandFocusGrab settles first
+            if (GlobalStates.overlayOpen) {
+                restoreMoveTimer.restart();
+            } else {
+                root._executeRestoreMove();
+            }
             return;
         }
         root._applyGeometry(true);
@@ -194,11 +223,21 @@ Singleton {
         retrySnapTimer2.restart();
     }
 
+    function _executeRestoreMove() {
+        if (!root.shouldShowWindow || !root._windowHidden) return;
+        root._windowHidden = false;
+        const wsId = Number(HyprlandData.activeWorkspace?.id ?? 1) || 1;
+        root._dispatchHypr(`hl.dsp.window.set_prop({ prop = "no_focus", value = true, window = "${root.windowSelector}" })`);
+        root._dispatchHypr(`hl.dsp.window.set_prop({ prop = "allows_input", value = false, window = "${root.windowSelector}" })`);
+        root._dispatchHypr(`hl.dsp.window.move({ workspace = ${wsId}, follow = false, window = "${root.windowSelector}" })`);
+        restorePinTimer.restart();
+    }
+
     function _syncWindowVisibility() {
         if (!root.running || !root._windowReady) return;
         if (root.shouldShowWindow) {
             root._restoreWindow();
-        } else if (root.widgetOpen) {
+        } else if (root.widgetInOpenList) {
             root._hideWindow();
         }
     }
@@ -254,6 +293,15 @@ Singleton {
         root.hflip = false;
         root.fitMode = "fit";
         root.videoZoom = 0.0;
+        root.videoScaleX = 1.0;
+        root.videoScaleY = 1.0;
+        root.videoPanX = 0.0;
+        root.videoPanY = 0.0;
+        root.contrast = 0;
+        root.brightness = 0;
+        root.gamma = 0;
+        root.saturation = 0;
+        root.osdText = "";
         root._lastAppliedX = -99999;
         root._lastAppliedY = -99999;
         root._lastAppliedW = -1;
@@ -269,7 +317,7 @@ Singleton {
             try {
                 s = decodeURIComponent(s);
             } catch (e) {
-                // keep original decoded fallback
+                // keep fallback
             }
         }
         return s;
@@ -327,10 +375,12 @@ Singleton {
     function stop() {
         geomThrottleTimer.stop();
         geomSettleTimer.stop();
+        restoreMoveTimer.stop();
         restorePinTimer.stop();
         retrySnapTimer1.stop();
         retrySnapTimer2.stop();
         forceKillTimer.stop();
+        osdTimer.stop();
         root._pendingReloadUrl = "";
         root._stoppingIntentionally = true;
         if (mpvProc.running) {
@@ -349,6 +399,7 @@ Singleton {
     function togglePause() {
         if (!root.running || !root.hasMedia) return;
         root._sendCommand({ cmd: "toggle_pause" });
+        root.showOsd(root.paused ? Translation.tr("Play") : Translation.tr("Paused"));
     }
 
     function setPaused(val) {
@@ -364,45 +415,56 @@ Singleton {
 
     function seekRelative(delta) {
         if (!root.running || !root.hasMedia) return;
-        root._sendCommand({ cmd: "seek", value: Number(delta) || 0, mode: "relative" });
+        const d = Number(delta) || 0;
+        root._sendCommand({ cmd: "seek", value: d, mode: "relative" });
+        root.showOsd(`${d >= 0 ? "+" : ""}${d}s`);
     }
 
     function frameStep() {
         if (!root.running || !root.hasMedia) return;
         root._sendCommand({ cmd: "frame_step" });
+        root.showOsd(Translation.tr("Frame +1"));
     }
 
     function frameBackStep() {
         if (!root.running || !root.hasMedia) return;
         root._sendCommand({ cmd: "frame_back_step" });
+        root.showOsd(Translation.tr("Frame -1"));
     }
 
     function setSpeed(s) {
         const clamped = Math.max(0.25, Math.min(4.0, Math.round((Number(s) || 1.0) * 100) / 100));
         root.speed = clamped;
         if (root.running) root._sendCommand({ cmd: "set_speed", value: clamped });
+        root.showOsd(Translation.tr("Speed: %1×").arg(clamped.toFixed(2).replace(/0$/, "")));
     }
 
     function toggleLoop() {
         const next = root.loopFile === "inf" ? "no" : "inf";
         root.loopFile = next;
         if (root.running) root._sendCommand({ cmd: "set_loop", value: next });
+        root.showOsd(next === "inf" ? Translation.tr("Loop File: On") : Translation.tr("Loop File: Off"));
     }
 
     function cycleAbLoop() {
         if (!root.running || !root.hasMedia) return;
         root._sendCommand({ cmd: "ab_loop" });
+        if (root.abLoopA === null) root.showOsd(Translation.tr("A-B Loop: A set"));
+        else if (root.abLoopB === null) root.showOsd(Translation.tr("A-B Loop: A-B active"));
+        else root.showOsd(Translation.tr("A-B Loop: Cleared"));
     }
 
     function clearAbLoop() {
         if (!root.running) return;
         root._sendCommand({ cmd: "clear_ab_loop" });
+        root.showOsd(Translation.tr("A-B Loop: Cleared"));
     }
 
     function setVolume(v) {
         const clamped = Math.max(0, Math.min(150, Math.round(Number(v) || 0)));
         root.volume = clamped;
         if (root.running) root._sendCommand({ cmd: "set_volume", value: clamped });
+        root.showOsd(Translation.tr("Volume: %1%").arg(clamped));
     }
 
     function toggleMute() {
@@ -411,70 +473,219 @@ Singleton {
             return;
         }
         root._sendCommand({ cmd: "toggle_mute" });
+        root.showOsd(root.muted ? Translation.tr("Unmuted") : Translation.tr("Muted"));
     }
 
     function setFitMode(mode) {
         const clean = String(mode ?? "fit");
         root.fitMode = clean;
         if (root.running) root._sendCommand({ cmd: "set_fit_mode", mode: clean });
+        root.showOsd(Translation.tr("Fit: %1").arg(clean));
     }
 
     function setZoom(z) {
-        const clamped = Math.max(-0.5, Math.min(1.5, Math.round((Number(z) || 0.0) * 100) / 100));
-        root.videoZoom = clamped;
-        if (root.running) root._sendCommand({ cmd: "set_zoom", value: clamped });
+        const raw = Number(z);
+        const clamped = Math.max(-3.0, Math.min(4.0, isFinite(raw) ? raw : 0.0));
+        let rounded = Math.round(clamped * 1000) / 1000;
+        if (Math.abs(rounded) < 0.0005) rounded = 0.0;
+        root.videoZoom = rounded;
+        if (root.running) root._sendCommand({ cmd: "set_zoom", value: rounded });
+        root.showOsd(Translation.tr("Zoom: %1").arg((rounded > 0 ? "+" : "") + rounded.toFixed(2)));
+    }
+
+    function resetZoom() {
+        root.videoZoom = 0.0;
+        if (root.running) root._sendCommand({ cmd: "reset_zoom" });
+        root.showOsd(Translation.tr("Zoom: 0.00"));
+    }
+
+    function setScaleX(v) {
+        const raw = Number(v);
+        const clamped = Math.max(0.25, Math.min(4.0, isFinite(raw) ? raw : 1.0));
+        const rounded = Math.round(clamped * 1000) / 1000;
+        root.videoScaleX = rounded;
+        if (root.running) root._sendCommand({ cmd: "set_scale_x", value: rounded });
+        root.showOsd(Translation.tr("Scale X: %1×").arg(rounded.toFixed(2)));
+    }
+
+    function setScaleY(v) {
+        const raw = Number(v);
+        const clamped = Math.max(0.25, Math.min(4.0, isFinite(raw) ? raw : 1.0));
+        const rounded = Math.round(clamped * 1000) / 1000;
+        root.videoScaleY = rounded;
+        if (root.running) root._sendCommand({ cmd: "set_scale_y", value: rounded });
+        root.showOsd(Translation.tr("Scale Y: %1×").arg(rounded.toFixed(2)));
+    }
+
+    function resetScaleX() {
+        root.setScaleX(1.0);
+    }
+
+    function resetScaleY() {
+        root.setScaleY(1.0);
+    }
+
+    function resetScale() {
+        root.videoScaleX = 1.0;
+        root.videoScaleY = 1.0;
+        if (root.running) root._sendCommand({ cmd: "reset_scale" });
+        root.showOsd(Translation.tr("Scale: 1.00×"));
+    }
+
+    function setPanX(v) {
+        const raw = Number(v);
+        const clamped = Math.max(-1.0, Math.min(1.0, isFinite(raw) ? raw : 0.0));
+        let rounded = Math.round(clamped * 1000) / 1000;
+        if (Math.abs(rounded) < 0.0005) rounded = 0.0;
+        root.videoPanX = rounded;
+        if (root.running) root._sendCommand({ cmd: "set_pan_x", value: rounded });
+        root.showOsd(Translation.tr("Pan X: %1").arg((rounded > 0 ? "+" : "") + rounded.toFixed(2)));
+    }
+
+    function setPanY(v) {
+        const raw = Number(v);
+        const clamped = Math.max(-1.0, Math.min(1.0, isFinite(raw) ? raw : 0.0));
+        let rounded = Math.round(clamped * 1000) / 1000;
+        if (Math.abs(rounded) < 0.0005) rounded = 0.0;
+        root.videoPanY = rounded;
+        if (root.running) root._sendCommand({ cmd: "set_pan_y", value: rounded });
+        root.showOsd(Translation.tr("Pan Y: %1").arg((rounded > 0 ? "+" : "") + rounded.toFixed(2)));
+    }
+
+    function resetPan() {
+        root.videoPanX = 0.0;
+        root.videoPanY = 0.0;
+        if (root.running) root._sendCommand({ cmd: "reset_pan" });
+        root.showOsd(Translation.tr("Pan: 0.00, 0.00"));
+    }
+
+    function resetView() {
+        root.videoZoom = 0.0;
+        root.videoScaleX = 1.0;
+        root.videoScaleY = 1.0;
+        root.videoPanX = 0.0;
+        root.videoPanY = 0.0;
+        if (root.running) root._sendCommand({ cmd: "reset_view" });
+        root.showOsd(Translation.tr("View reset (Zoom 0 / Scale 1× / Pan 0)"));
+    }
+
+    function setContrast(v) {
+        const clamped = Math.max(-100, Math.min(100, Math.round(Number(v) || 0)));
+        root.contrast = clamped;
+        if (root.running) root._sendCommand({ cmd: "set_contrast", value: clamped });
+        root.showOsd(Translation.tr("Contrast: %1").arg((clamped > 0 ? "+" : "") + clamped));
+    }
+
+    function setBrightness(v) {
+        const clamped = Math.max(-100, Math.min(100, Math.round(Number(v) || 0)));
+        root.brightness = clamped;
+        if (root.running) root._sendCommand({ cmd: "set_brightness", value: clamped });
+        root.showOsd(Translation.tr("Brightness: %1").arg((clamped > 0 ? "+" : "") + clamped));
+    }
+
+    function setGamma(v) {
+        const clamped = Math.max(-100, Math.min(100, Math.round(Number(v) || 0)));
+        root.gamma = clamped;
+        if (root.running) root._sendCommand({ cmd: "set_gamma", value: clamped });
+        root.showOsd(Translation.tr("Gamma: %1").arg((clamped > 0 ? "+" : "") + clamped));
+    }
+
+    function setSaturation(v) {
+        const clamped = Math.max(-100, Math.min(100, Math.round(Number(v) || 0)));
+        root.saturation = clamped;
+        if (root.running) root._sendCommand({ cmd: "set_saturation", value: clamped });
+        root.showOsd(Translation.tr("Saturation: %1").arg((clamped > 0 ? "+" : "") + clamped));
+    }
+
+    function resetEq() {
+        root.contrast = 0;
+        root.brightness = 0;
+        root.gamma = 0;
+        root.saturation = 0;
+        if (root.running) root._sendCommand({ cmd: "reset_eq" });
+        root.showOsd(Translation.tr("Picture EQ reset"));
     }
 
     function cycleRotate() {
         const next = (root.videoRotate + 90) % 360;
         root.videoRotate = next;
         if (root.running) root._sendCommand({ cmd: "set_rotate", value: next });
+        root.showOsd(Translation.tr("Rotate: %1°").arg(next));
     }
 
     function toggleHflip() {
         const next = !root.hflip;
         root.hflip = next;
         if (root.running) root._sendCommand({ cmd: "set_hflip", value: next });
+        root.showOsd(next ? Translation.tr("H-Flip: On") : Translation.tr("H-Flip: Off"));
     }
 
     function toggleHwdec() {
         const next = root.hwdec === "no" ? "auto-safe" : "no";
         root.hwdec = next;
         if (root.running) root._sendCommand({ cmd: "set_hwdec", value: next });
+        root.showOsd(next === "no" ? Translation.tr("HWDec: Off") : Translation.tr("HWDec: Auto"));
     }
 
     function toggleDeinterlace() {
         const next = !root.deinterlace;
         root.deinterlace = next;
         if (root.running) root._sendCommand({ cmd: "set_deinterlace", value: next });
+        root.showOsd(next ? Translation.tr("Deinterlace: On") : Translation.tr("Deinterlace: Off"));
     }
 
     function setAudioTrack(id) {
         if (!root.running) return;
         root._sendCommand({ cmd: "set_track", kind: "audio", id: id });
+        root.showOsd(id === "no" ? Translation.tr("Audio: Off") : Translation.tr("Audio track #%1").arg(id));
+    }
+
+    function cycleAudioTrack() {
+        const tracks = root.audioTracks;
+        if (!Array.isArray(tracks) || tracks.length === 0) return;
+        const ids = tracks.map(t => Number(t.id));
+        const cur = Number(root.aid);
+        const idx = ids.indexOf(cur);
+        const nextId = idx >= 0 && idx + 1 < ids.length ? ids[idx + 1] : (String(root.aid) === "no" ? ids[0] : "no");
+        root.setAudioTrack(nextId);
     }
 
     function setSubTrack(id) {
         if (!root.running) return;
         root._sendCommand({ cmd: "set_track", kind: "sub", id: id });
+        root.showOsd(id === "no" ? Translation.tr("Subtitles: Off") : Translation.tr("Subtitle track #%1").arg(id));
+    }
+
+    function cycleSubTrack(reverse = false) {
+        const tracks = root.subTracks;
+        if (!Array.isArray(tracks) || tracks.length === 0) return;
+        const ids = ["no"].concat(tracks.map(t => Number(t.id)));
+        const curVal = (String(root.sid) === "no" || root.sid === false) ? "no" : Number(root.sid);
+        let idx = ids.indexOf(curVal);
+        if (idx < 0) idx = 0;
+        const nextIdx = (idx + (reverse ? -1 : 1) + ids.length) % ids.length;
+        root.setSubTrack(ids[nextIdx]);
     }
 
     function toggleSubVisibility() {
         const next = !root.subVisibility;
         root.subVisibility = next;
         if (root.running) root._sendCommand({ cmd: "set_sub_visibility", value: next });
+        root.showOsd(next ? Translation.tr("Subtitles: Visible") : Translation.tr("Subtitles: Hidden"));
     }
 
     function adjustSubDelay(delta) {
         const next = Math.max(-30.0, Math.min(30.0, Math.round((root.subDelay + (Number(delta) || 0)) * 100) / 100));
         root.subDelay = Math.abs(next) < 0.005 ? 0.0 : next;
         if (root.running) root._sendCommand({ cmd: "set_sub_delay", value: root.subDelay });
+        root.showOsd(Translation.tr("Sub delay: %1s").arg((root.subDelay >= 0 ? "+" : "") + root.subDelay.toFixed(1)));
     }
 
     function addSubtitleFile(path) {
         const clean = root._normalizeInputUrl(path);
         if (clean.length === 0 || !root.running) return;
         root._sendCommand({ cmd: "sub_add", path: clean });
+        root.showOsd(Translation.tr("Loaded external subtitle"));
     }
 
     function setWindowOpacity(op) {
@@ -501,6 +712,82 @@ Singleton {
 
     function applySizePreset(w, h) {
         root.requestResize(Math.round(w), Math.round(h));
+    }
+
+    // ---- Native mpv keyboard shortcuts (active ONLY while Super+G open & !textInputActive) ----
+    function handleKeyPress(event) {
+        if (!GlobalStates.overlayOpen || !root.running || !root.hasMedia || root.textInputActive) return false;
+        const key = event.key;
+        const mods = event.modifiers;
+        const isKeypad = (mods & Qt.KeypadModifier) !== 0;
+        const isAlt = (mods & Qt.AltModifier) !== 0;
+        const isShift = (mods & Qt.ShiftModifier) !== 0;
+        const isCtrl = (mods & Qt.ControlModifier) !== 0;
+        if (isCtrl) return false;
+
+        // Numpad pan/zoom (mpv standard)
+        if (isKeypad) {
+            if (key === Qt.Key_9 || key === Qt.Key_Plus) { root.setZoom(root.videoZoom + 0.1); return true; }
+            if (key === Qt.Key_1 || key === Qt.Key_Minus) { root.setZoom(root.videoZoom - 0.1); return true; }
+            if (key === Qt.Key_5) { root.resetZoom(); root.resetPan(); return true; }
+            if (key === Qt.Key_4) { root.setPanX(root.videoPanX - 0.05); return true; }
+            if (key === Qt.Key_6) { root.setPanX(root.videoPanX + 0.05); return true; }
+            if (key === Qt.Key_8) { root.setPanY(root.videoPanY - 0.05); return true; }
+            if (key === Qt.Key_2) { root.setPanY(root.videoPanY + 0.05); return true; }
+        }
+
+        // Alt+ shortcuts for non-numpad keyboards (mpv standard)
+        if (isAlt) {
+            if (key === Qt.Key_Plus || key === Qt.Key_Equal) { root.setZoom(root.videoZoom + 0.1); return true; }
+            if (key === Qt.Key_Minus) { root.setZoom(root.videoZoom - 0.1); return true; }
+            if (key === Qt.Key_Backspace) { root.resetView(); return true; }
+            if (key === Qt.Key_Left) { root.setPanX(root.videoPanX - 0.05); return true; }
+            if (key === Qt.Key_Right) { root.setPanX(root.videoPanX + 0.05); return true; }
+            if (key === Qt.Key_Up) { root.setPanY(root.videoPanY - 0.05); return true; }
+            if (key === Qt.Key_Down) { root.setPanY(root.videoPanY + 0.05); return true; }
+            return false;
+        }
+
+        // Picture EQ 1–8 & Volume 9/0, / *
+        switch (key) {
+        case Qt.Key_1: root.setContrast(root.contrast - 5); return true;
+        case Qt.Key_2: root.setContrast(root.contrast + 5); return true;
+        case Qt.Key_3: root.setBrightness(root.brightness - 5); return true;
+        case Qt.Key_4: root.setBrightness(root.brightness + 5); return true;
+        case Qt.Key_5: root.setGamma(root.gamma - 5); return true;
+        case Qt.Key_6: root.setGamma(root.gamma + 5); return true;
+        case Qt.Key_7: root.setSaturation(root.saturation - 5); return true;
+        case Qt.Key_8: root.setSaturation(root.saturation + 5); return true;
+        case Qt.Key_9:
+        case Qt.Key_Slash: root.setVolume(root.volume - 5); return true;
+        case Qt.Key_0:
+        case Qt.Key_Asterisk: root.setVolume(root.volume + 5); return true;
+        case Qt.Key_M: root.toggleMute(); return true;
+        case Qt.Key_Space:
+        case Qt.Key_P: root.togglePause(); return true;
+        case Qt.Key_Left: root.seekRelative(isShift ? -1 : -5); return true;
+        case Qt.Key_Right: root.seekRelative(isShift ? 1 : 5); return true;
+        case Qt.Key_Up: root.seekRelative(60); return true;
+        case Qt.Key_Down: root.seekRelative(-60); return true;
+        case Qt.Key_Comma: root.frameBackStep(); return true;
+        case Qt.Key_Period: root.frameStep(); return true;
+        case Qt.Key_BracketLeft: root.setSpeed(root.speed - 0.1); return true;
+        case Qt.Key_BracketRight: root.setSpeed(root.speed + 0.1); return true;
+        case Qt.Key_BraceLeft: root.setSpeed(root.speed / 2.0); return true;
+        case Qt.Key_BraceRight: root.setSpeed(root.speed * 2.0); return true;
+        case Qt.Key_Backspace: root.setSpeed(1.0); return true;
+        case Qt.Key_L:
+            if (isShift) root.toggleLoop();
+            else root.cycleAbLoop();
+            return true;
+        case Qt.Key_NumberSign: root.cycleAudioTrack(); return true;
+        case Qt.Key_J: root.cycleSubTrack(isShift); return true;
+        case Qt.Key_V: root.toggleSubVisibility(); return true;
+        case Qt.Key_Z: root.adjustSubDelay(-0.1); return true;
+        case Qt.Key_X: root.adjustSubDelay(0.1); return true;
+        case Qt.Key_D: root.toggleDeinterlace(); return true;
+        default: return false;
+        }
     }
 
     function openFileDialog() {
@@ -546,10 +833,20 @@ Singleton {
         return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
     }
 
-    // ---- Reactive visibility & Hyprland window-map sync ----
+    // ---- Reactive lifecycle & Hyprland window-map sync ----
+    onWidgetInOpenListChanged: {
+        if (!root.widgetInOpenList && (root.running || root.hasMedia)) {
+            root.stop();
+        }
+    }
+
     Connections {
         target: GlobalStates
         function onOverlayOpenChanged() {
+            if (!GlobalStates.overlayOpen) {
+                root.osdText = "";
+                osdTimer.stop();
+            }
             root._syncWindowVisibility();
         }
     }
@@ -580,6 +877,13 @@ Singleton {
 
     // ---- Timers (zero active timers while idle) ----
     Timer {
+        id: osdTimer
+        interval: 1400
+        repeat: false
+        onTriggered: root.osdText = ""
+    }
+
+    Timer {
         id: geomThrottleTimer
         interval: 30
         repeat: false
@@ -591,6 +895,13 @@ Singleton {
         interval: 90
         repeat: false
         onTriggered: root._applyGeometry(true)
+    }
+
+    Timer {
+        id: restoreMoveTimer
+        interval: 140
+        repeat: false
+        onTriggered: root._executeRestoreMove()
     }
 
     Timer {
@@ -720,7 +1031,24 @@ Singleton {
                         if (ev.video_rotate !== undefined) root.videoRotate = Number(ev.video_rotate) || 0;
                         if (ev.hflip !== undefined) root.hflip = Boolean(ev.hflip);
                         if (ev.fit_mode !== undefined) root.fitMode = String(ev.fit_mode ?? "fit");
-                        if (ev.video_zoom !== undefined) root.videoZoom = Number(ev.video_zoom) || 0.0;
+                        if (ev.video_zoom !== undefined) {
+                            const z = Number(ev.video_zoom) || 0.0;
+                            root.videoZoom = Math.abs(z) < 0.0005 ? 0.0 : z;
+                        }
+                        if (ev.video_scale_x !== undefined) root.videoScaleX = Number(ev.video_scale_x) || 1.0;
+                        if (ev.video_scale_y !== undefined) root.videoScaleY = Number(ev.video_scale_y) || 1.0;
+                        if (ev.video_pan_x !== undefined) {
+                            const px = Number(ev.video_pan_x) || 0.0;
+                            root.videoPanX = Math.abs(px) < 0.0005 ? 0.0 : px;
+                        }
+                        if (ev.video_pan_y !== undefined) {
+                            const py = Number(ev.video_pan_y) || 0.0;
+                            root.videoPanY = Math.abs(py) < 0.0005 ? 0.0 : py;
+                        }
+                        if (ev.contrast !== undefined) root.contrast = Math.round(Number(ev.contrast) || 0);
+                        if (ev.brightness !== undefined) root.brightness = Math.round(Number(ev.brightness) || 0);
+                        if (ev.gamma !== undefined) root.gamma = Math.round(Number(ev.gamma) || 0);
+                        if (ev.saturation !== undefined) root.saturation = Math.round(Number(ev.saturation) || 0);
                         if (!prevHadVideo && root.videoWidth > 0 && root.videoHeight > 0 && root.hasActiveWindow) {
                             root._applyGeometry(true);
                             root._applyOpacity(true);
@@ -747,15 +1075,17 @@ Singleton {
             forceKillTimer.stop();
             geomThrottleTimer.stop();
             geomSettleTimer.stop();
+            restoreMoveTimer.stop();
             restorePinTimer.stop();
             retrySnapTimer1.stop();
             retrySnapTimer2.stop();
+            osdTimer.stop();
             const wasIntentional = root._stoppingIntentionally;
             const pendingUrl = root._pendingReloadUrl;
             root._stoppingIntentionally = false;
             root._pendingReloadUrl = "";
             root._resetPlaybackState();
-            if (pendingUrl.length > 0 && root.widgetOpen) {
+            if (pendingUrl.length > 0 && root.widgetInOpenList) {
                 Qt.callLater(() => root.loadMedia(pendingUrl));
                 return;
             }

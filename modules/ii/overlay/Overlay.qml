@@ -19,7 +19,7 @@ Scope {
     
     Loader {
         id: overlayLoader
-        active: GlobalStates.overlayOpen || OverlayContext.hasPinnedWidgets
+        active: GlobalStates.overlayOpen || OverlayContext.hasPinnedWidgets || OverlayMpvService.filePickerOpen
         sourceComponent: PanelWindow {
             id: overlayWindow
             exclusionMode: ExclusionMode.Ignore
@@ -49,6 +49,7 @@ Scope {
                 windows: [overlayWindow]
                 active: false
                 onCleared: () => {
+                    if (OverlayMpvService.filePickerOpen) return;
                     if (!active) GlobalStates.overlayOpen = false;
                 }
             }
@@ -60,11 +61,22 @@ Scope {
                 }
             }
 
+            Connections {
+                target: OverlayMpvService
+                function onFilePickerOpenChanged() {
+                    if (OverlayMpvService.filePickerOpen) {
+                        grab.active = false;
+                    } else if (GlobalStates.overlayOpen) {
+                        delayedGrabTimer.restart();
+                    }
+                }
+            }
+
             Timer {
                 id: delayedGrabTimer
                 interval: Appearance.animation.elementMoveFast.duration
                 onTriggered: {
-                    grab.active = GlobalStates.overlayOpen;
+                    grab.active = GlobalStates.overlayOpen && !OverlayMpvService.filePickerOpen;
                 }
             }
 

@@ -23,6 +23,7 @@ AbstractOverlayWidget {
     // To be defined by subclasses
     required property Item contentItem
     property bool fancyBorders: true
+    property bool transparentFrame: false
     property bool showCenterButton: false
     property bool showClickabilityButton: true
 
@@ -87,7 +88,7 @@ AbstractOverlayWidget {
     opacity: (GlobalStates.overlayOpen || !clickthrough) ? 1.0 : Config.options.overlay.clickthroughOpacity
 
     // Guarded states & registration funcs
-    property bool open: Persistent.states.overlay.open
+    property bool open: Persistent.states.overlay.open.includes(identifier)
     property bool actuallyPinned: pinned && open
     property bool actuallyClickable: !clickthrough && actuallyPinned && open
     onActuallyPinnedChanged: reportPinnedState();
@@ -148,6 +149,7 @@ AbstractOverlayWidget {
     }
     DragHandler {
         id: dragHandler
+        enabled: root.draggable || root.resizing
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         target: (root.draggable && !root.resizing) ? root : null
         onActiveChanged: { // Handle drag release
@@ -199,7 +201,7 @@ AbstractOverlayWidget {
             fill: parent
             margins: root.resizeMargin
         }
-        color: ColorUtils.transparentize(Appearance.colors.colLayer1Base, (root.fancyBorders && GlobalStates.overlayOpen) ? 0 : 1)
+        color: ColorUtils.transparentize(Appearance.colors.colLayer1Base, (root.fancyBorders && !root.transparentFrame && GlobalStates.overlayOpen) ? 0 : 1)
         radius: root.radius
         border.color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, GlobalStates.overlayOpen ? 0 : 1)
         border.width: 1
@@ -226,7 +228,7 @@ AbstractOverlayWidget {
                 Layout.fillWidth: true
                 implicitWidth: titleBarRow.implicitWidth + root.padding * 2
                 implicitHeight: titleBarRow.implicitHeight + root.padding * 2
-                color: root.fancyBorders ? "transparent" : Appearance.colors.colLayer1Base
+                color: root.transparentFrame ? Appearance.colors.colLayer1Base : (root.fancyBorders ? "transparent" : Appearance.colors.colLayer1Base)
                 // border.color: Appearance.colors.colOutlineVariant
                 // border.width: 1
                 

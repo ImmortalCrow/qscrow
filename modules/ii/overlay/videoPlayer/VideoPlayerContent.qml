@@ -25,6 +25,20 @@ OverlayBackground {
     readonly property bool hasMedia: OverlayMpvService.hasMedia
     readonly property bool hasLiveVideo: OverlayMpvService.hasActiveWindow
     readonly property bool glassEnabled: Config.options.background.widgets.glass.enable
+    readonly property bool urlInputFocused: idleUrlField.activeFocus || activeUrlField.activeFocus
+
+    // True whenever the pointer is over an interactive control surface so StyledOverlayWidget's
+    // DragHandler yields cleanly to sliders, Flickable scrolling, buttons, and TextFields.
+    readonly property bool controlsInteracting: root.isSeeking
+        || root.urlInputFocused
+        || topBarHover.hovered
+        || bottomBarHover.hovered
+        || optionsDrawerHover.hovered
+        || idlePanelHover.hovered
+        || missingPanelHover.hovered
+
+    onUrlInputFocusedChanged: OverlayMpvService.textInputActive = root.urlInputFocused
+    Component.onDestruction: OverlayMpvService.textInputActive = false
 
     // Completely transparent when closed (watch-only) OR while live mpv video renders behind controls
     color: !root.overlayOpen
@@ -88,6 +102,14 @@ OverlayBackground {
             radius: root.radius
             color: Appearance.colors.colErrorContainer
 
+            HoverHandler { id: missingPanelHover }
+
+            MouseArea {
+                anchors.fill: parent
+                onPressed: (mouse) => mouse.accepted = true
+                onClicked: (mouse) => mouse.accepted = true
+            }
+
             ColumnLayout {
                 anchors.centerIn: parent
                 width: Math.min(parent.width - 32, 420)
@@ -128,93 +150,113 @@ OverlayBackground {
         }
 
         // 2) Idle / Empty Launcher State (no media loaded yet)
-        ColumnLayout {
+        Item {
             anchors.centerIn: parent
-            width: Math.min(parent.width - 36, 460)
+            width: Math.min(parent.width - 28, 480)
+            height: idleCol.implicitHeight + 24
             visible: (!OverlayMpvService.checked || OverlayMpvService.available) && !root.hasMedia
-            spacing: 10
 
-            MaterialSymbol {
-                Layout.alignment: Qt.AlignHCenter
-                text: "movie"
-                iconSize: 34
-                color: Appearance.colors.colPrimary
+            HoverHandler { id: idlePanelHover }
+
+            MouseArea {
+                anchors.fill: parent
+                onPressed: (mouse) => mouse.accepted = true
+                onClicked: (mouse) => mouse.accepted = true
             }
 
-            StyledText {
-                Layout.alignment: Qt.AlignHCenter
-                text: Translation.tr("MPV Overlay Video Player")
-                font.pixelSize: Appearance.font.pixelSize.large
-                font.weight: Font.DemiBold
-                color: Appearance.colors.colOnSurface
-            }
+            ColumnLayout {
+                id: idleCol
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    verticalCenter: parent.verticalCenter
+                    leftMargin: 12
+                    rightMargin: 12
+                }
+                spacing: 10
 
-            StyledText {
-                Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                text: Translation.tr("Drop a video file here, pick a local file, or paste a stream / YouTube URL. Close Super + G for distraction-free watching.")
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colOnLayer2
-                opacity: 0.8
-                wrapMode: Text.WordWrap
-            }
+                MaterialSymbol {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: "movie"
+                    iconSize: 34
+                    color: Appearance.colors.colPrimary
+                }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-
-                TextField {
-                    id: idleUrlField
-                    Layout.fillWidth: true
-                    implicitHeight: 32
-                    placeholderText: Translation.tr("Paste video path or URL...")
+                StyledText {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: Translation.tr("MPV Overlay Video Player")
+                    font.pixelSize: Appearance.font.pixelSize.large
+                    font.weight: Font.DemiBold
                     color: Appearance.colors.colOnSurface
-                    placeholderTextColor: Appearance.colors.colSubtext
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    selectByMouse: true
-                    background: Rectangle {
-                        radius: Appearance.rounding.small
-                        color: Qt.alpha(Appearance.colors.colLayer1Base, 0.78)
-                        border.width: 1
-                        border.color: idleUrlField.activeFocus ? Appearance.colors.colPrimary : Appearance.colors.colOutlineVariant
-                    }
-                    onAccepted: {
-                        const val = text.trim();
-                        if (val.length > 0) {
-                            OverlayMpvService.loadMedia(val);
-                            text = "";
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    text: Translation.tr("Drop a video file here, pick a local file, or paste a stream / YouTube URL. Close Super + G for distraction-free watching.")
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: Appearance.colors.colOnLayer2
+                    opacity: 0.8
+                    wrapMode: Text.WordWrap
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    TextField {
+                        id: idleUrlField
+                        Layout.fillWidth: true
+                        implicitHeight: 32
+                        placeholderText: Translation.tr("Paste video path or URL...")
+                        color: Appearance.colors.colOnSurface
+                        placeholderTextColor: Appearance.colors.colSubtext
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        selectByMouse: true
+                        background: Rectangle {
+                            radius: Appearance.rounding.small
+                            color: Qt.alpha(Appearance.colors.colLayer1Base, 0.78)
+                            border.width: 1
+                            border.color: idleUrlField.activeFocus ? Appearance.colors.colPrimary : Appearance.colors.colOutlineVariant
+                        }
+                        onAccepted: {
+                            const val = text.trim();
+                            if (val.length > 0) {
+                                OverlayMpvService.loadMedia(val);
+                                text = "";
+                            }
                         }
                     }
-                }
 
-                DialogButton {
-                    buttonText: Translation.tr("Load")
-                    enabled: idleUrlField.text.trim().length > 0
-                    colBackground: Appearance.colors.colPrimary
-                    colBackgroundHover: Appearance.colors.colPrimaryHover
-                    colRipple: Appearance.colors.colPrimaryActive
-                    colText: Appearance.colors.colOnPrimary
-                    onClicked: {
-                        OverlayMpvService.loadMedia(idleUrlField.text.trim());
-                        idleUrlField.text = "";
+                    DialogButton {
+                        buttonText: Translation.tr("Load")
+                        enabled: idleUrlField.text.trim().length > 0
+                        colBackground: Appearance.colors.colPrimary
+                        colBackgroundHover: Appearance.colors.colPrimaryHover
+                        colRipple: Appearance.colors.colPrimaryActive
+                        colText: Appearance.colors.colOnPrimary
+                        onClicked: {
+                            OverlayMpvService.loadMedia(idleUrlField.text.trim());
+                            idleUrlField.text = "";
+                        }
+                    }
+
+                    DialogButton {
+                        buttonText: Translation.tr("Open File")
+                        onClicked: OverlayMpvService.openFileDialog()
                     }
                 }
 
-                DialogButton {
-                    buttonText: Translation.tr("Open File")
-                    onClicked: OverlayMpvService.openFileDialog()
+                StyledText {
+                    visible: OverlayMpvService.errorMessage.length > 0
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    text: OverlayMpvService.errorMessage
+                    textFormat: Text.PlainText
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: Appearance.colors.colError
+                    wrapMode: Text.WordWrap
                 }
-            }
-
-            StyledText {
-                visible: OverlayMpvService.errorMessage.length > 0
-                Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                text: OverlayMpvService.errorMessage
-                textFormat: Text.PlainText
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colError
-                wrapMode: Text.WordWrap
             }
         }
 
@@ -233,10 +275,18 @@ OverlayBackground {
                     margins: 8
                 }
                 radius: Appearance.rounding.small
-                color: Qt.alpha(Appearance.colors.colLayer1Base, 0.80)
+                color: Qt.alpha(Appearance.colors.colLayer1Base, 0.82)
                 border.width: 1
                 border.color: Qt.alpha(Appearance.colors.colOutlineVariant, 0.45)
                 implicitHeight: topBarCol.implicitHeight + 8
+
+                HoverHandler { id: topBarHover }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onPressed: (mouse) => mouse.accepted = true
+                    onClicked: (mouse) => mouse.accepted = true
+                }
 
                 ColumnLayout {
                     id: topBarCol
@@ -309,7 +359,7 @@ OverlayBackground {
                         PlayerIconButton {
                             symbol: "tune"
                             toggled: root.optionsOpen
-                            tooltipText: Translation.tr("Video, aspect, tracks & mpv options")
+                            tooltipText: Translation.tr("Video, EQ, zoom/scale/pan, tracks & mpv options")
                             onClicked: root.optionsOpen = !root.optionsOpen
                         }
 
@@ -383,7 +433,35 @@ OverlayBackground {
                 }
             }
 
-            // Settings / Dimensions / Tracks Drawer (scrollable so it fits at minimumHeight 240)
+            // Brief OSD toast for keyboard shortcuts / value feedback (hidden when Super+G closes)
+            Rectangle {
+                visible: root.overlayOpen && !root.optionsOpen && OverlayMpvService.osdText.length > 0
+                anchors {
+                    top: topBar.bottom
+                    horizontalCenter: parent.horizontalCenter
+                    topMargin: 8
+                }
+                radius: Appearance.rounding.full
+                color: Qt.alpha(Appearance.colors.colLayer1Base, 0.86)
+                border.width: 1
+                border.color: Qt.alpha(Appearance.colors.colPrimary, 0.45)
+                implicitHeight: 24
+                implicitWidth: osdLabel.implicitWidth + 18
+
+                StyledText {
+                    id: osdLabel
+                    anchors.centerIn: parent
+                    text: OverlayMpvService.osdText
+                    textFormat: Text.PlainText
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    font.family: Appearance.font.family.monospace
+                    font.weight: Font.Medium
+                    font.features: { "tnum": 1 }
+                    color: Appearance.colors.colOnSurface
+                }
+            }
+
+            // Settings / View / Picture EQ / Tracks Drawer (scrollable; intercepts clicks & drags cleanly)
             Rectangle {
                 id: optionsDrawer
                 visible: root.optionsOpen
@@ -398,33 +476,50 @@ OverlayBackground {
                     rightMargin: 8
                 }
                 radius: Appearance.rounding.small
-                color: Qt.alpha(Appearance.colors.colLayer1Base, 0.88)
+                color: Qt.alpha(Appearance.colors.colLayer1Base, 0.90)
                 border.width: 1
                 border.color: Qt.alpha(Appearance.colors.colOutlineVariant, 0.55)
 
+                HoverHandler { id: optionsDrawerHover }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onPressed: (mouse) => mouse.accepted = true
+                    onClicked: (mouse) => mouse.accepted = true
+                }
+
                 Flickable {
+                    id: drawerFlick
                     anchors.fill: parent
                     anchors.margins: 8
                     contentWidth: width
                     contentHeight: drawerCol.implicitHeight
                     clip: true
+                    boundsBehavior: Flickable.StopAtBounds
 
                     ColumnLayout {
                         id: drawerCol
                         width: parent.width
                         spacing: 7
 
-                        // Row 1: Fit / Aspect mode
+                        // ---- Section 1: View & Geometry ----
+                        SectionHeader {
+                            text: Translation.tr("View & Geometry")
+                            actionLabel: Translation.tr("Reset View")
+                            actionVisible: Math.abs(OverlayMpvService.videoZoom) > 0.001
+                                || Math.abs(OverlayMpvService.videoScaleX - 1.0) > 0.001
+                                || Math.abs(OverlayMpvService.videoScaleY - 1.0) > 0.001
+                                || Math.abs(OverlayMpvService.videoPanX) > 0.001
+                                || Math.abs(OverlayMpvService.videoPanY) > 0.001
+                            onActionClicked: OverlayMpvService.resetView()
+                        }
+
+                        // Fit / Aspect mode
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 6
 
-                            StyledText {
-                                text: Translation.tr("Fit")
-                                font.pixelSize: Appearance.font.pixelSize.smallest
-                                color: Appearance.colors.colSubtext
-                                Layout.preferredWidth: 58
-                            }
+                            RowLabel { text: Translation.tr("Fit") }
 
                             Flow {
                                 Layout.fillWidth: true
@@ -447,17 +542,12 @@ OverlayBackground {
                             }
                         }
 
-                        // Row 2: Size Presets & Match Video
+                        // Size Presets & Match Video
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 6
 
-                            StyledText {
-                                text: Translation.tr("Size")
-                                font.pixelSize: Appearance.font.pixelSize.smallest
-                                color: Appearance.colors.colSubtext
-                                Layout.preferredWidth: 58
-                            }
+                            RowLabel { text: Translation.tr("Size") }
 
                             Flow {
                                 Layout.fillWidth: true
@@ -483,36 +573,199 @@ OverlayBackground {
                             }
                         }
 
-                        // Row 3: Zoom, Rotate, H-Flip, HWDec, Deinterlace
+                        // Video Zoom (`video-zoom`: -0.1 / explicit 0 reset / +0.1 + slider)
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 5
+
+                            RowLabel { text: Translation.tr("Zoom") }
+
+                            OptionChip {
+                                symbol: "remove"
+                                label: ""
+                                onClicked: OverlayMpvService.setZoom(OverlayMpvService.videoZoom - 0.1)
+                            }
+                            OptionChip {
+                                label: "0"
+                                toggled: Math.abs(OverlayMpvService.videoZoom) > 0.001
+                                onClicked: OverlayMpvService.resetZoom()
+                            }
+                            OptionChip {
+                                symbol: "add"
+                                label: ""
+                                onClicked: OverlayMpvService.setZoom(OverlayMpvService.videoZoom + 0.1)
+                            }
+                            Slider {
+                                Layout.fillWidth: true
+                                from: -1.5
+                                to: 2.0
+                                stepSize: 0.05
+                                value: Math.max(from, Math.min(to, OverlayMpvService.videoZoom))
+                                onMoved: OverlayMpvService.setZoom(value)
+                            }
+                            ValueReadout {
+                                text: {
+                                    const z = OverlayMpvService.videoZoom;
+                                    if (Math.abs(z) < 0.001) return "0.00";
+                                    return (z > 0 ? "+" : "") + z.toFixed(2);
+                                }
+                            }
+                        }
+
+                        // Scale X (`video-scale-x`)
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 5
+
+                            RowLabel { text: Translation.tr("Scale X") }
+
+                            OptionChip {
+                                symbol: "remove"
+                                label: ""
+                                onClicked: OverlayMpvService.setScaleX(OverlayMpvService.videoScaleX - 0.05)
+                            }
+                            OptionChip {
+                                label: "1.00×"
+                                toggled: Math.abs(OverlayMpvService.videoScaleX - 1.0) > 0.001
+                                onClicked: OverlayMpvService.resetScaleX()
+                            }
+                            OptionChip {
+                                symbol: "add"
+                                label: ""
+                                onClicked: OverlayMpvService.setScaleX(OverlayMpvService.videoScaleX + 0.05)
+                            }
+                            Slider {
+                                Layout.fillWidth: true
+                                from: 0.25
+                                to: 2.5
+                                stepSize: 0.05
+                                value: Math.max(from, Math.min(to, OverlayMpvService.videoScaleX))
+                                onMoved: OverlayMpvService.setScaleX(value)
+                            }
+                            ValueReadout { text: `${OverlayMpvService.videoScaleX.toFixed(2)}×` }
+                        }
+
+                        // Scale Y (`video-scale-y`)
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 5
+
+                            RowLabel { text: Translation.tr("Scale Y") }
+
+                            OptionChip {
+                                symbol: "remove"
+                                label: ""
+                                onClicked: OverlayMpvService.setScaleY(OverlayMpvService.videoScaleY - 0.05)
+                            }
+                            OptionChip {
+                                label: "1.00×"
+                                toggled: Math.abs(OverlayMpvService.videoScaleY - 1.0) > 0.001
+                                onClicked: OverlayMpvService.resetScaleY()
+                            }
+                            OptionChip {
+                                symbol: "add"
+                                label: ""
+                                onClicked: OverlayMpvService.setScaleY(OverlayMpvService.videoScaleY + 0.05)
+                            }
+                            Slider {
+                                Layout.fillWidth: true
+                                from: 0.25
+                                to: 2.5
+                                stepSize: 0.05
+                                value: Math.max(from, Math.min(to, OverlayMpvService.videoScaleY))
+                                onMoved: OverlayMpvService.setScaleY(value)
+                            }
+                            ValueReadout { text: `${OverlayMpvService.videoScaleY.toFixed(2)}×` }
+                        }
+
+                        // Pan X (`video-pan-x`)
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 5
+
+                            RowLabel { text: Translation.tr("Pan X") }
+
+                            OptionChip {
+                                symbol: "remove"
+                                label: ""
+                                onClicked: OverlayMpvService.setPanX(OverlayMpvService.videoPanX - 0.05)
+                            }
+                            OptionChip {
+                                label: "0"
+                                toggled: Math.abs(OverlayMpvService.videoPanX) > 0.001
+                                onClicked: OverlayMpvService.setPanX(0.0)
+                            }
+                            OptionChip {
+                                symbol: "add"
+                                label: ""
+                                onClicked: OverlayMpvService.setPanX(OverlayMpvService.videoPanX + 0.05)
+                            }
+                            Slider {
+                                Layout.fillWidth: true
+                                from: -1.0
+                                to: 1.0
+                                stepSize: 0.05
+                                value: Math.max(from, Math.min(to, OverlayMpvService.videoPanX))
+                                onMoved: OverlayMpvService.setPanX(value)
+                            }
+                            ValueReadout {
+                                text: {
+                                    const p = OverlayMpvService.videoPanX;
+                                    if (Math.abs(p) < 0.001) return "0.00";
+                                    return (p > 0 ? "+" : "") + p.toFixed(2);
+                                }
+                            }
+                        }
+
+                        // Pan Y (`video-pan-y`)
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 5
+
+                            RowLabel { text: Translation.tr("Pan Y") }
+
+                            OptionChip {
+                                symbol: "remove"
+                                label: ""
+                                onClicked: OverlayMpvService.setPanY(OverlayMpvService.videoPanY - 0.05)
+                            }
+                            OptionChip {
+                                label: "0"
+                                toggled: Math.abs(OverlayMpvService.videoPanY) > 0.001
+                                onClicked: OverlayMpvService.setPanY(0.0)
+                            }
+                            OptionChip {
+                                symbol: "add"
+                                label: ""
+                                onClicked: OverlayMpvService.setPanY(OverlayMpvService.videoPanY + 0.05)
+                            }
+                            Slider {
+                                Layout.fillWidth: true
+                                from: -1.0
+                                to: 1.0
+                                stepSize: 0.05
+                                value: Math.max(from, Math.min(to, OverlayMpvService.videoPanY))
+                                onMoved: OverlayMpvService.setPanY(value)
+                            }
+                            ValueReadout {
+                                text: {
+                                    const p = OverlayMpvService.videoPanY;
+                                    if (Math.abs(p) < 0.001) return "0.00";
+                                    return (p > 0 ? "+" : "") + p.toFixed(2);
+                                }
+                            }
+                        }
+
+                        // Rotate, H-Flip, HWDec, Deinterlace
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 6
 
-                            StyledText {
-                                text: Translation.tr("Video")
-                                font.pixelSize: Appearance.font.pixelSize.smallest
-                                color: Appearance.colors.colSubtext
-                                Layout.preferredWidth: 58
-                            }
+                            RowLabel { text: Translation.tr("Video") }
 
                             Flow {
                                 Layout.fillWidth: true
                                 spacing: 4
-                                OptionChip {
-                                    symbol: "zoom_out"
-                                    label: ""
-                                    onClicked: OverlayMpvService.setZoom(OverlayMpvService.videoZoom - 0.1)
-                                }
-                                OptionChip {
-                                    label: `${Math.round(Math.pow(2, OverlayMpvService.videoZoom) * 100)}%`
-                                    toggled: Math.abs(OverlayMpvService.videoZoom) > 0.01
-                                    onClicked: OverlayMpvService.setZoom(0)
-                                }
-                                OptionChip {
-                                    symbol: "zoom_in"
-                                    label: ""
-                                    onClicked: OverlayMpvService.setZoom(OverlayMpvService.videoZoom + 0.1)
-                                }
                                 OptionChip {
                                     symbol: "rotate_right"
                                     label: `${OverlayMpvService.videoRotate}°`
@@ -540,17 +793,12 @@ OverlayBackground {
                             }
                         }
 
-                        // Row 4: Opacity slider (30% - 100%)
+                        // Opacity slider (30% - 100%)
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 6
 
-                            StyledText {
-                                text: Translation.tr("Opacity")
-                                font.pixelSize: Appearance.font.pixelSize.smallest
-                                color: Appearance.colors.colSubtext
-                                Layout.preferredWidth: 58
-                            }
+                            RowLabel { text: Translation.tr("Opacity") }
 
                             Slider {
                                 Layout.fillWidth: true
@@ -561,28 +809,53 @@ OverlayBackground {
                                 onMoved: OverlayMpvService.setWindowOpacity(value)
                             }
 
-                            StyledText {
-                                text: `${Math.round(OverlayMpvService.windowOpacity * 100)}%`
-                                font.pixelSize: Appearance.font.pixelSize.smallest
-                                font.family: Appearance.font.family.monospace
-                                font.features: { "tnum": 1 }
-                                color: Appearance.colors.colOnSurface
-                                Layout.preferredWidth: 38
-                                horizontalAlignment: Text.AlignRight
-                            }
+                            ValueReadout { text: `${Math.round(OverlayMpvService.windowOpacity * 100)}%` }
                         }
 
-                        // Row 5: Speed presets (0.5x - 2x + -0.25 / +0.25 up to 4x)
+                        // ---- Section 2: Picture EQ (mpv 1–8) ----
+                        SectionHeader {
+                            text: Translation.tr("Picture EQ (keys 1–8)")
+                            actionLabel: Translation.tr("Reset EQ")
+                            actionVisible: OverlayMpvService.contrast !== 0
+                                || OverlayMpvService.brightness !== 0
+                                || OverlayMpvService.gamma !== 0
+                                || OverlayMpvService.saturation !== 0
+                            onActionClicked: OverlayMpvService.resetEq()
+                        }
+
+                        EqRow {
+                            label: Translation.tr("Contrast")
+                            value: OverlayMpvService.contrast
+                            onValueEdited: (v) => OverlayMpvService.setContrast(v)
+                        }
+                        EqRow {
+                            label: Translation.tr("Bright")
+                            value: OverlayMpvService.brightness
+                            onValueEdited: (v) => OverlayMpvService.setBrightness(v)
+                        }
+                        EqRow {
+                            label: Translation.tr("Gamma")
+                            value: OverlayMpvService.gamma
+                            onValueEdited: (v) => OverlayMpvService.setGamma(v)
+                        }
+                        EqRow {
+                            label: Translation.tr("Satur.")
+                            value: OverlayMpvService.saturation
+                            onValueEdited: (v) => OverlayMpvService.setSaturation(v)
+                        }
+
+                        // ---- Section 3: Playback & Tracks ----
+                        SectionHeader {
+                            text: Translation.tr("Playback & Tracks")
+                            actionVisible: false
+                        }
+
+                        // Speed presets (0.5x - 2x + -0.25 / +0.25 up to 4x)
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 6
 
-                            StyledText {
-                                text: Translation.tr("Speed")
-                                font.pixelSize: Appearance.font.pixelSize.smallest
-                                color: Appearance.colors.colSubtext
-                                Layout.preferredWidth: 58
-                            }
+                            RowLabel { text: Translation.tr("Speed") }
 
                             Flow {
                                 Layout.fillWidth: true
@@ -609,18 +882,13 @@ OverlayBackground {
                             }
                         }
 
-                        // Row 6: Audio tracks
+                        // Audio tracks
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 6
                             visible: OverlayMpvService.audioTracks.length > 0
 
-                            StyledText {
-                                text: Translation.tr("Audio")
-                                font.pixelSize: Appearance.font.pixelSize.smallest
-                                color: Appearance.colors.colSubtext
-                                Layout.preferredWidth: 58
-                            }
+                            RowLabel { text: Translation.tr("Audio") }
 
                             Flow {
                                 Layout.fillWidth: true
@@ -647,17 +915,12 @@ OverlayBackground {
                             }
                         }
 
-                        // Row 7: Subtitle tracks + visibility + delay + external file
+                        // Subtitle tracks + visibility + delay + external file
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 6
 
-                            StyledText {
-                                text: Translation.tr("Subtitles")
-                                font.pixelSize: Appearance.font.pixelSize.smallest
-                                color: Appearance.colors.colSubtext
-                                Layout.preferredWidth: 58
-                            }
+                            RowLabel { text: Translation.tr("Subtitles") }
 
                             Flow {
                                 Layout.fillWidth: true
@@ -724,10 +987,18 @@ OverlayBackground {
                     margins: 8
                 }
                 radius: Appearance.rounding.small
-                color: Qt.alpha(Appearance.colors.colLayer1Base, 0.82)
+                color: Qt.alpha(Appearance.colors.colLayer1Base, 0.84)
                 border.width: 1
                 border.color: Qt.alpha(Appearance.colors.colOutlineVariant, 0.45)
                 implicitHeight: bottomCol.implicitHeight + 8
+
+                HoverHandler { id: bottomBarHover }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onPressed: (mouse) => mouse.accepted = true
+                    onClicked: (mouse) => mouse.accepted = true
+                }
 
                 ColumnLayout {
                     id: bottomCol
@@ -792,7 +1063,7 @@ OverlayBackground {
                         PlayerIconButton {
                             symbol: OverlayMpvService.paused ? "play_arrow" : "pause"
                             toggled: !OverlayMpvService.paused
-                            tooltipText: OverlayMpvService.paused ? Translation.tr("Play") : Translation.tr("Pause")
+                            tooltipText: OverlayMpvService.paused ? Translation.tr("Play (Space)") : Translation.tr("Pause (Space)")
                             onClicked: OverlayMpvService.togglePause()
                         }
 
@@ -811,14 +1082,14 @@ OverlayBackground {
                         PlayerIconButton {
                             visible: root.width >= 430
                             symbol: "skip_previous"
-                            tooltipText: Translation.tr("Previous frame")
+                            tooltipText: Translation.tr("Previous frame (,)")
                             onClicked: OverlayMpvService.frameBackStep()
                         }
 
                         PlayerIconButton {
                             visible: root.width >= 430
                             symbol: "skip_next"
-                            tooltipText: Translation.tr("Next frame")
+                            tooltipText: Translation.tr("Next frame (.)")
                             onClicked: OverlayMpvService.frameStep()
                         }
 
@@ -844,8 +1115,8 @@ OverlayBackground {
                             symbol: "repeat_one"
                             toggled: OverlayMpvService.loopFile === "inf"
                             tooltipText: OverlayMpvService.loopFile === "inf"
-                                ? Translation.tr("Loop file: On")
-                                : Translation.tr("Loop file: Off")
+                                ? Translation.tr("Loop file: On (Shift+L)")
+                                : Translation.tr("Loop file: Off (Shift+L)")
                             onClicked: OverlayMpvService.toggleLoop()
                         }
 
@@ -868,7 +1139,7 @@ OverlayBackground {
                                 ? "volume_off"
                                 : (OverlayMpvService.volume < 50 ? "volume_down" : "volume_up")
                             toggled: OverlayMpvService.muted
-                            tooltipText: OverlayMpvService.muted ? Translation.tr("Unmute") : Translation.tr("Mute")
+                            tooltipText: OverlayMpvService.muted ? Translation.tr("Unmute (m)") : Translation.tr("Mute (m)")
                             onClicked: OverlayMpvService.toggleMute()
                         }
 
@@ -920,6 +1191,84 @@ OverlayBackground {
     }
 
     // ---- Helper Subcomponents ----
+    component RowLabel: StyledText {
+        font.pixelSize: Appearance.font.pixelSize.smallest
+        color: Appearance.colors.colSubtext
+        Layout.preferredWidth: 56
+    }
+
+    component ValueReadout: StyledText {
+        font.pixelSize: Appearance.font.pixelSize.smallest
+        font.family: Appearance.font.family.monospace
+        font.features: { "tnum": 1 }
+        color: Appearance.colors.colOnSurface
+        Layout.preferredWidth: 42
+        horizontalAlignment: Text.AlignRight
+    }
+
+    component SectionHeader: RowLayout {
+        id: secHdr
+        required property string text
+        property string actionLabel: ""
+        property bool actionVisible: false
+        signal actionClicked()
+        Layout.fillWidth: true
+        Layout.topMargin: 2
+        spacing: 6
+
+        StyledText {
+            Layout.fillWidth: true
+            text: secHdr.text
+            font.pixelSize: Appearance.font.pixelSize.smallest
+            font.weight: Font.DemiBold
+            color: Appearance.colors.colPrimary
+        }
+
+        OptionChip {
+            visible: secHdr.actionVisible && secHdr.actionLabel.length > 0
+            label: secHdr.actionLabel
+            onClicked: secHdr.actionClicked()
+        }
+    }
+
+    component EqRow: RowLayout {
+        id: eqRow
+        required property string label
+        required property int value
+        signal valueEdited(int nextVal)
+        Layout.fillWidth: true
+        spacing: 5
+
+        RowLabel { text: eqRow.label }
+
+        OptionChip {
+            symbol: "remove"
+            label: ""
+            onClicked: eqRow.valueEdited(eqRow.value - 5)
+        }
+        OptionChip {
+            label: "0"
+            toggled: eqRow.value !== 0
+            onClicked: eqRow.valueEdited(0)
+        }
+        OptionChip {
+            symbol: "add"
+            label: ""
+            onClicked: eqRow.valueEdited(eqRow.value + 5)
+        }
+        Slider {
+            Layout.fillWidth: true
+            from: -100
+            to: 100
+            stepSize: 5
+            value: eqRow.value
+            onMoved: eqRow.valueEdited(Math.round(value))
+        }
+        ValueReadout {
+            text: (eqRow.value > 0 ? "+" : "") + eqRow.value
+        }
+    }
+
     component PlayerIconButton: RippleButton {
         id: iconBtn
         required property string symbol
