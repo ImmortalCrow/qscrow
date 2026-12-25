@@ -72,6 +72,14 @@ OBSERVED_PROPERTIES: Tuple[Tuple[int, str], ...] = (
     (22, "video-rotate"),
     (23, "video-zoom"),
     (24, "vf"),
+    (25, "video-scale-x"),
+    (26, "video-scale-y"),
+    (27, "contrast"),
+    (28, "brightness"),
+    (29, "gamma"),
+    (30, "saturation"),
+    (31, "video-pan-x"),
+    (32, "video-pan-y"),
 )
 
 
@@ -280,6 +288,14 @@ class MpvStateTracker:
             "hflip": False,
             "fit_mode": "fit",
             "video_zoom": 0.0,
+            "video_scale_x": 1.0,
+            "video_scale_y": 1.0,
+            "contrast": 0,
+            "brightness": 0,
+            "gamma": 0,
+            "saturation": 0,
+            "video_pan_x": 0.0,
+            "video_pan_y": 0.0,
         }
 
     def snapshot(self) -> Dict[str, Any]:
@@ -406,9 +422,40 @@ class MpvStateTracker:
             st["video_rotate"] = val
             return changed, True
         if name == "video-zoom":
-            val = round(_clamp(_safe_float(data, 0.0), -0.5, 1.5), 3)
+            val = round(_clamp(_safe_float(data, 0.0), -3.0, 4.0), 3)
+            if val == 0.0:
+                val = 0.0
             changed = st["video_zoom"] != val
             st["video_zoom"] = val
+            return changed, True
+        if name == "video-scale-x":
+            val = round(_clamp(_safe_float(data, 1.0), 0.25, 4.0), 3)
+            changed = st["video_scale_x"] != val
+            st["video_scale_x"] = val
+            return changed, True
+        if name == "video-scale-y":
+            val = round(_clamp(_safe_float(data, 1.0), 0.25, 4.0), 3)
+            changed = st["video_scale_y"] != val
+            st["video_scale_y"] = val
+            return changed, True
+        if name in ("contrast", "brightness", "gamma", "saturation"):
+            val = int(round(_clamp(_safe_float(data, 0.0), -100.0, 100.0)))
+            changed = st[name] != val
+            st[name] = val
+            return changed, True
+        if name == "video-pan-x":
+            val = round(_clamp(_safe_float(data, 0.0), -1.0, 1.0), 3)
+            if val == 0.0:
+                val = 0.0
+            changed = st["video_pan_x"] != val
+            st["video_pan_x"] = val
+            return changed, True
+        if name == "video-pan-y":
+            val = round(_clamp(_safe_float(data, 0.0), -1.0, 1.0), 3)
+            if val == 0.0:
+                val = 0.0
+            changed = st["video_pan_y"] != val
+            st["video_pan_y"] = val
             return changed, True
         if name == "vf":
             val = _vf_has_hflip(data)
@@ -529,8 +576,67 @@ class MpvStateTracker:
             return cmds, False, True
 
         if cmd == "set_zoom":
-            val = round(_clamp(_safe_float(msg.get("value"), 0.0), -0.5, 1.5), 3)
+            val = round(_clamp(_safe_float(msg.get("value"), 0.0), -3.0, 4.0), 3)
+            if val == 0.0:
+                val = 0.0
             return [["set_property", "video-zoom", val]], False, False
+
+        if cmd == "reset_zoom":
+            return [["set_property", "video-zoom", 0.0]], False, False
+
+        if cmd == "set_scale_x":
+            val = round(_clamp(_safe_float(msg.get("value"), 1.0), 0.25, 4.0), 3)
+            return [["set_property", "video-scale-x", val]], False, False
+
+        if cmd == "set_scale_y":
+            val = round(_clamp(_safe_float(msg.get("value"), 1.0), 0.25, 4.0), 3)
+            return [["set_property", "video-scale-y", val]], False, False
+
+        if cmd == "reset_scale":
+            return [
+                ["set_property", "video-scale-x", 1.0],
+                ["set_property", "video-scale-y", 1.0],
+            ], False, False
+
+        if cmd in ("set_contrast", "set_brightness", "set_gamma", "set_saturation"):
+            prop = cmd[len("set_"):]
+            val = int(round(_clamp(_safe_float(msg.get("value"), 0.0), -100.0, 100.0)))
+            return [["set_property", prop, val]], False, False
+
+        if cmd == "reset_eq":
+            return [
+                ["set_property", "contrast", 0],
+                ["set_property", "brightness", 0],
+                ["set_property", "gamma", 0],
+                ["set_property", "saturation", 0],
+            ], False, False
+
+        if cmd == "set_pan_x":
+            val = round(_clamp(_safe_float(msg.get("value"), 0.0), -1.0, 1.0), 3)
+            if val == 0.0:
+                val = 0.0
+            return [["set_property", "video-pan-x", val]], False, False
+
+        if cmd == "set_pan_y":
+            val = round(_clamp(_safe_float(msg.get("value"), 0.0), -1.0, 1.0), 3)
+            if val == 0.0:
+                val = 0.0
+            return [["set_property", "video-pan-y", val]], False, False
+
+        if cmd == "reset_pan":
+            return [
+                ["set_property", "video-pan-x", 0.0],
+                ["set_property", "video-pan-y", 0.0],
+            ], False, False
+
+        if cmd == "reset_view":
+            return [
+                ["set_property", "video-zoom", 0.0],
+                ["set_property", "video-scale-x", 1.0],
+                ["set_property", "video-scale-y", 1.0],
+                ["set_property", "video-pan-x", 0.0],
+                ["set_property", "video-pan-y", 0.0],
+            ], False, False
 
         if cmd == "set_rotate":
             deg = _normalize_rotate(msg.get("value"))

@@ -81,8 +81,59 @@ class MpvOverlayTest(unittest.TestCase):
         self.assertEqual(tr.translate_command({"cmd": "set_speed", "value": 0.05})[0], [["set_property", "speed", 0.25]])
         self.assertEqual(tr.translate_command({"cmd": "set_volume", "value": 250})[0], [["set_property", "volume", 150.0]])
         self.assertEqual(tr.translate_command({"cmd": "set_volume", "value": -10})[0], [["set_property", "volume", 0.0]])
-        self.assertEqual(tr.translate_command({"cmd": "set_zoom", "value": 3.0})[0], [["set_property", "video-zoom", 1.5]])
-        self.assertEqual(tr.translate_command({"cmd": "set_zoom", "value": -2.0})[0], [["set_property", "video-zoom", -0.5]])
+        self.assertEqual(tr.translate_command({"cmd": "set_zoom", "value": 9.0})[0], [["set_property", "video-zoom", 4.0]])
+        self.assertEqual(tr.translate_command({"cmd": "set_zoom", "value": -9.0})[0], [["set_property", "video-zoom", -3.0]])
+        zoom_zero = tr.translate_command({"cmd": "set_zoom", "value": -0.0})[0]
+        self.assertEqual(zoom_zero, [["set_property", "video-zoom", 0.0]])
+        self.assertEqual(str(zoom_zero[0][2]), "0.0")
+        self.assertEqual(tr.translate_command({"cmd": "reset_zoom"})[0], [["set_property", "video-zoom", 0.0]])
+        self.assertEqual(tr.translate_command({"cmd": "set_scale_x", "value": 1.2555})[0], [["set_property", "video-scale-x", 1.256]])
+        self.assertEqual(tr.translate_command({"cmd": "set_scale_x", "value": 0.05})[0], [["set_property", "video-scale-x", 0.25]])
+        self.assertEqual(tr.translate_command({"cmd": "set_scale_x", "value": 8.0})[0], [["set_property", "video-scale-x", 4.0]])
+        self.assertEqual(tr.translate_command({"cmd": "set_scale_y", "value": 0.85})[0], [["set_property", "video-scale-y", 0.85]])
+        self.assertEqual(tr.translate_command({"cmd": "set_scale_y", "value": 0.1})[0], [["set_property", "video-scale-y", 0.25]])
+        self.assertEqual(tr.translate_command({"cmd": "set_scale_y", "value": 6.0})[0], [["set_property", "video-scale-y", 4.0]])
+        self.assertEqual(
+            tr.translate_command({"cmd": "reset_scale"})[0],
+            [["set_property", "video-scale-x", 1.0], ["set_property", "video-scale-y", 1.0]],
+        )
+
+        # Picture EQ (1..8) and clamping (-100..100)
+        self.assertEqual(tr.translate_command({"cmd": "set_contrast", "value": 25})[0], [["set_property", "contrast", 25]])
+        self.assertEqual(tr.translate_command({"cmd": "set_contrast", "value": 999})[0], [["set_property", "contrast", 100]])
+        self.assertEqual(tr.translate_command({"cmd": "set_brightness", "value": -150})[0], [["set_property", "brightness", -100]])
+        self.assertEqual(tr.translate_command({"cmd": "set_gamma", "value": 12.6})[0], [["set_property", "gamma", 13]])
+        self.assertEqual(tr.translate_command({"cmd": "set_saturation", "value": -20})[0], [["set_property", "saturation", -20]])
+        self.assertEqual(
+            tr.translate_command({"cmd": "reset_eq"})[0],
+            [
+                ["set_property", "contrast", 0],
+                ["set_property", "brightness", 0],
+                ["set_property", "gamma", 0],
+                ["set_property", "saturation", 0],
+            ],
+        )
+
+        # Video Pan (-1.0..1.0) & reset_pan / reset_view
+        self.assertEqual(tr.translate_command({"cmd": "set_pan_x", "value": 2.5})[0], [["set_property", "video-pan-x", 1.0]])
+        self.assertEqual(tr.translate_command({"cmd": "set_pan_x", "value": -2.5})[0], [["set_property", "video-pan-x", -1.0]])
+        pan_zero = tr.translate_command({"cmd": "set_pan_y", "value": -0.0})[0]
+        self.assertEqual(pan_zero, [["set_property", "video-pan-y", 0.0]])
+        self.assertEqual(str(pan_zero[0][2]), "0.0")
+        self.assertEqual(
+            tr.translate_command({"cmd": "reset_pan"})[0],
+            [["set_property", "video-pan-x", 0.0], ["set_property", "video-pan-y", 0.0]],
+        )
+        self.assertEqual(
+            tr.translate_command({"cmd": "reset_view"})[0],
+            [
+                ["set_property", "video-zoom", 0.0],
+                ["set_property", "video-scale-x", 1.0],
+                ["set_property", "video-scale-y", 1.0],
+                ["set_property", "video-pan-x", 0.0],
+                ["set_property", "video-pan-y", 0.0],
+            ],
+        )
         self.assertEqual(tr.translate_command({"cmd": "set_sub_delay", "value": 99.0})[0], [["set_property", "sub-delay", 30.0]])
 
         # Loop / AB loop
@@ -170,6 +221,39 @@ class MpvOverlayTest(unittest.TestCase):
         tr.apply_property_change("vf", [])
         self.assertFalse(tr.state["hflip"])
 
+        changed_z, imm_z = tr.apply_property_change("video-zoom", -0.0)
+        self.assertFalse(changed_z)  # already 0.0
+        self.assertTrue(imm_z)
+        changed_z2, imm_z2 = tr.apply_property_change("video-zoom", 2.75)
+        self.assertTrue(changed_z2 and imm_z2)
+        self.assertEqual(tr.state["video_zoom"], 2.75)
+
+        changed_sx, imm_sx = tr.apply_property_change("video-scale-x", 1.35)
+        self.assertTrue(changed_sx and imm_sx)
+        self.assertEqual(tr.state["video_scale_x"], 1.35)
+
+        changed_sy, imm_sy = tr.apply_property_change("video-scale-y", 0.75)
+        self.assertTrue(changed_sy and imm_sy)
+        self.assertEqual(tr.state["video_scale_y"], 0.75)
+
+        for eq_prop, raw_val, expected in (
+            ("contrast", 15, 15),
+            ("brightness", -120, -100),
+            ("gamma", 10.4, 10),
+            ("saturation", 130, 100),
+        ):
+            ch, imm = tr.apply_property_change(eq_prop, raw_val)
+            self.assertTrue(ch and imm)
+            self.assertEqual(tr.state[eq_prop], expected)
+
+        ch_px, imm_px = tr.apply_property_change("video-pan-x", -0.25)
+        self.assertTrue(ch_px and imm_px)
+        self.assertEqual(tr.state["video_pan_x"], -0.25)
+
+        ch_py, imm_py = tr.apply_property_change("video-pan-y", 1.5)
+        self.assertTrue(ch_py and imm_py)
+        self.assertEqual(tr.state["video_pan_y"], 1.0)
+
         snap = tr.snapshot()
         self.assertEqual(snap["type"], "state")
         for key in (
@@ -178,6 +262,9 @@ class MpvOverlayTest(unittest.TestCase):
             "video_width", "video_height", "aid", "sid", "sub_visibility",
             "sub_delay", "audio_tracks", "sub_tracks", "hwdec", "deinterlace",
             "video_rotate", "hflip", "fit_mode", "video_zoom",
+            "video_scale_x", "video_scale_y",
+            "contrast", "brightness", "gamma", "saturation",
+            "video_pan_x", "video_pan_y",
         ):
             self.assertIn(key, snap)
 

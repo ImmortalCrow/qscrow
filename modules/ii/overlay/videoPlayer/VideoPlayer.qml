@@ -10,28 +10,36 @@ import qs.modules.ii.overlay
 StyledOverlayWidget {
     id: root
     title: Translation.tr("Video Player")
-    fancyBorders: false
+    // Keep fancyBorders: true so contentColumn stays at z: 0 (above parent MouseArea),
+    // while transparentFrame: true makes frameBorder transparent behind live mpv video.
+    fancyBorders: true
+    transparentFrame: true
+    showSelectionBorder: false
     showCenterButton: true
     showClickabilityButton: false
     clickthrough: true
     resizable: true
+    draggable: GlobalStates.overlayOpen && !videoContent.controlsInteracting
     minimumWidth: 380
     minimumHeight: 240
 
+    // Compute unscaled layout geometry directly (immune to OverlayContent.scale 1.08 -> 1.0 animation!)
     function syncViewport() {
-        if (!root.contentItem || root.contentItem.width <= 0 || root.contentItem.height <= 0) return;
-        const pt = root.contentItem.mapToItem(null, 0, 0);
+        const container = root.contentItem?.parent;
+        if (!container || container.width <= 0 || container.height <= 0) return;
+        const localX = root.x + root.resizeMargin + container.x;
+        const localY = root.y + root.resizeMargin + container.y;
         const screen = root.QsWindow.window?.screen ?? null;
         const mon = screen ? Hyprland.monitorFor(screen) : Hyprland.focusedMonitor;
         const ox = mon?.x ?? 0;
         const oy = mon?.y ?? 0;
         OverlayMpvService.updateViewportRect(
-            pt.x,
-            pt.y,
-            ox + pt.x,
-            oy + pt.y,
-            root.contentItem.width,
-            root.contentItem.height
+            localX,
+            localY,
+            ox + localX,
+            oy + localY,
+            container.width,
+            container.height
         );
     }
 
@@ -79,13 +87,18 @@ StyledOverlayWidget {
     }
 
     Component.onDestruction: {
-        if (root.persistentStateEntry) root.persistentStateEntry.pinned = false;
+        const stillOpen = Persistent.states.overlay.open.includes(root.identifier);
         OverlayContext.registerClickableWidget(root.contentItem, false);
-        OverlayContext.pin(root.identifier, false);
-        OverlayMpvService.setWidgetOpen(false);
+        // Only tear down mpv and clear pinned state on explicit widget close (not when unpinned overlay unloads)
+        if (!stillOpen) {
+            if (root.persistentStateEntry) root.persistentStateEntry.pinned = false;
+            OverlayContext.pin(root.identifier, false);
+            OverlayMpvService.setWidgetOpen(false);
+        }
     }
 
     contentItem: VideoPlayerContent {
+        id: videoContent
         radius: root.contentRadius
         onGeometryUpdated: root.syncViewport()
     }

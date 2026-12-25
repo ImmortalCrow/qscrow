@@ -13,9 +13,16 @@ Item {
     focus: true
     readonly property bool usePasswordChars: !PolkitService.flow?.responseVisible ?? true
 
-    Keys.onPressed: (event) => { // Esc to close
+    Keys.onPressed: (event) => { // Esc to close; route native mpv shortcuts while overlay open
         if (event.key === Qt.Key_Escape) {
             GlobalStates.overlayOpen = false;
+            event.accepted = true;
+            return;
+        }
+        if (GlobalStates.overlayOpen && OverlayMpvService.hasMedia && !OverlayMpvService.textInputActive) {
+            if (OverlayMpvService.handleKeyPress(event)) {
+                event.accepted = true;
+            }
         }
     }
 
