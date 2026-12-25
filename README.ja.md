@@ -87,11 +87,17 @@
 - **配置場所：** 右サイドバーのクイックトグル（**Classic**／**Android** スタイル。左クリックで切替または未登録時に設定ダイアログ表示、右クリック／メニューからプロファイル管理）および接続時のバー `SystemIcons`。
 - **依存関係：** `nmcli`（`networkmanager`）、`kdialog` または `zenity`、および WireGuard 以外のプロトコルに対応する NetworkManager VPN プラグイン（WireGuard は標準対応）。
 
-### 💬 ライブ字幕＆同期歌詞オーバーレイ
+### 💬 統合歌詞＆ライブ字幕オーバーレイ（ベータ版）
 
-- **機能内容：** ピン留め時のみ起動する遅延起動型の `Super + G` オーバーレイウィジェットを追加し、コンパクトな 3 行表示を提供します。MPRIS で同期歌詞付きの楽曲が再生中の場合は自動で `qscrow` の同期 `LyricsService` へ切り替わり（ASR バックエンドを停止して CPU 0% / モデル RAM 0 MB を維持）、ピン留め状態で未再生・一時停止中・または同期歌詞がない楽曲の場合にのみオフライン April ASR（`livecaptions` / `libaprilasr.so` + `parec`）へフォールバックします。デスクトップ音声/マイク切替、一時停止/再開、フォントサイズ調整、自然なセンテンスケース（リアルタイム `UPPERCASE` 切替付き）、不適切語フィルター、最終行ワンクリックコピー、スクロール可能なセッション履歴、複数モデル選択、および `livecaptions` 未インストール時のインライン不足依存ガイドを備えます。
-- **配置場所：** `Super + G` を押す → オーバーレイタスクバーの **Live Captions**（`closed_caption`）アイコンをクリック → ウィジェットをピン留めして開始（未ピン留め時は完全にアイドル状態・CPU 0% / RAM 0 MB）。
-- **依存関係：** AUR パッケージ `livecaptions`（`yay -S livecaptions`：`/usr/bin/livecaptions`、`libaprilasr.so`、`.april` モデルを提供）、`parec`（`pipewire-pulse` / `libpulse`）、および `python3`（標準ライブラリのみ）。
+- **機能内容：** `qscrow` 共通の `LyricsService` + `Lyrics` コンポーネントを強化し、ピン留め時のみ起動するコンパクトな 3 行表示の `Super + G` ライブ字幕オーバーレイを提供します：
+  - **統合マルチソース歌詞（`livecaptions` や音声キャプチャ不要）：** メディアカード（バーポップアップ）、デスクトップメディアウィジェット、左サイドバーのメディアプレーヤー、Dashboard メディアページすべてが共通の非 ASR リゾルバーを利用します。オフラインのローカル歌詞（`rox` `.lrc` / 読み取り専用 `library.db`、MPRIS `xesam:asText`、ローカル `file://` のサイドカー `.lrc` および `ffprobe` 埋め込みタグ）、オンライン同期歌詞（アーティスト・再生時間厳格照合付き LRCLIB / Boidu）、`yt-dlp` による YouTube 英語＆自動翻訳字幕、ローカル動画の `.srt`/`.vtt`/埋め込み字幕、タイムスタンプなし歌詞の再生時間ペーシング、AMV/リミックス/ループ楽曲向けのあいまい検索＆ループ再生対応、シーク時の即時再同期を備えます。
+  - **ライブ字幕オーバーレイ（`Super + G`）：** 共通の歌詞キャッシュを再利用して重複取得を避けつつ、取得中もオフライン April ASR（`livecaptions` / `libaprilasr.so` + `parec`）を**ノンブロッキングのライブフォールバック**として稼働（6 秒上限）させ、歌詞・字幕ソースの準備が整い次第 ASR をクリーンに停止（CPU 0% / モデル RAM 0 MB）します。さらに `mpv` IPC リアルタイム字幕、プレーン/ループ歌詞向けの短時間ウォーム ASR ズレ補正、オプトイン式の Shazam（`songrec`）連携、**Force Live Captions** 強制上書きトグル、デスクトップ音声/マイク切替、一時停止/再開、フォントサイズ調整、自然なセンテンスケース（リアルタイム `UPPERCASE` 切替付き）、不適切語フィルター、最終行コピー、セッション履歴、複数モデル選択、インライン不足依存ガイドを搭載します。
+- **配置場所：**
+  - **統合歌詞：** メディアカード（バーポップアップ）、デスクトップ `Media` ウィジェット、**Left Sidebar → Media**、**Dashboard → Media** に標準統合（`livecaptions` 未インストールでもそのまま動作）。
+  - **ライブ字幕オーバーレイ：** `Super + G` を押す → オーバーレイタスクバーの **Live Captions**（`closed_caption`）アイコンをクリック → ウィジェットをピン留めして開始（未ピン留め・一時停止時は完全にアイドル状態・CPU 0% / RAM 0 MB）。
+- **依存関係：**
+  - **統合歌詞＆動画字幕：** `python3`（標準ライブラリのみ）、および任意の `yt-dlp`（YouTube 字幕）と `ffmpeg` / `ffprobe`（音声・動画の埋め込み歌詞／字幕トラック）。
+  - **ライブ字幕 ASR（任意）：** AUR パッケージ `livecaptions`（`yay -S livecaptions`：`/usr/bin/livecaptions`、`libaprilasr.so`、`.april` モデルを提供）、`parec`（`pipewire-pulse` / `libpulse`）、および任意の `songrec`（オプトイン Shazam フォールバック用）。
 
 ---
 

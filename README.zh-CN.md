@@ -87,11 +87,17 @@
 - **使用位置：** 右侧边栏快捷开关（**Classic** 或 **Android** 样式——左键切换或在无配置时打开导入弹窗，右键/菜单按钮管理配置文件），连接后状态栏 `SystemIcons` 会自动显示锁形图标。
 - **依赖项：** `nmcli`（`networkmanager`）、`kdialog` 或 `zenity`，以及非 WireGuard 协议对应的 NetworkManager VPN 插件（WireGuard 原生支持）。
 
-### 💬 实时字幕与同步歌词浮层
+### 💬 统一歌词与实时字幕浮层（Beta 测试版）
 
-- **功能说明：** 新增惰性、固定后才启动的 `Super + G` 浮层小组件，采用紧凑的 3 行显示。每当有 MPRIS 歌曲正在播放且具备同步歌词时，会自动切换至 `qscrow` 内置的同步 `LyricsService`（保持 ASR 后端停止，0% CPU / 0 MB 模型内存）；仅在已固定且无播放、播放暂停或曲目无同步歌词时，回退至离线 April ASR（`livecaptions` / `libaprilasr.so` + `parec`）。支持桌面音频/麦克风源切换、暂停/继续、字号调节、自然句首大写（带实时 `UPPERCASE` 大写切换）、脏话过滤、一键复制最后一行、可滚动会话历史、多模型切换，以及未安装 `livecaptions` 时的内联缺失依赖安装引导。
-- **使用位置：** 按 `Super + G` → 点击浮层任务栏上的 **Live Captions**（`closed_caption`）图标 → 固定小组件即可启动（未固定时保持完全空闲，0% CPU / 0 MB 内存）。
-- **依赖项：** AUR 包 `livecaptions`（`yay -S livecaptions`，提供 `/usr/bin/livecaptions`、`libaprilasr.so` 及 `.april` 模型）、`parec`（`pipewire-pulse` / `libpulse`），以及 `python3`（仅使用标准库）。
+- **功能说明：** 升级了 `qscrow` 共享的 `LyricsService` + `Lyrics` 组件，并提供惰性、固定后才启动的 `Super + G` 紧凑 3 行实时字幕浮层：
+  - **统一多源歌词（无需 `livecaptions` 或音频采集）：** 媒体弹出卡片、桌面媒体小组件、左侧边栏媒体播放器与 Dashboard 媒体页现已共享同一套无 ASR 多源解析链路——离线本地歌词优先（`rox` `.lrc` / 只读 `library.db`、MPRIS `xesam:asText`、本地 `file://` 同名 `.lrc` 与 `ffprobe` 内嵌标签）、在线同步歌词（LRCLIB / Boidu，带严格歌手与时长校验）、通过 `yt-dlp` 获取的 YouTube 英文与自动翻译字幕、本地视频 `.srt`/`.vtt`/内嵌字幕、纯文本歌词按时长平滑推进、AMV/混音/循环曲目的模糊匹配与循环同步，以及拖拽进度条即时重同步。
+  - **实时字幕浮层（`Super + G`）：** 直接复用共享歌词缓存避免重复拉取；在检索歌词期间保持离线 April ASR（`livecaptions` / `libaprilasr.so` + `parec`）作为**非阻塞实时回退**（6 秒超时上限），待歌词或视频字幕就绪后再干净停止 ASR（0% CPU / 0 MB 模型内存）。同时支持 `mpv` IPC 实时字幕、纯文本/循环歌词的短时热 ASR 漂移对齐、可选的 Shazam（`songrec`）识曲回退、**Force Live Captions** 强制字幕开关、桌面音频/麦克风切换、暂停/继续、字号调节、自然句首大写（带实时 `UPPERCASE` 切换）、脏话过滤、一键复制最后一行、可滚动会话历史、多模型切换以及内联缺失依赖安装引导。
+- **使用位置：**
+  - **统一歌词：** 直接内置于状态栏媒体弹出卡片、桌面 `Media` 小组件、**Left Sidebar → Media** 与 **Dashboard → Media**（无需安装 `livecaptions` 即可开箱即用）。
+  - **实时字幕浮层：** 按 `Super + G` → 点击浮层任务栏上的 **Live Captions**（`closed_caption`）图标 → 固定小组件即可启动（未固定或暂停时保持完全空闲，0% CPU / 0 MB 内存）。
+- **依赖项：**
+  - **统一歌词与视频字幕：** `python3`（仅使用标准库），以及可选的 `yt-dlp`（YouTube 字幕）和 `ffmpeg` / `ffprobe`（音频/视频内嵌歌词与字幕轨）。
+  - **实时字幕 ASR（可选）：** AUR 包 `livecaptions`（`yay -S livecaptions`，提供 `/usr/bin/livecaptions`、`libaprilasr.so` 及 `.april` 模型）、`parec`（`pipewire-pulse` / `libpulse`），以及可选的 `songrec`（按需启用的 Shazam 回退）。
 
 ---
 

@@ -9,23 +9,33 @@ import qs.modules.common
 import qs.modules.common.functions
 
 /**
- * Lazy, pin-gated Live Captions service.
+ * Lazy, pin-gated Live Captions service with a non-blocking multi-stage fallback chain.
  *
- * Source priority while pinned and not paused:
- * 1. Synced lyrics from `LyricsService` whenever an MPRIS song is actively playing
- *    and has lyrics (keeps the ASR backend completely stopped: 0% CPU / 0 MB model RAM).
- * 2. Local ASR backend (`livecaptions` / `libaprilasr.so` + `.april` model + `parec`)
- *    when nothing is playing, playback is paused/stopped, or the playing track has no lyrics.
- *
- * Zero startup work, zero background polling, and zero RAM/CPU usage while unpinned or closed.
+ * Non-blocking design while pinned and not paused:
+ * - Local ASR (`livecaptions` / `libaprilasr.so` + `.april` model + `parec`) runs
+ *   immediately as the active live fallback while lookup proceeds in the background —
+ *   captions are never hidden or stalled on "Fetching...".
+ * - Reuses `LyricsService`'s shared cache directly (local `rox`/embedded/sidecar lyrics,
+ *   online synced lyrics, YouTube English/auto-translated captions, local video `.srt`/subs,
+ *   plain lyrics, fuzzy AMV/loop lyrics) so media cards/sidebar and Live Captions never
+ *   duplicate network or local lookups.
+ * - Adds Live-Captions-only capabilities on top:
+ *     - Live `mpv` IPC subtitle streaming (`caption_sources.py --mpv-stream`).
+ *     - Hard 6s Stage 1/LyricsService cap → `caption_sources.py --resolve` with ASR cue.
+ *     - Brief (<=8s) warm-ASR `--align` drift correction for plain/looped lyrics.
+ *     - Optional Stage 5 Shazam (`songrec`) fallback when enabled & installed.
+ *     - `forceLiveCaptions` override and strict lazy pin-gated lifecycle (0% CPU/RAM unpinned).
  */
 Singleton {
     id: root
 
     readonly property string scriptPath: `${FileUtils.trimFileProtocol(Directories.scriptPath)}/captions/live_captions.py`
+    readonly property string fallbackScriptPath: `${FileUtils.trimFileProtocol(Directories.scriptPath)}/captions/caption_sources.py`
     readonly property string installCommand: "yay -S livecaptions"
     readonly property int maxHistoryEntries: 80
     readonly property int visibleLineLimit: 3
+    readonly property int stage1TimeoutMs: 6000
+    readonly property int alignWindowMs: 8000
 
     property bool pinned: false
     property bool paused: false
@@ -35,7 +45,13 @@ Singleton {
     property var availableModels: []
     property string binaryPath: ""
 
-    // idle | paused | lyrics_loading | lyrics | checking | missing | loading | listening | slow | error
+    // Optional fallback capability probe (lazy, runs only once pinned)
+    property bool _sourceChecked: false
+    property bool shazamAvailable: false
+    property string shazamCmd: ""
+
+    // idle | paused | checking | missing | loading | listening | slow | error
+    // | local_lyrics | lyrics | youtube_subs | mpv_subs | browser_subs | plain_lyrics | fuzzy_lyrics | shazam_lyrics
     property string status: "idle"
     property string errorMessage: ""
     property string modelName: ""
@@ -49,9 +65,25 @@ Singleton {
     // Internal process lifecycle guards
     property bool _stoppingIntentionally: false
     property bool _pendingRestart: false
+    property bool _mpvStoppingIntentionally: false
+    property bool _nudgingPosition: false
 
-    // Lyrics position sync state (active only while pinned + playing + synced)
-    property bool _lyricsGraceActive: false
+    // Live-Captions-only fallback state (scoped strictly to current `_lookupKey`)
+    property string _lookupKey: ""
+    property int _trackStartHistoryLen: 0
+    property bool _stage1TimedOut: false
+    property bool _fallbackAttempted: false
+    property var _fallbackResult: null
+    property real _fallbackOffsetSeconds: 0.0
+    property string _mpvSubText: ""
+    property bool _mpvStreamActive: false
+
+    // Brief live ASR-cue auto-offset alignment window for unaligned plain/looped lyrics
+    property bool _alignWindowActive: false
+    property bool _alignAttempted: false
+    property bool _alignTriggeredForTrack: false
+
+    // Paced lyrics/caption display state (active only while pinned + playing + paced source active)
     property int lyricsActiveIndex: -1
     property string lyricsPrevLine: ""
     property string lyricsCurrentLine: ""
@@ -68,33 +100,130 @@ Singleton {
     readonly property bool filterProfanity: Config.options.overlay.liveCaptions.filterProfanity
     readonly property bool showHistory: Config.options.overlay.liveCaptions.showHistory
     readonly property bool forceLiveCaptions: Config.options.overlay.liveCaptions.forceLiveCaptions
+    readonly property bool enableShazamFallback: Config.options.overlay.liveCaptions.enableShazamFallback
     readonly property string modelPath: Config.options.overlay.liveCaptions.modelPath
 
-    // ---- MPRIS + LyricsService bindings ----
+    // ---- MPRIS + shared LyricsService bindings ----
     readonly property var activePlayer: MprisController.activePlayer
     readonly property bool musicPlaying: Boolean(activePlayer && activePlayer.isPlaying)
     readonly property string _trackTitle: String(activePlayer?.trackTitle ?? "").trim()
     readonly property string activeTrackArtist: String(activePlayer?.trackArtist ?? "").trim()
+    readonly property string activeMediaUrl: String(activePlayer?.metadata?.["xesam:url"] ?? "").trim()
+    readonly property string activeEmbeddedLyrics: String(
+        activePlayer?.metadata?.["xesam:asText"]
+        ?? activePlayer?.metadata?.["xesam:lyrics"]
+        ?? ""
+    ).trim()
+    readonly property string activeArtUrl: String(
+        activePlayer?.trackArtUrl
+        ?? activePlayer?.metadata?.["mpris:artUrl"]
+        ?? ""
+    ).trim()
+    readonly property string activeTrackId: String(activePlayer?.metadata?.["mpris:trackid"] ?? "").trim()
+    readonly property bool isMpvPlayer: /mpv/i.test(String(activePlayer?.dbusName ?? activePlayer?.identity ?? ""))
+
     readonly property string activePlayerKey: LyricsService.playerKey(activePlayer)
+    // Shares LyricsService's stable trackKey (already excludes volatile `length` and normalizes YouTube IDs)
     readonly property string activeTrackKey: LyricsService.trackKey(activePlayer)
-    readonly property bool hasLyricsMetadata: activeTrackKey.length > 0 && _trackTitle.length > 0 && activeTrackArtist.length > 0
+    readonly property string activeLookupKey: activeTrackKey.length > 0
+        ? activeTrackKey
+        : (activePlayerKey.length > 0 ? `${activePlayerKey}::untitled` : "")
+    readonly property bool hasLyricsLookupInfo: activeEmbeddedLyrics.length > 0
+        || activeMediaUrl.length > 0
+        || activeArtUrl.length > 0
+        || (_trackTitle.length > 0 && (activeTrackArtist.length > 0 || _trackTitle.indexOf(" - ") >= 0))
 
     readonly property var lyricsEntry: activeTrackKey.length > 0
         ? LyricsService.entryFor(activeTrackKey, LyricsService.revision)
         : null
     readonly property string lyricsEntryStatus: String(lyricsEntry?.status ?? "")
+    readonly property string lyricsEntrySource: String(lyricsEntry?.source ?? "none")
     readonly property var lyricsLines: Array.isArray(lyricsEntry?.lines) ? lyricsEntry.lines : []
-    readonly property bool trackHasLyrics: lyricsEntryStatus === "ok" && lyricsLines.length > 0
+    readonly property bool sharedLyricsReady: lyricsEntryStatus === "ok" && lyricsLines.length > 0
     readonly property real lyricsTimingOffset: activeTrackKey.length > 0
         ? LyricsService.getTimingOffset(activeTrackKey, LyricsService.revision)
         : 0.0
 
-    readonly property bool lyricsModeActive: pinned && !paused && !forceLiveCaptions && musicPlaying && trackHasLyrics
-    readonly property bool lyricsPending: pinned && !paused && !forceLiveCaptions && musicPlaying && !trackHasLyrics && (
-        (hasLyricsMetadata && (lyricsEntry === null || lyricsEntryStatus === "loading"))
-        || _lyricsGraceActive
+    // Live-Captions-only fallback result (mpv IPC socket, browser bridge, ASR-cue fallback, or Shazam)
+    readonly property bool _hasCurrentFallback: _fallbackResult !== null
+        && _fallbackResult.found === true
+        && _lookupKey.length > 0
+        && _lookupKey === activeLookupKey
+    readonly property string fallbackSource: _hasCurrentFallback ? String(_fallbackResult.source ?? "none") : "none"
+    readonly property string fallbackSocket: _hasCurrentFallback ? String(_fallbackResult.socket ?? "") : ""
+    readonly property var fallbackLines: _hasCurrentFallback && Array.isArray(_fallbackResult.lines) ? _fallbackResult.lines : []
+
+    // Active resolved non-ASR caption source (strictly requires pinned + !paused + !forceLiveCaptions + musicPlaying)
+    readonly property string activeCaptionSource: {
+        if (!pinned || paused || forceLiveCaptions || !musicPlaying) return "asr";
+        // Live `mpv` IPC socket stream or browser bridge
+        if (_hasCurrentFallback) {
+            if (fallbackSource === "mpv_subs" && fallbackSocket.length > 0 && _mpvStreamActive) return "mpv_subs";
+            if (fallbackSource === "browser_subs") return "browser_subs";
+        }
+        // Shared LyricsService result (local_lyrics, synced_lyrics, youtube_subs, mpv_subs local file, plain_lyrics, fuzzy_lyrics)
+        if (sharedLyricsReady) {
+            const src = lyricsEntrySource;
+            if (src === "local_lyrics" || src === "synced_lyrics" || src === "youtube_subs"
+                || src === "mpv_subs" || src === "plain_lyrics" || src === "fuzzy_lyrics") {
+                return src;
+            }
+            return "synced_lyrics";
+        }
+        // LiveCaptions-only fallback result (e.g. shazam_lyrics, or fallback after 6s timeout)
+        if (_hasCurrentFallback && fallbackLines.length > 0) {
+            if (fallbackSource === "local_lyrics" || fallbackSource === "synced_lyrics"
+                || fallbackSource === "youtube_subs" || fallbackSource === "mpv_subs"
+                || fallbackSource === "plain_lyrics" || fallbackSource === "fuzzy_lyrics"
+                || fallbackSource === "shazam_lyrics") {
+                return fallbackSource;
+            }
+        }
+        return "asr";
+    }
+
+    // Active paced entry object compatible with `LyricsService.effectiveIndexAt` / `nextBoundaryDelayMs`
+    readonly property var _activePacedEntry: {
+        if (!usingPacedLines) return null;
+        if (sharedLyricsReady) return lyricsEntry;
+        if (_hasCurrentFallback) {
+            return {
+                status: "ok",
+                source: fallbackSource,
+                synced: Boolean(_fallbackResult.synced),
+                isLoopOrAmv: Boolean(_fallbackResult.isLoopOrAmv),
+                matchedDuration: Number(_fallbackResult.matchedDuration) || 0.0,
+                lines: fallbackLines
+            };
+        }
+        return null;
+    }
+
+    // Live subtitle stream (`mpv` IPC socket or browser bridge) vs paced 3-line lyric/caption arrays
+    readonly property bool usingLiveSubStream: (activeCaptionSource === "mpv_subs" && fallbackSocket.length > 0 && _mpvStreamActive)
+        || activeCaptionSource === "browser_subs"
+    readonly property bool usingPacedLines: !usingLiveSubStream && (
+        activeCaptionSource === "local_lyrics"
+        || activeCaptionSource === "synced_lyrics"
+        || activeCaptionSource === "youtube_subs"
+        || activeCaptionSource === "mpv_subs"
+        || activeCaptionSource === "plain_lyrics"
+        || activeCaptionSource === "fuzzy_lyrics"
+        || activeCaptionSource === "shazam_lyrics"
     )
-    readonly property bool asrDesired: pinned && !paused && !lyricsModeActive && !lyricsPending
+    readonly property bool usingLyricsSource: activeCaptionSource === "local_lyrics"
+        || activeCaptionSource === "synced_lyrics"
+        || activeCaptionSource === "plain_lyrics"
+        || activeCaptionSource === "fuzzy_lyrics"
+        || activeCaptionSource === "shazam_lyrics"
+    readonly property bool usingVideoSubs: activeCaptionSource === "youtube_subs"
+        || activeCaptionSource === "mpv_subs"
+        || activeCaptionSource === "browser_subs"
+    readonly property bool fallbackIsLoop: Boolean(_activePacedEntry?.isLoopOrAmv)
+    readonly property bool lyricsModeActive: usingPacedLines
+    readonly property bool altSourceReady: usingPacedLines || usingLiveSubStream
+    // Keep ASR running if no alt source is ready OR briefly during the <=8s live cue-alignment window
+    readonly property bool asrDesired: pinned && !paused && (!altSourceReady || _alignWindowActive)
 
     // ---- Casing-formatted display properties ----
     readonly property string displayPartialText: formatAsrText(partialText)
@@ -110,10 +239,15 @@ Singleton {
     readonly property string displayLyricsPrevLine: formatLyricText(lyricsPrevLine)
     readonly property string displayLyricsCurrentLine: formatLyricText(lyricsCurrentLine)
     readonly property string displayLyricsNextLine: formatLyricText(lyricsNextLine)
+    readonly property string displayVideoSubText: formatLyricText(_mpvSubText)
 
     readonly property string lastLine: {
-        if (lyricsModeActive) {
+        if (usingPacedLines) {
             return lyricsHasCurrentLine ? displayLyricsCurrentLine.trim() : "";
+        }
+        if (usingLiveSubStream) {
+            const subLines = displayVideoSubText.split("\n").map(s => s.trim()).filter(s => s.length > 0);
+            return subLines.length > 0 ? subLines[subLines.length - 1] : "";
         }
         const partial = displayPartialText.trim();
         if (partial.length > 0) return partial;
@@ -158,8 +292,6 @@ Singleton {
         const s = String(text ?? "");
         if (s.length === 0) return "";
         if (root.uppercase) return s.toUpperCase();
-        // Preserve normal mixed-case output from backend; restore sentence casing live for
-        // any ALL-CAPS lines that were recorded while --uppercase was enabled.
         if (/[A-Z]/.test(s) && !/[a-z]/.test(s)) {
             return root._sentenceCase(s);
         }
@@ -172,17 +304,44 @@ Singleton {
         return root.uppercase ? s.toUpperCase() : s;
     }
 
-    // ---- Lyrics position sync (mirrors Lyrics.qml zero-waste interpolation) ----
-    function _currentLyricsPosition() {
-        const base = root.musicPlaying
+    function _recentAsrCue() {
+        const startIdx = Math.max(0, Math.min(root.history.length, root._trackStartHistoryLen));
+        const recent = root.history.slice(Math.max(startIdx, root.history.length - 2));
+        const parts = [];
+        for (let i = 0; i < recent.length; i++) {
+            const line = String(recent[i] ?? "").trim();
+            if (line.length > 0) parts.push(line);
+        }
+        const partial = String(root.partialText ?? "").trim();
+        if (partial.length > 0) parts.push(partial);
+        const joined = parts.join(" ").trim();
+        if (joined.length === 0) return "";
+        const words = joined.split(/\s+/);
+        return words.slice(-24).join(" ");
+    }
+
+    function _nudgePlayerPosition() {
+        if (!root.activePlayer) return;
+        root._nudgingPosition = true;
+        root.activePlayer.positionChanged();
+        root._nudgingPosition = false;
+    }
+
+    // ---- Shared LyricsService position sync & pacing ----
+    function _currentRawPosition() {
+        return root.musicPlaying
             ? root._lyricsBasePosition + (Date.now() - root._lyricsBaseTime) / 1000
             : root._lyricsBasePosition;
-        return base + root.lyricsTimingOffset;
+    }
+
+    function _currentLyricsPosition() {
+        return root._currentRawPosition() + root.lyricsTimingOffset + root._fallbackOffsetSeconds;
     }
 
     function _resetLyricsSync() {
         lyricsBoundaryTimer.stop();
         lyricsReadPositionTimer.stop();
+        seekDebounceTimer.stop();
         root.lyricsActiveIndex = -1;
         root.lyricsPrevLine = "";
         root.lyricsCurrentLine = "";
@@ -192,50 +351,55 @@ Singleton {
 
     function _updateLyricsWindow() {
         lyricsBoundaryTimer.stop();
-        if (!root.lyricsModeActive) {
+        const entry = root._activePacedEntry;
+        const lines = Array.isArray(entry?.lines) ? entry.lines : [];
+        if (!root.usingPacedLines || lines.length === 0) {
             root._resetLyricsSync();
             return;
         }
-        const lines = root.lyricsLines;
+
         const pos = root._currentLyricsPosition();
-        const idx = LyricsService.indexAt(lines, pos + LyricsService.leadSeconds);
+        const trackDuration = Number(root.activePlayer?.length ?? 0);
+        const isLoop = Boolean(entry?.isLoopOrAmv);
+        const idx = LyricsService.effectiveIndexAt(entry, pos, trackDuration);
         root.lyricsActiveIndex = idx;
 
         if (idx >= 0 && idx < lines.length) {
-            root.lyricsPrevLine = idx > 0 ? (String(lines[idx - 1]?.text ?? "").trim() || "♪") : "";
+            const prevIdx = idx > 0 ? idx - 1 : (isLoop && lines.length > 1 ? lines.length - 1 : -1);
+            const nextIdx = (idx + 1 < lines.length) ? idx + 1 : (isLoop && lines.length > 1 ? 0 : -1);
+            root.lyricsPrevLine = prevIdx >= 0 ? (String(lines[prevIdx]?.text ?? "").trim() || "♪") : "";
             const currentRaw = String(lines[idx]?.text ?? "").trim();
             root.lyricsHasCurrentLine = currentRaw.length > 0;
             root.lyricsCurrentLine = currentRaw || "♪";
-            root.lyricsNextLine = (idx + 1 < lines.length)
-                ? (String(lines[idx + 1]?.text ?? "").trim() || "♪")
-                : "";
+            root.lyricsNextLine = nextIdx >= 0 ? (String(lines[nextIdx]?.text ?? "").trim() || "♪") : "";
         } else {
             root.lyricsPrevLine = "";
             root.lyricsHasCurrentLine = false;
             root.lyricsCurrentLine = "♪";
-            root.lyricsNextLine = lines.length > 0 ? (String(lines[0]?.text ?? "").trim() || "♪") : "";
+            root.lyricsNextLine = String(lines[0]?.text ?? "").trim() || "♪";
         }
 
-        const next = lines[idx + 1];
-        if (!root.musicPlaying || !next) return;
-        const delayMs = (next.time - LyricsService.leadSeconds - pos) * 1000;
-        lyricsBoundaryTimer.interval = Math.max(1, Math.ceil(delayMs));
-        lyricsBoundaryTimer.start();
+        if (!root.musicPlaying) return;
+        const delayMs = LyricsService.nextBoundaryDelayMs(entry, idx, pos, trackDuration);
+        if (delayMs > 0) {
+            lyricsBoundaryTimer.interval = delayMs;
+            lyricsBoundaryTimer.start();
+        }
     }
 
     function _resyncLyrics() {
-        if (!root.lyricsModeActive || !root.activePlayer) {
+        if (!root.usingPacedLines || !root.activePlayer) {
             root._resetLyricsSync();
             return;
         }
-        root.activePlayer.positionChanged();
+        root._nudgePlayerPosition();
         lyricsReadPositionTimer.restart();
     }
 
-    function _maybeRequestLyrics() {
+    function _maybeRequestSharedLyrics() {
         if (!root.pinned || root.paused || root.forceLiveCaptions || !root.musicPlaying || !root.activePlayer) return;
-        if (!root.hasLyricsMetadata) return;
-        if (root.trackHasLyrics) {
+        if (!root.hasLyricsLookupInfo || root._stage1TimedOut) return;
+        if (root.sharedLyricsReady) {
             root._resyncLyrics();
             return;
         }
@@ -244,22 +408,256 @@ Singleton {
         }
     }
 
-    function _armTrackMetadataGrace() {
-        if (root.pinned && !root.paused && !root.forceLiveCaptions && root.musicPlaying && root._trackTitle.length > 0 && root.activeTrackArtist.length === 0) {
-            root._lyricsGraceActive = true;
-            lyricsGraceTimer.restart();
-        } else {
-            root._lyricsGraceActive = false;
-            lyricsGraceTimer.stop();
+    // ---- Live-Captions-only fallback & live ASR-cue alignment ----
+    function _appendMetadataFlags(cmd) {
+        const player = root.activePlayer;
+        const length = Number(player?.length ?? 0);
+        const position = Number(player?.position ?? 0);
+        const dbusName = String(player?.dbusName ?? "").trim();
+
+        cmd.push(
+            "--title", root._trackTitle,
+            "--artist", root.activeTrackArtist,
+            "--length", String(isFinite(length) ? length : 0),
+            "--position", String(isFinite(position) ? position : 0),
+            "--dbus-name", dbusName
+        );
+        if (root.activeMediaUrl.length > 0) cmd.push("--url", root.activeMediaUrl);
+        if (root.activeArtUrl.length > 0) cmd.push("--art-url", root.activeArtUrl);
+        if (root.activeTrackId.length > 0) cmd.push("--track-id", root.activeTrackId);
+        if (root.activeEmbeddedLyrics.length > 0) cmd.push("--embedded-lyrics", root.activeEmbeddedLyrics);
+    }
+
+    function _stopResolveProc() {
+        fallbackStartDebounce.stop();
+        resolveProc.cancelled = true;
+        resolveProc.targetKey = "";
+        if (resolveProc.running) {
+            resolveProc.running = false;
+        }
+    }
+
+    function _stopMpvStream() {
+        root._mpvStreamActive = false;
+        root._mpvSubText = "";
+        if (mpvStreamProc.running) {
+            root._mpvStoppingIntentionally = true;
+            mpvStreamProc.running = false;
+        }
+    }
+
+    function _stopAlignProc() {
+        alignProc.cancelled = true;
+        alignProc.targetKey = "";
+        if (alignProc.running) {
+            alignProc.running = false;
+        }
+    }
+
+    function _endAlignWindow(shouldSync = false) {
+        alignWindowTimer.stop();
+        root._stopAlignProc();
+        const wasActive = root._alignWindowActive;
+        root._alignWindowActive = false;
+        if (shouldSync && wasActive && root.pinned && !root.paused) {
+            root.syncMode();
+        }
+    }
+
+    function _resetTrackFallbackState(nextKey) {
+        stage1TimeoutTimer.stop();
+        lyricsFetchDebounce.stop();
+        root._stopResolveProc();
+        root._stopMpvStream();
+        root._endAlignWindow(false);
+        root._lookupKey = nextKey;
+        root._trackStartHistoryLen = root.history.length;
+        root._stage1TimedOut = false;
+        root._fallbackAttempted = false;
+        root._fallbackResult = null;
+        root._fallbackOffsetSeconds = 0.0;
+        root._alignAttempted = false;
+        root._alignTriggeredForTrack = false;
+    }
+
+    function _startFallbackResolve() {
+        if (!root.pinned || root.paused || root.forceLiveCaptions || !root.musicPlaying) return;
+        // Allow mpv IPC probe even if shared lyrics aren't ready yet; otherwise skip if already ready
+        if (root.altSourceReady && !root.isMpvPlayer) return;
+        const key = root.activeLookupKey;
+        if (!key) return;
+        if (root._lookupKey !== key) {
+            root._resetTrackFallbackState(key);
+        }
+        if (root._fallbackAttempted || resolveProc.running) return;
+
+        root._fallbackAttempted = true;
+        const asrCue = root._recentAsrCue();
+
+        const cmd = ["python3", "-B", root.fallbackScriptPath, "--resolve"];
+        root._appendMetadataFlags(cmd);
+        cmd.push("--timeout", "8.0");
+        if (asrCue.length > 0) {
+            cmd.push("--asr-cue", asrCue);
+        }
+        if (root.enableShazamFallback) {
+            cmd.push("--enable-shazam");
+            if (root.shazamCmd.length > 0) {
+                cmd.push("--shazam-cmd", root.shazamCmd);
+            }
+        }
+
+        resolveProc.cancelled = false;
+        resolveProc.targetKey = key;
+        resolveProc.exec(cmd);
+    }
+
+    function _startMpvStream(socketPath, sid) {
+        root._stopMpvStream();
+        if (!socketPath) return;
+        const cmd = [
+            "python3", "-B", root.fallbackScriptPath,
+            "--mpv-stream",
+            "--socket", socketPath
+        ];
+        if (sid !== null && sid !== undefined && String(sid).length > 0) {
+            cmd.push("--select-sid", String(sid));
+        }
+        root._mpvStoppingIntentionally = false;
+        // Keep _mpvStreamActive false until mpvStreamProc emits {"type": "ready"} so ASR is never killed prematurely
+        root._mpvStreamActive = false;
+        mpvStreamProc.exec(cmd);
+    }
+
+    function _maybeArmAlignWindowForEntry(entry, alignmentConfidence) {
+        if (root._alignTriggeredForTrack || !entry || !captionProc.running) return;
+        const src = String(entry.source ?? "");
+        const needsAlign = (src === "plain_lyrics" || src === "fuzzy_lyrics")
+            && (entry.synced === false || Boolean(entry.isLoopOrAmv))
+            && (Number(alignmentConfidence) || 0) < 0.45;
+        if (!needsAlign) return;
+        root._alignTriggeredForTrack = true;
+        root._alignWindowActive = true;
+        root._alignAttempted = false;
+        alignWindowTimer.restart();
+    }
+
+    function _maybeTriggerLiveAlign() {
+        if (!root._alignWindowActive || root._alignAttempted || alignProc.running) return;
+        if (!root.pinned || root.paused || root.forceLiveCaptions || !root.musicPlaying || !root.usingPacedLines) return;
+        const cue = root._recentAsrCue();
+        if (cue.length === 0) return;
+        const words = cue.split(/\s+/).filter(w => w.length > 0);
+        if (words.length < 4) return;
+
+        const entry = root._activePacedEntry;
+        const lines = Array.isArray(entry?.lines) ? entry.lines : [];
+        if (lines.length === 0) return;
+
+        root._alignAttempted = true;
+        const pos = Math.max(0, root._currentRawPosition());
+        const trackDur = Number(root.activePlayer?.length ?? 0);
+        const isLoop = Boolean(entry?.isLoopOrAmv);
+        const matchedDur = Number(entry?.matchedDuration) || 0;
+        const dur = (isLoop && matchedDur > 0)
+            ? matchedDur
+            : (trackDur > 0 ? trackDur : Math.max(30, lines.length * 3.5));
+
+        const cmd = [
+            "python3", "-B", root.fallbackScriptPath,
+            "--align",
+            "--position", String(isFinite(pos) ? pos : 0),
+            "--duration", String(isFinite(dur) ? dur : 0),
+            "--asr-cue", cue,
+            "--lines-json", JSON.stringify(lines)
+        ];
+        if (isLoop) {
+            cmd.push("--is-loop");
+        }
+        alignProc.cancelled = false;
+        alignProc.targetKey = root._lookupKey;
+        alignProc.exec(cmd);
+    }
+
+    function _driveBackgroundLookup() {
+        if (!root.pinned || root.paused || root.forceLiveCaptions || !root.musicPlaying) {
+            stage1TimeoutTimer.stop();
+            lyricsFetchDebounce.stop();
+            root._stopResolveProc();
+            return;
+        }
+
+        const key = root.activeLookupKey;
+        if (!key) return;
+        if (root._lookupKey !== key) {
+            root._resetTrackFallbackState(key);
+        }
+
+        // Reconnect cached mpv IPC socket stream cleanly after playback/pause/force resume
+        if (!root._mpvStreamActive && !mpvStreamProc.running
+            && root._hasCurrentFallback && root.fallbackSource === "mpv_subs" && root.fallbackSocket.length > 0) {
+            stage1TimeoutTimer.stop();
+            lyricsFetchDebounce.stop();
+            root._startMpvStream(root.fallbackSocket, root._fallbackResult.sid);
+            return;
+        }
+
+        // If already displaying a ready source, stop background lookup timers
+        if (root.altSourceReady) {
+            stage1TimeoutTimer.stop();
+            lyricsFetchDebounce.stop();
+            root._stopResolveProc();
+            if (root.activeCaptionSource !== "mpv_subs") {
+                root._stopMpvStream();
+            }
+            // Arm <=8s warm-ASR cue align if LyricsService resolved plain/looped lyrics while ASR is already warm
+            if (root.sharedLyricsReady) {
+                root._maybeArmAlignWindowForEntry(root.lyricsEntry, 0.0);
+            }
+            return;
+        }
+
+        // Live `mpv` player: probe mpv IPC directly via caption_sources.py (also falls back to local subs/lyrics)
+        if (root.isMpvPlayer) {
+            stage1TimeoutTimer.stop();
+            lyricsFetchDebounce.stop();
+            if (!root._fallbackAttempted && !resolveProc.running && !fallbackStartDebounce.running) {
+                root._nudgePlayerPosition();
+                fallbackStartDebounce.restart();
+            }
+            return;
+        }
+
+        // Unified shared LyricsService lookup (local rox/file <50ms -> synced/YouTube -> plain -> fuzzy), capped at 6s
+        const sharedLookupActive = root.hasLyricsLookupInfo
+            && !root._stage1TimedOut
+            && (root.lyricsEntry === null || root.lyricsEntryStatus === "loading");
+        if (sharedLookupActive) {
+            if (!stage1TimeoutTimer.running) {
+                stage1TimeoutTimer.restart();
+            }
+            if (root.lyricsEntry === null && !lyricsFetchDebounce.running) {
+                lyricsFetchDebounce.restart();
+            }
+            return;
+        }
+
+        // Shared LyricsService missed or hit 6s timeout -> run LiveCaptions-only fallback (ASR cue + optional Shazam)
+        stage1TimeoutTimer.stop();
+        lyricsFetchDebounce.stop();
+        const shouldRunExtraFallback = root.enableShazamFallback
+            || root._stage1TimedOut
+            || root._recentAsrCue().length > 0;
+        if (shouldRunExtraFallback && !root._fallbackAttempted && !resolveProc.running && !fallbackStartDebounce.running) {
+            root._nudgePlayerPosition();
+            fallbackStartDebounce.restart();
         }
     }
 
     // ---- Centralized mode / backend state machine ----
     function syncMode(forceRetry = false) {
         if (!root.pinned) {
-            lyricsFetchDebounce.stop();
-            lyricsGraceTimer.stop();
-            root._lyricsGraceActive = false;
+            root._resetTrackFallbackState("");
             root._resetLyricsSync();
             root.stopBackend();
             root.status = "idle";
@@ -268,24 +666,46 @@ Singleton {
         }
 
         if (root.paused) {
+            stage1TimeoutTimer.stop();
             lyricsFetchDebounce.stop();
-            lyricsGraceTimer.stop();
-            root._lyricsGraceActive = false;
+            root._stopResolveProc();
+            root._stopMpvStream();
+            root._endAlignWindow(false);
             root._resetLyricsSync();
             root.stopBackend();
             root.status = "paused";
             return;
         }
 
-        if (root.lyricsModeActive) {
+        // Lazily probe fallback source capabilities once pinned (zero unpinned work)
+        if (!root._sourceChecked && !sourceCheckProc.running) {
+            sourceCheckProc.exec(["python3", "-B", root.fallbackScriptPath, "--check"]);
+        }
+
+        // Drive background shared LyricsService + LiveCaptions-only fallback whenever music is playing & not forced
+        if (root.forceLiveCaptions) {
+            stage1TimeoutTimer.stop();
             lyricsFetchDebounce.stop();
-            lyricsGraceTimer.stop();
-            root._lyricsGraceActive = false;
-            root.stopBackend();
+            root._stopResolveProc();
+            root._stopMpvStream();
+            root._endAlignWindow(false);
+        } else {
+            root._driveBackgroundLookup();
+        }
+
+        // If a paced lyrics/caption source is READY, display it (and stop ASR unless brief align window is active)
+        if (root.usingPacedLines) {
+            if (!root._alignWindowActive) {
+                root.stopBackend();
+            } else if (!captionProc.running) {
+                // Never cold-boot a 330MB ASR model solely for an 8s align window
+                root._endAlignWindow(false);
+            }
             root.errorMessage = "";
-            const enteringLyrics = root.status !== "lyrics";
-            root.status = "lyrics";
-            if (enteringLyrics || root.lyricsCurrentLine.length === 0) {
+            const nextStatus = root.activeCaptionSource === "synced_lyrics" ? "lyrics" : root.activeCaptionSource;
+            const entering = root.status !== nextStatus;
+            root.status = nextStatus;
+            if (entering || root.lyricsCurrentLine.length === 0) {
                 root._resyncLyrics();
             } else {
                 root._updateLyricsWindow();
@@ -293,21 +713,18 @@ Singleton {
             return;
         }
 
-        if (root.lyricsPending) {
+        // If a live subtitle stream (`mpv_subs` socket or `browser_subs`) is READY, stop ASR and display it
+        if (root.usingLiveSubStream) {
+            root._endAlignWindow(false);
             root._resetLyricsSync();
             root.stopBackend();
             root.errorMessage = "";
-            root.status = "lyrics_loading";
-            if (root.hasLyricsMetadata && root.lyricsEntry === null && !lyricsFetchDebounce.running) {
-                lyricsFetchDebounce.restart();
-            }
+            root.status = root.activeCaptionSource;
             return;
         }
 
-        // ASR mode desired
-        lyricsFetchDebounce.stop();
-        lyricsGraceTimer.stop();
-        root._lyricsGraceActive = false;
+        // ASR active live fallback (runs continuously while fetching or when no alt source hit)
+        root._endAlignWindow(false);
         root._resetLyricsSync();
 
         if (checkProc.running) {
@@ -333,7 +750,9 @@ Singleton {
         }
         if (!captionProc.running) {
             root.startBackend();
-        } else if (root.status === "checking") {
+        } else if (root.status === "checking" || root.status === "local_lyrics" || root.status === "lyrics"
+            || root.status === "youtube_subs" || root.status === "mpv_subs" || root.status === "browser_subs"
+            || root.status === "plain_lyrics" || root.status === "fuzzy_lyrics" || root.status === "shazam_lyrics") {
             root.status = root.modelName.length > 0 ? "listening" : "loading";
         }
     }
@@ -345,14 +764,14 @@ Singleton {
             return;
         }
         root.pinned = nextPinned;
-        if (nextPinned) {
-            root._armTrackMetadataGrace();
-        }
         root.syncMode();
     }
 
     function checkDependencies(autoStartAfter = false) {
         void autoStartAfter;
+        if (!sourceCheckProc.running) {
+            sourceCheckProc.exec(["python3", "-B", root.fallbackScriptPath, "--check"]);
+        }
         if (checkProc.running) return;
         if (!captionProc.running && (root.asrDesired || root.status === "missing" || root.status === "error")) {
             root.status = "checking";
@@ -415,11 +834,11 @@ Singleton {
     function teardown() {
         root.pinned = false;
         root.paused = false;
-        lyricsFetchDebounce.stop();
-        lyricsGraceTimer.stop();
-        root._lyricsGraceActive = false;
+        root._resetTrackFallbackState("");
         root._resetLyricsSync();
         root.stopBackend();
+        if (checkProc.running) checkProc.running = false;
+        if (sourceCheckProc.running) sourceCheckProc.running = false;
         root.status = "idle";
         root.errorMessage = "";
     }
@@ -427,9 +846,6 @@ Singleton {
     function togglePause() {
         if (!root.pinned) return;
         root.paused = !root.paused;
-        if (!root.paused) {
-            root._armTrackMetadataGrace();
-        }
         root.syncMode();
     }
 
@@ -474,6 +890,16 @@ Singleton {
         Config.options.overlay.liveCaptions.forceLiveCaptions = val;
     }
 
+    function setEnableShazamFallback(enabled) {
+        const val = !!enabled;
+        if (Config.options.overlay.liveCaptions.enableShazamFallback === val) return;
+        Config.options.overlay.liveCaptions.enableShazamFallback = val;
+        if (val && root.pinned && !root.paused && !root.forceLiveCaptions && root.musicPlaying && !root.altSourceReady) {
+            root._fallbackAttempted = false;
+            root.syncMode();
+        }
+    }
+
     function adjustFontSize(delta) {
         const next = Math.max(13, Math.min(36, Config.options.overlay.liveCaptions.fontSize + delta));
         Config.options.overlay.liveCaptions.fontSize = next;
@@ -486,6 +912,7 @@ Singleton {
     function clearTranscript() {
         root.history = [];
         root.partialText = "";
+        root._trackStartHistoryLen = 0;
     }
 
     function copyLastLine() {
@@ -528,6 +955,9 @@ Singleton {
         const clean = String(text ?? "").trim();
         if (clean.length === 0) return;
         const next = root.history.slice(-(root.maxHistoryEntries - 1));
+        if (root.history.length >= root.maxHistoryEntries && root._trackStartHistoryLen > 0) {
+            root._trackStartHistoryLen = Math.max(0, root._trackStartHistoryLen - 1);
+        }
         next.push(clean);
         root.history = next;
     }
@@ -546,45 +976,60 @@ Singleton {
     onActivePlayerChanged: {
         root._resetLyricsSync();
         if (!root.pinned) return;
-        root._armTrackMetadataGrace();
+        root._resetTrackFallbackState(root.activeLookupKey);
         root.syncMode();
     }
 
     onMusicPlayingChanged: {
         if (!root.pinned) return;
-        root._armTrackMetadataGrace();
+        if (!root.musicPlaying) {
+            stage1TimeoutTimer.stop();
+            lyricsFetchDebounce.stop();
+            root._stopResolveProc();
+            root._stopMpvStream();
+            root._endAlignWindow(false);
+        }
         root.syncMode();
     }
 
-    onActiveTrackKeyChanged: {
+    onActiveLookupKeyChanged: {
         root._resetLyricsSync();
         if (!root.pinned) return;
         if (!root.forceLiveCaptions && root.activePlayerKey) {
             LyricsService.cancelStaleRequestForPlayer(root.activePlayerKey, root.activeTrackKey);
         }
-        root._armTrackMetadataGrace();
+        root._resetTrackFallbackState(root.activeLookupKey);
         root.syncMode();
     }
 
     onForceLiveCaptionsChanged: {
         if (!root.pinned) return;
-        if (!root.forceLiveCaptions) {
-            root._armTrackMetadataGrace();
-        }
         root.syncMode();
     }
 
-    onHasLyricsMetadataChanged: {
+    onHasLyricsLookupInfoChanged: {
         if (!root.pinned) return;
-        if (root.hasLyricsMetadata) {
-            root._lyricsGraceActive = false;
-            lyricsGraceTimer.stop();
-        }
         root.syncMode();
+    }
+
+    onActiveArtUrlChanged: {
+        if (!root.pinned || root.paused || root.forceLiveCaptions || !root.musicPlaying || !root.activePlayer) return;
+        if (root.activeArtUrl.indexOf("/rox/nowplaying/") >= 0
+            && (root.lyricsEntryStatus === "not_found" || root.lyricsEntryStatus === "no_info")) {
+            LyricsService.requestLyrics(root.activePlayer, true);
+        }
+    }
+
+    onActiveEmbeddedLyricsChanged: {
+        if (!root.pinned || root.paused || root.forceLiveCaptions || !root.musicPlaying || !root.activePlayer) return;
+        if (root.activeEmbeddedLyrics.length > 0
+            && (root.lyricsEntryStatus === "not_found" || root.lyricsEntryStatus === "no_info")) {
+            LyricsService.requestLyrics(root.activePlayer, true);
+        }
     }
 
     onLyricsTimingOffsetChanged: {
-        if (root.lyricsModeActive) {
+        if (root.usingPacedLines) {
             root._updateLyricsWindow();
         }
     }
@@ -601,8 +1046,11 @@ Singleton {
         target: root.activePlayer
         function onPlaybackStateChanged() {
             if (!root.pinned) return;
-            root._armTrackMetadataGrace();
             root.syncMode();
+        }
+        function onPositionChanged() {
+            if (root._nudgingPosition || !root.pinned || !root.usingPacedLines) return;
+            seekDebounceTimer.restart();
         }
     }
 
@@ -619,20 +1067,42 @@ Singleton {
     }
 
     Timer {
-        id: lyricsGraceTimer
-        interval: 200
+        id: lyricsFetchDebounce
+        interval: 100
+        repeat: false
+        onTriggered: root._maybeRequestSharedLyrics()
+    }
+
+    Timer {
+        id: stage1TimeoutTimer
+        interval: root.stage1TimeoutMs
         repeat: false
         onTriggered: {
-            root._lyricsGraceActive = false;
-            if (root.pinned) root.syncMode();
+            if (!root.pinned || root.paused || root.forceLiveCaptions || !root.musicPlaying) return;
+            if (root.altSourceReady) return;
+            root._stage1TimedOut = true;
+            root._nudgePlayerPosition();
+            fallbackStartDebounce.restart();
         }
     }
 
     Timer {
-        id: lyricsFetchDebounce
-        interval: 180
+        id: fallbackStartDebounce
+        interval: 220
         repeat: false
-        onTriggered: root._maybeRequestLyrics()
+        onTriggered: root._startFallbackResolve()
+    }
+
+    Timer {
+        id: seekDebounceTimer
+        interval: 60
+        repeat: false
+        onTriggered: {
+            if (!root.usingPacedLines || !root.activePlayer) return;
+            root._lyricsBasePosition = Number(root.activePlayer.position ?? 0);
+            root._lyricsBaseTime = Date.now();
+            root._updateLyricsWindow();
+        }
     }
 
     Timer {
@@ -640,10 +1110,11 @@ Singleton {
         interval: 80
         repeat: false
         onTriggered: {
-            if (!root.lyricsModeActive || !root.activePlayer) return;
+            if (!root.usingPacedLines || !root.activePlayer) return;
             root._lyricsBasePosition = Number(root.activePlayer.position ?? 0);
             root._lyricsBaseTime = Date.now();
             root._updateLyricsWindow();
+            if (root._alignWindowActive) root._maybeTriggerLiveAlign();
         }
     }
 
@@ -657,8 +1128,15 @@ Singleton {
         id: lyricsDriftTimer
         interval: 4000
         repeat: true
-        running: root.lyricsModeActive
+        running: root.usingPacedLines && root.musicPlaying
         onTriggered: root._resyncLyrics()
+    }
+
+    Timer {
+        id: alignWindowTimer
+        interval: root.alignWindowMs
+        repeat: false
+        onTriggered: root._endAlignWindow(true)
     }
 
     // ---- Subprocesses ----
@@ -687,6 +1165,150 @@ Singleton {
     }
 
     Process {
+        id: sourceCheckProc
+        stdout: StdioCollector {
+            id: sourceCheckOut
+            onStreamFinished: {
+                try {
+                    const data = JSON.parse(sourceCheckOut.text || "{}");
+                    root._sourceChecked = true;
+                    root.shazamAvailable = data.shazamAvailable === true;
+                    root.shazamCmd = String(data.shazamCmd ?? "");
+                } catch (e) {
+                    root._sourceChecked = true;
+                    root.shazamAvailable = false;
+                    root.shazamCmd = "";
+                }
+            }
+        }
+    }
+
+    Process {
+        id: resolveProc
+        property string targetKey: ""
+        property bool cancelled: false
+
+        stdout: StdioCollector {
+            id: resolveOut
+            onStreamFinished: {
+                if (resolveProc.cancelled) return;
+                const key = resolveProc.targetKey;
+                if (!root.pinned || root.paused || root.forceLiveCaptions || !root.musicPlaying) return;
+                if (key !== root.activeLookupKey) return;
+
+                try {
+                    const data = JSON.parse(resolveOut.text || "{}");
+                    if (data.found === true) {
+                        const src = String(data.source ?? "none");
+                        if (root.sharedLyricsReady && !(src === "mpv_subs" && data.socket) && src !== "browser_subs") {
+                            root.syncMode();
+                            return;
+                        }
+                        root._fallbackResult = data;
+                        root._fallbackOffsetSeconds = Number(data.offsetSeconds) || 0.0;
+
+                        if (src === "mpv_subs" && data.socket) {
+                            root._mpvSubText = String(data.currentText ?? "").trim();
+                            root._startMpvStream(String(data.socket), data.sid);
+                        } else if (src === "browser_subs") {
+                            root._mpvSubText = String(data.currentText ?? "").trim();
+                        } else {
+                            root._maybeArmAlignWindowForEntry({
+                                source: src,
+                                synced: Boolean(data.synced),
+                                isLoopOrAmv: Boolean(data.isLoopOrAmv)
+                            }, data.alignmentConfidence);
+                        }
+                        root.syncMode();
+                    }
+                } catch (e) {
+                    // Stay seamlessly on ASR if JSON parse fails
+                }
+            }
+        }
+        onExited: (exitCode, exitStatus) => {
+            void exitCode;
+            void exitStatus;
+            if (root.pinned && !root.paused && !root.forceLiveCaptions && root.musicPlaying
+                && !root.altSourceReady && !root._fallbackAttempted) {
+                root.syncMode();
+            }
+        }
+    }
+
+    Process {
+        id: alignProc
+        property string targetKey: ""
+        property bool cancelled: false
+
+        stdout: StdioCollector {
+            id: alignOut
+            onStreamFinished: {
+                if (alignProc.cancelled) return;
+                const key = alignProc.targetKey;
+                if (!root.pinned || root.paused || key !== root.activeLookupKey || !root.usingPacedLines) {
+                    root._endAlignWindow(false);
+                    return;
+                }
+                try {
+                    const data = JSON.parse(alignOut.text || "{}");
+                    if (data.matched === true && (Number(data.confidence) || 0) >= 0.35) {
+                        root._fallbackOffsetSeconds = Number(data.offsetSeconds) || 0.0;
+                        root._updateLyricsWindow();
+                        root._endAlignWindow(true);
+                        return;
+                    }
+                } catch (e) {
+                    // Ignore malformed align output
+                }
+                root._endAlignWindow(true);
+            }
+        }
+    }
+
+    Process {
+        id: mpvStreamProc
+        stdout: SplitParser {
+            onRead: line => {
+                if (root._mpvStoppingIntentionally || !root.pinned || root.paused || root.forceLiveCaptions) return;
+                const raw = String(line ?? "").trim();
+                if (raw.length === 0) return;
+                try {
+                    const ev = JSON.parse(raw);
+                    if (ev.type === "ready") {
+                        root._mpvStreamActive = true;
+                        root.syncMode();
+                    } else if (ev.type === "sub") {
+                        root._mpvSubText = String(ev.text ?? "").trim();
+                        if (!root._mpvStreamActive) {
+                            root._mpvStreamActive = true;
+                            root.syncMode();
+                        }
+                    }
+                } catch (e) {
+                    // Ignore malformed event
+                }
+            }
+        }
+        onExited: (exitCode, exitStatus) => {
+            void exitCode;
+            void exitStatus;
+            const wasIntentional = root._mpvStoppingIntentionally;
+            root._mpvStoppingIntentionally = false;
+            root._mpvStreamActive = false;
+            if (wasIntentional) return;
+
+            root._mpvSubText = "";
+            if (root._fallbackResult && root._fallbackResult.source === "mpv_subs" && root.fallbackSocket.length > 0) {
+                root._fallbackResult = null;
+            }
+            if (root.pinned && !root.paused) {
+                root.syncMode();
+            }
+        }
+    }
+
+    Process {
         id: captionProc
         stdout: SplitParser {
             onRead: line => {
@@ -700,17 +1322,25 @@ Singleton {
                         root.modelName = String(ev.modelName ?? "");
                         root.modelLanguage = String(ev.language ?? "");
                         root.sampleRate = Number(ev.sampleRate) || 16000;
-                        root.status = "listening";
-                        root.errorMessage = "";
+                        if (!root.altSourceReady) {
+                            root.status = "listening";
+                            root.errorMessage = "";
+                        }
                         break;
                     case "partial":
                         root.partialText = String(ev.text ?? "");
-                        if (root.status === "slow" || root.status === "loading") root.status = "listening";
+                        if (!root.altSourceReady && (root.status === "slow" || root.status === "loading")) {
+                            root.status = "listening";
+                        }
+                        if (root._alignWindowActive) root._maybeTriggerLiveAlign();
                         break;
                     case "final":
                         root.partialText = "";
                         root.commitLine(String(ev.text ?? ""));
-                        if (root.status === "slow" || root.status === "loading") root.status = "listening";
+                        if (!root.altSourceReady && (root.status === "slow" || root.status === "loading")) {
+                            root.status = "listening";
+                        }
+                        if (root._alignWindowActive) root._maybeTriggerLiveAlign();
                         break;
                     case "silence":
                         if (root.partialText.length > 0) {
@@ -722,17 +1352,17 @@ Singleton {
                         root.audioLevel = Number(ev.value) || 0;
                         break;
                     case "slow":
-                        root.status = "slow";
+                        if (!root.altSourceReady) root.status = "slow";
                         break;
                     case "missing":
                         root.checked = true;
                         root.installed = false;
                         root.missingDeps = Array.isArray(ev.missing) ? ev.missing : ["livecaptions"];
-                        root.status = "missing";
+                        if (!root.altSourceReady) root.status = "missing";
                         break;
                     case "error":
                         root.errorMessage = String(ev.message ?? Translation.tr("Live Captions error"));
-                        root.status = "error";
+                        if (!root.altSourceReady) root.status = "error";
                         break;
                     }
                 } catch (e) {
@@ -766,7 +1396,7 @@ Singleton {
                 root.status = "paused";
                 return;
             }
-            if (root.lyricsModeActive || root.lyricsPending || root.status === "missing") {
+            if (root.altSourceReady || root.status === "missing") {
                 return;
             }
             if (exitCode !== 0 && root.status !== "error") {
