@@ -102,7 +102,7 @@ Singleton {
         return Math.max(0.3, Math.min(1.0, isFinite(raw) ? raw : 1.0));
     }
 
-    signal mediaLoadRequested()
+    signal mediaLoadRequested(bool firstLoad)
     signal requestResize(real width, real height)
 
     function showOsd(msg) {
@@ -140,12 +140,15 @@ Singleton {
         const next = !!isPinned;
         if (root.widgetPinned === next) return;
         root.widgetPinned = next;
+        if (root.running && root._windowReady && !root._windowHidden && root.shouldShowWindow) {
+            root._dispatchHypr(`hl.dsp.window.pin({ action = "${next ? "pin" : "unpin"}", window = "${root.windowSelector}" })`);
+        }
         root._syncWindowVisibility();
     }
 
     function updateViewportRect(localX, localY, globalX, globalY, width, height) {
-        const w = Math.max(160, Math.round(Number(width) || 0));
-        const h = Math.max(120, Math.round(Number(height) || 0));
+        const w = Math.max(32, Math.round(Number(width) || 0));
+        const h = Math.max(24, Math.round(Number(height) || 0));
         const lx = Math.round(Number(localX) || 0);
         const ly = Math.round(Number(localY) || 0);
         const gx = Math.round(Number(globalX) || 0);
@@ -155,7 +158,7 @@ Singleton {
             && prev.width === w && prev.height === h) {
             return;
         }
-        root.viewportRect = { x: lx, y: ly, globalX: gx, globalY: gy, width: w, height: h, valid: w >= 160 && h >= 120 };
+        root.viewportRect = { x: lx, y: ly, globalX: gx, globalY: gy, width: w, height: h, valid: w >= 32 && h >= 24 };
         if (root.hasActiveWindow) {
             if (!geomThrottleTimer.running) {
                 geomThrottleTimer.start();
@@ -197,15 +200,22 @@ Singleton {
     function _hideWindow() {
         restoreMoveTimer.stop();
         restorePinTimer.stop();
-        if (!root._windowReady || root._windowHidden) return;
+        retrySnapTimer1.stop();
+        retrySnapTimer2.stop();
+        hideMoveTimer.stop();
+        hideVerifyTimer.stop();
+        if (!root._windowReady) return;
         root._windowHidden = true;
         root.setPaused(true);
         root._dispatchHypr(`hl.dsp.window.pin({ action = "unpin", window = "${root.windowSelector}" })`);
-        root._dispatchHypr(`hl.dsp.window.move({ workspace = "${root.hiddenWorkspace}", follow = false, window = "${root.windowSelector}" })`);
+        hideMoveTimer.restart();
+        hideVerifyTimer.restart();
     }
 
     function _restoreWindow() {
         if (!root._windowReady) return;
+        hideMoveTimer.stop();
+        hideVerifyTimer.stop();
         restoreMoveTimer.stop();
         restorePinTimer.stop();
         if (root._windowHidden) {
@@ -217,6 +227,7 @@ Singleton {
             }
             return;
         }
+        root._dispatchHypr(`hl.dsp.window.pin({ action = "${root.widgetPinned ? "pin" : "unpin"}", window = "${root.windowSelector}" })`);
         root._applyGeometry(true);
         root._applyOpacity(true);
         retrySnapTimer1.restart();
@@ -224,18 +235,19 @@ Singleton {
     }
 
     function _executeRestoreMove() {
-        if (!root.shouldShowWindow || !root._windowHidden) return;
+        const wantVisible = root.running && root.hasMedia && root.widgetInOpenList && (GlobalStates.overlayOpen || root.widgetPinned);
+        if (!wantVisible || !root._windowHidden) return;
         root._windowHidden = false;
-        const wsId = Number(HyprlandData.activeWorkspace?.id ?? 1) || 1;
-        root._dispatchHypr(`hl.dsp.window.set_prop({ prop = "no_focus", value = true, window = "${root.windowSelector}" })`);
-        root._dispatchHypr(`hl.dsp.window.set_prop({ prop = "allows_input", value = false, window = "${root.windowSelector}" })`);
+        const wsId = Number(Hyprland.focusedMonitor?.activeWorkspace?.id ?? HyprlandData.activeWorkspace?.id ?? 1) || 1;
         root._dispatchHypr(`hl.dsp.window.move({ workspace = ${wsId}, follow = false, window = "${root.windowSelector}" })`);
         restorePinTimer.restart();
     }
 
     function _syncWindowVisibility() {
         if (!root.running || !root._windowReady) return;
-        if (root.shouldShowWindow) {
+        // Compute desired visibility live (never rely on stale declarative shouldShowWindow during signal dispatch)
+        const wantVisible = root.running && root.hasMedia && root.widgetInOpenList && (GlobalStates.overlayOpen || root.widgetPinned);
+        if (wantVisible) {
             root._restoreWindow();
         } else if (root.widgetInOpenList) {
             root._hideWindow();
@@ -331,12 +343,13 @@ Singleton {
             root.errorMessage = Translation.tr("mpv is not installed");
             return;
         }
+        const firstLoad = !root.hasMedia;
         if (mpvProc.running && root._stoppingIntentionally) {
             root._pendingReloadUrl = clean;
             root.errorMessage = "";
             root.hasMedia = true;
             root.mediaPath = clean;
-            root.mediaLoadRequested();
+            root.mediaLoadRequested(firstLoad);
             return;
         }
 
@@ -344,7 +357,7 @@ Singleton {
         root.errorMessage = "";
         root.hasMedia = true;
         root.mediaPath = clean;
-        root.mediaLoadRequested();
+        root.mediaLoadRequested(firstLoad);
 
         if (!mpvProc.running) {
             root._stoppingIntentionally = false;
@@ -375,11 +388,14 @@ Singleton {
     function stop() {
         geomThrottleTimer.stop();
         geomSettleTimer.stop();
+        hideMoveTimer.stop();
+        hideVerifyTimer.stop();
         restoreMoveTimer.stop();
         restorePinTimer.stop();
         retrySnapTimer1.stop();
         retrySnapTimer2.stop();
         forceKillTimer.stop();
+        seekSuppressTimer.stop();
         osdTimer.stop();
         root._pendingReloadUrl = "";
         root._stoppingIntentionally = true;
@@ -409,7 +425,10 @@ Singleton {
 
     function seekAbsolute(sec) {
         if (!root.running || !root.hasMedia) return;
-        const target = Math.max(0, Number(sec) || 0);
+        const maxDur = root.duration > 0 ? root.duration : Math.max(0, Number(sec) || 0);
+        const target = Math.max(0, Math.min(maxDur, Number(sec) || 0));
+        root.timePos = target;
+        seekSuppressTimer.restart();
         root._sendCommand({ cmd: "seek", value: target, mode: "absolute" });
     }
 
@@ -699,14 +718,14 @@ Singleton {
     function matchVideoAspectSize() {
         if (root.videoWidth <= 0 || root.videoHeight <= 0) return;
         const aspect = root.videoWidth / root.videoHeight;
-        const targetW = Math.max(380, Math.min(1280, Math.round(root.viewportRect.width || 640)));
+        const targetW = Math.max(48, Math.min(1280, Math.round(root.viewportRect.width || 640)));
         let targetH = Math.round(targetW / aspect);
-        if (targetH < 240) {
-            targetH = 240;
+        if (targetH < 36) {
+            targetH = 36;
         } else if (targetH > 720) {
             targetH = 720;
         }
-        const finalW = Math.max(380, Math.min(1280, Math.round(targetH * aspect)));
+        const finalW = Math.max(48, Math.min(1280, Math.round(targetH * aspect)));
         root.requestResize(finalW, targetH);
     }
 
@@ -719,36 +738,63 @@ Singleton {
         if (!GlobalStates.overlayOpen || !root.running || !root.hasMedia || root.textInputActive) return false;
         const key = event.key;
         const mods = event.modifiers;
-        const isKeypad = (mods & Qt.KeypadModifier) !== 0;
+        const vk = Number(event.nativeVirtualKey ?? 0);
+        const sc = Number(event.nativeScanCode ?? 0);
+        const isKeypad = (mods & Qt.KeypadModifier) !== 0
+            || (vk >= 0xff80 && vk <= 0xffbd)
+            || (sc >= 79 && sc <= 91);
         const isAlt = (mods & Qt.AltModifier) !== 0;
         const isShift = (mods & Qt.ShiftModifier) !== 0;
         const isCtrl = (mods & Qt.ControlModifier) !== 0;
-        if (isCtrl) return false;
 
-        // Numpad pan/zoom (mpv standard)
+        // Numpad shortcuts (isolated completely — NEVER fall through into top-row 1–8 EQ or seek!)
         if (isKeypad) {
-            if (key === Qt.Key_9 || key === Qt.Key_Plus) { root.setZoom(root.videoZoom + 0.1); return true; }
-            if (key === Qt.Key_1 || key === Qt.Key_Minus) { root.setZoom(root.videoZoom - 0.1); return true; }
-            if (key === Qt.Key_5) { root.resetZoom(); root.resetPan(); return true; }
-            if (key === Qt.Key_4) { root.setPanX(root.videoPanX - 0.05); return true; }
-            if (key === Qt.Key_6) { root.setPanX(root.videoPanX + 0.05); return true; }
-            if (key === Qt.Key_8) { root.setPanY(root.videoPanY - 0.05); return true; }
-            if (key === Qt.Key_2) { root.setPanY(root.videoPanY + 0.05); return true; }
+            // Ctrl + Numpad 2/8/4/6 -> Pan Y / Pan X
+            if (isCtrl) {
+                if (key === Qt.Key_4 || key === Qt.Key_Left) { root.setPanX(root.videoPanX - 0.05); return true; }
+                if (key === Qt.Key_6 || key === Qt.Key_Right) { root.setPanX(root.videoPanX + 0.05); return true; }
+                if (key === Qt.Key_8 || key === Qt.Key_Up) { root.setPanY(root.videoPanY - 0.05); return true; }
+                if (key === Qt.Key_2 || key === Qt.Key_Down) { root.setPanY(root.videoPanY + 0.05); return true; }
+                if (key === Qt.Key_5 || key === Qt.Key_Clear) { root.resetPan(); return true; }
+                return true;
+            }
+            // Standard MPC/mpv numpad scale & zoom (works with NumLock ON and OFF):
+            // 2/8 = video-scale-y, 4/6 = video-scale-x, 1/9/+/- = video-zoom, 0 = zoom 0, 5 = reset view
+            if (key === Qt.Key_2 || key === Qt.Key_Down) { root.setScaleY(root.videoScaleY - 0.05); return true; }
+            if (key === Qt.Key_8 || key === Qt.Key_Up) { root.setScaleY(root.videoScaleY + 0.05); return true; }
+            if (key === Qt.Key_4 || key === Qt.Key_Left) { root.setScaleX(root.videoScaleX - 0.05); return true; }
+            if (key === Qt.Key_6 || key === Qt.Key_Right) { root.setScaleX(root.videoScaleX + 0.05); return true; }
+            if (key === Qt.Key_9 || key === Qt.Key_PageUp || key === Qt.Key_Plus) { root.setZoom(root.videoZoom + 0.1); return true; }
+            if (key === Qt.Key_1 || key === Qt.Key_End || key === Qt.Key_Minus) { root.setZoom(root.videoZoom - 0.1); return true; }
+            if (key === Qt.Key_5 || key === Qt.Key_Clear) { root.resetView(); return true; }
+            if (key === Qt.Key_0 || key === Qt.Key_Insert) { root.resetZoom(); return true; }
+            // Consume any other numpad key (e.g. KP_3, KP_7, KP_Decimal) so it NEVER triggers EQ 1–8
+            return true;
         }
 
-        // Alt+ shortcuts for non-numpad keyboards (mpv standard)
+        if (isCtrl) return false;
+
+        // Alt+ shortcuts for non-numpad keyboards (Zoom, Scale X/Y with Shift, Pan, Reset View)
         if (isAlt) {
             if (key === Qt.Key_Plus || key === Qt.Key_Equal) { root.setZoom(root.videoZoom + 0.1); return true; }
             if (key === Qt.Key_Minus) { root.setZoom(root.videoZoom - 0.1); return true; }
+            if (key === Qt.Key_0) { root.resetZoom(); return true; }
             if (key === Qt.Key_Backspace) { root.resetView(); return true; }
-            if (key === Qt.Key_Left) { root.setPanX(root.videoPanX - 0.05); return true; }
-            if (key === Qt.Key_Right) { root.setPanX(root.videoPanX + 0.05); return true; }
-            if (key === Qt.Key_Up) { root.setPanY(root.videoPanY - 0.05); return true; }
-            if (key === Qt.Key_Down) { root.setPanY(root.videoPanY + 0.05); return true; }
+            if (isShift) {
+                if (key === Qt.Key_Left) { root.setScaleX(root.videoScaleX - 0.05); return true; }
+                if (key === Qt.Key_Right) { root.setScaleX(root.videoScaleX + 0.05); return true; }
+                if (key === Qt.Key_Up) { root.setScaleY(root.videoScaleY + 0.05); return true; }
+                if (key === Qt.Key_Down) { root.setScaleY(root.videoScaleY - 0.05); return true; }
+            } else {
+                if (key === Qt.Key_Left) { root.setPanX(root.videoPanX - 0.05); return true; }
+                if (key === Qt.Key_Right) { root.setPanX(root.videoPanX + 0.05); return true; }
+                if (key === Qt.Key_Up) { root.setPanY(root.videoPanY - 0.05); return true; }
+                if (key === Qt.Key_Down) { root.setPanY(root.videoPanY + 0.05); return true; }
+            }
             return false;
         }
 
-        // Picture EQ 1–8 & Volume 9/0, / *
+        // Top-row Picture EQ 1–8 & Volume 9/0, / * (strictly non-keypad)
         switch (key) {
         case Qt.Key_1: root.setContrast(root.contrast - 5); return true;
         case Qt.Key_2: root.setContrast(root.contrast + 5); return true;
@@ -834,6 +880,10 @@ Singleton {
     }
 
     // ---- Reactive lifecycle & Hyprland window-map sync ----
+    onShouldShowWindowChanged: {
+        root._syncWindowVisibility();
+    }
+
     onWidgetInOpenListChanged: {
         if (!root.widgetInOpenList && (root.running || root.hasMedia)) {
             root.stop();
@@ -856,10 +906,20 @@ Singleton {
         function onWindowListChanged() {
             if (!root.running || !root.hasMedia) return;
             const list = HyprlandData.windowList ?? [];
-            const found = list.some(w => String(w?.class ?? "") === root.windowClass);
-            if (found) {
+            const win = list.find(w => String(w?.class ?? "") === root.windowClass);
+            if (win) {
                 const justMapped = !root._windowMapped;
                 root._windowMapped = true;
+                if (root._windowHidden) {
+                    const wsName = String(win?.workspace?.name ?? "");
+                    if (wsName !== root.hiddenWorkspace) {
+                        if (win?.pinned) {
+                            root._dispatchHypr(`hl.dsp.window.pin({ action = "unpin", window = "${root.windowSelector}" })`);
+                        }
+                        hideMoveTimer.restart();
+                    }
+                    return;
+                }
                 if (root.hasActiveWindow && justMapped) {
                     root._applyGeometry(true);
                     root._applyOpacity(true);
@@ -898,6 +958,33 @@ Singleton {
     }
 
     Timer {
+        id: hideMoveTimer
+        interval: 60
+        repeat: false
+        onTriggered: {
+            if (!root._windowHidden || !root.running) return;
+            root._dispatchHypr(`hl.dsp.window.move({ workspace = "${root.hiddenWorkspace}", follow = false, window = "${root.windowSelector}" })`);
+        }
+    }
+
+    Timer {
+        id: hideVerifyTimer
+        interval: 220
+        repeat: false
+        onTriggered: {
+            if (!root._windowHidden || !root.running) return;
+            root._dispatchHypr(`hl.dsp.window.pin({ action = "unpin", window = "${root.windowSelector}" })`);
+            root._dispatchHypr(`hl.dsp.window.move({ workspace = "${root.hiddenWorkspace}", follow = false, window = "${root.windowSelector}" })`);
+        }
+    }
+
+    Timer {
+        id: seekSuppressTimer
+        interval: 350
+        repeat: false
+    }
+
+    Timer {
         id: restoreMoveTimer
         interval: 140
         repeat: false
@@ -910,7 +997,11 @@ Singleton {
         repeat: false
         onTriggered: {
             if (!root.hasActiveWindow || root._windowHidden) return;
-            root._dispatchHypr(`hl.dsp.window.pin({ action = "pin", window = "${root.windowSelector}" })`);
+            if (root.widgetPinned) {
+                root._dispatchHypr(`hl.dsp.window.pin({ action = "pin", window = "${root.windowSelector}" })`);
+            } else {
+                root._dispatchHypr(`hl.dsp.window.pin({ action = "unpin", window = "${root.windowSelector}" })`);
+            }
             root._applyGeometry(true);
             root._applyOpacity(true);
             retrySnapTimer1.restart();
@@ -1007,7 +1098,7 @@ Singleton {
                     case "state": {
                         const prevHadVideo = root.videoWidth > 0 && root.videoHeight > 0;
                         if (ev.pause !== undefined) root.paused = Boolean(ev.pause);
-                        if (ev.time_pos !== undefined) root.timePos = Number(ev.time_pos) || 0;
+                        if (ev.time_pos !== undefined && !seekSuppressTimer.running) root.timePos = Number(ev.time_pos) || 0;
                         if (ev.duration !== undefined) root.duration = Number(ev.duration) || 0;
                         if (ev.speed !== undefined) root.speed = Number(ev.speed) || 1.0;
                         if (ev.volume !== undefined) root.volume = Number(ev.volume) || 0;
@@ -1075,10 +1166,13 @@ Singleton {
             forceKillTimer.stop();
             geomThrottleTimer.stop();
             geomSettleTimer.stop();
+            hideMoveTimer.stop();
+            hideVerifyTimer.stop();
             restoreMoveTimer.stop();
             restorePinTimer.stop();
             retrySnapTimer1.stop();
             retrySnapTimer2.stop();
+            seekSuppressTimer.stop();
             osdTimer.stop();
             const wasIntentional = root._stoppingIntentionally;
             const pendingUrl = root._pendingReloadUrl;

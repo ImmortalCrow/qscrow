@@ -17,6 +17,7 @@ OverlayBackground {
     property bool optionsOpen: false
     property bool isSeeking: false
     property real seekPreviewPos: 0
+    property int activeSliderDrags: 0
     property bool dragHover: false
 
     signal geometryUpdated()
@@ -27,9 +28,10 @@ OverlayBackground {
     readonly property bool glassEnabled: Config.options.background.widgets.glass.enable
     readonly property bool urlInputFocused: idleUrlField.activeFocus || activeUrlField.activeFocus
 
-    // True whenever the pointer is over an interactive control surface so StyledOverlayWidget's
-    // DragHandler yields cleanly to sliders, Flickable scrolling, buttons, and TextFields.
+    // True whenever the pointer is over an interactive control surface or dragging any slider so
+    // StyledOverlayWidget's DragHandler yields cleanly to sliders, Flickable scrolling, buttons, and TextFields.
     readonly property bool controlsInteracting: root.isSeeking
+        || root.activeSliderDrags > 0
         || root.urlInputFocused
         || topBarHover.hovered
         || bottomBarHover.hovered
@@ -224,6 +226,7 @@ OverlayBackground {
                             if (val.length > 0) {
                                 OverlayMpvService.loadMedia(val);
                                 text = "";
+                                focus = false;
                             }
                         }
                     }
@@ -238,6 +241,7 @@ OverlayBackground {
                         onClicked: {
                             OverlayMpvService.loadMedia(idleUrlField.text.trim());
                             idleUrlField.text = "";
+                            idleUrlField.focus = false;
                         }
                     }
 
@@ -268,11 +272,12 @@ OverlayBackground {
             // Top Bar: title, dimensions, Open File, URL bar toggle, Settings, Stop
             Rectangle {
                 id: topBar
+                visible: root.height >= 92
                 anchors {
                     top: parent.top
                     left: parent.left
                     right: parent.right
-                    margins: 8
+                    margins: root.width < 220 ? 3 : 8
                 }
                 radius: Appearance.rounding.small
                 color: Qt.alpha(Appearance.colors.colLayer1Base, 0.82)
@@ -304,12 +309,14 @@ OverlayBackground {
                         spacing: 5
 
                         MaterialSymbol {
+                            visible: root.width >= 200
                             text: "movie"
                             iconSize: 16
                             color: Appearance.colors.colPrimary
                         }
 
                         StyledText {
+                            visible: root.width >= 180
                             Layout.fillWidth: true
                             text: OverlayMpvService.mediaTitle.length > 0
                                 ? OverlayMpvService.mediaTitle
@@ -321,9 +328,14 @@ OverlayBackground {
                             color: Appearance.colors.colOnSurface
                         }
 
+                        Item {
+                            visible: root.width < 180
+                            Layout.fillWidth: true
+                        }
+
                         // Live dimensions readout
                         Rectangle {
-                            visible: OverlayMpvService.videoWidth > 0 && OverlayMpvService.videoHeight > 0
+                            visible: root.width >= 260 && OverlayMpvService.videoWidth > 0 && OverlayMpvService.videoHeight > 0
                             radius: Appearance.rounding.full
                             color: Qt.alpha(Appearance.colors.colPrimary, 0.16)
                             implicitHeight: 20
@@ -400,6 +412,7 @@ OverlayBackground {
                                 if (v.length > 0) {
                                     OverlayMpvService.loadMedia(v);
                                     text = "";
+                                    focus = false;
                                     root.urlBarOpen = false;
                                 }
                             }
@@ -414,6 +427,7 @@ OverlayBackground {
                                 if (v.length > 0) {
                                     OverlayMpvService.loadMedia(v);
                                     activeUrlField.text = "";
+                                    activeUrlField.focus = false;
                                     root.urlBarOpen = false;
                                 }
                             }
@@ -553,6 +567,10 @@ OverlayBackground {
                                 Layout.fillWidth: true
                                 spacing: 4
                                 OptionChip {
+                                    label: "240×135"
+                                    onClicked: OverlayMpvService.applySizePreset(240, 135)
+                                }
+                                OptionChip {
                                     label: "480×270"
                                     onClicked: OverlayMpvService.applySizePreset(480, 270)
                                 }
@@ -595,13 +613,15 @@ OverlayBackground {
                                 label: ""
                                 onClicked: OverlayMpvService.setZoom(OverlayMpvService.videoZoom + 0.1)
                             }
-                            Slider {
+                            MpvControlSlider {
                                 Layout.fillWidth: true
                                 from: -1.5
                                 to: 2.0
                                 stepSize: 0.05
-                                value: Math.max(from, Math.min(to, OverlayMpvService.videoZoom))
-                                onMoved: OverlayMpvService.setZoom(value)
+                                defaultValue: 0.0
+                                currentValue: OverlayMpvService.videoZoom
+                                onUserValueChanged: (v) => OverlayMpvService.setZoom(v)
+                                onResetRequested: OverlayMpvService.resetZoom()
                             }
                             ValueReadout {
                                 text: {
@@ -634,13 +654,15 @@ OverlayBackground {
                                 label: ""
                                 onClicked: OverlayMpvService.setScaleX(OverlayMpvService.videoScaleX + 0.05)
                             }
-                            Slider {
+                            MpvControlSlider {
                                 Layout.fillWidth: true
                                 from: 0.25
                                 to: 2.5
                                 stepSize: 0.05
-                                value: Math.max(from, Math.min(to, OverlayMpvService.videoScaleX))
-                                onMoved: OverlayMpvService.setScaleX(value)
+                                defaultValue: 1.0
+                                currentValue: OverlayMpvService.videoScaleX
+                                onUserValueChanged: (v) => OverlayMpvService.setScaleX(v)
+                                onResetRequested: OverlayMpvService.resetScaleX()
                             }
                             ValueReadout { text: `${OverlayMpvService.videoScaleX.toFixed(2)}×` }
                         }
@@ -667,13 +689,15 @@ OverlayBackground {
                                 label: ""
                                 onClicked: OverlayMpvService.setScaleY(OverlayMpvService.videoScaleY + 0.05)
                             }
-                            Slider {
+                            MpvControlSlider {
                                 Layout.fillWidth: true
                                 from: 0.25
                                 to: 2.5
                                 stepSize: 0.05
-                                value: Math.max(from, Math.min(to, OverlayMpvService.videoScaleY))
-                                onMoved: OverlayMpvService.setScaleY(value)
+                                defaultValue: 1.0
+                                currentValue: OverlayMpvService.videoScaleY
+                                onUserValueChanged: (v) => OverlayMpvService.setScaleY(v)
+                                onResetRequested: OverlayMpvService.resetScaleY()
                             }
                             ValueReadout { text: `${OverlayMpvService.videoScaleY.toFixed(2)}×` }
                         }
@@ -700,13 +724,15 @@ OverlayBackground {
                                 label: ""
                                 onClicked: OverlayMpvService.setPanX(OverlayMpvService.videoPanX + 0.05)
                             }
-                            Slider {
+                            MpvControlSlider {
                                 Layout.fillWidth: true
                                 from: -1.0
                                 to: 1.0
                                 stepSize: 0.05
-                                value: Math.max(from, Math.min(to, OverlayMpvService.videoPanX))
-                                onMoved: OverlayMpvService.setPanX(value)
+                                defaultValue: 0.0
+                                currentValue: OverlayMpvService.videoPanX
+                                onUserValueChanged: (v) => OverlayMpvService.setPanX(v)
+                                onResetRequested: OverlayMpvService.setPanX(0.0)
                             }
                             ValueReadout {
                                 text: {
@@ -739,13 +765,15 @@ OverlayBackground {
                                 label: ""
                                 onClicked: OverlayMpvService.setPanY(OverlayMpvService.videoPanY + 0.05)
                             }
-                            Slider {
+                            MpvControlSlider {
                                 Layout.fillWidth: true
                                 from: -1.0
                                 to: 1.0
                                 stepSize: 0.05
-                                value: Math.max(from, Math.min(to, OverlayMpvService.videoPanY))
-                                onMoved: OverlayMpvService.setPanY(value)
+                                defaultValue: 0.0
+                                currentValue: OverlayMpvService.videoPanY
+                                onUserValueChanged: (v) => OverlayMpvService.setPanY(v)
+                                onResetRequested: OverlayMpvService.setPanY(0.0)
                             }
                             ValueReadout {
                                 text: {
@@ -800,13 +828,15 @@ OverlayBackground {
 
                             RowLabel { text: Translation.tr("Opacity") }
 
-                            Slider {
+                            MpvControlSlider {
                                 Layout.fillWidth: true
                                 from: 0.3
                                 to: 1.0
                                 stepSize: 0.05
-                                value: OverlayMpvService.windowOpacity
-                                onMoved: OverlayMpvService.setWindowOpacity(value)
+                                defaultValue: 1.0
+                                currentValue: OverlayMpvService.windowOpacity
+                                onUserValueChanged: (v) => OverlayMpvService.setWindowOpacity(v)
+                                onResetRequested: OverlayMpvService.setWindowOpacity(1.0)
                             }
 
                             ValueReadout { text: `${Math.round(OverlayMpvService.windowOpacity * 100)}%` }
@@ -908,7 +938,12 @@ OverlayBackground {
                                             if (modelData.title) parts.push(String(modelData.title));
                                             return parts.length > 0 ? parts.join(" · ") : `#${modelData.id}`;
                                         }
-                                        toggled: Number(OverlayMpvService.aid) === Number(modelData.id) || Boolean(modelData.selected)
+                                        toggled: {
+                                            const aidStr = String(OverlayMpvService.aid);
+                                            if (aidStr === "no" || OverlayMpvService.aid === false) return false;
+                                            if (aidStr === "auto") return Boolean(modelData.selected);
+                                            return Number(OverlayMpvService.aid) === Number(modelData.id);
+                                        }
                                         onClicked: OverlayMpvService.setAudioTrack(modelData.id)
                                     }
                                 }
@@ -967,7 +1002,12 @@ OverlayBackground {
                                             if (modelData.title) parts.push(String(modelData.title));
                                             return parts.length > 0 ? parts.join(" · ") : `#${modelData.id}`;
                                         }
-                                        toggled: Number(OverlayMpvService.sid) === Number(modelData.id) || Boolean(modelData.selected)
+                                        toggled: {
+                                            const sidStr = String(OverlayMpvService.sid);
+                                            if (sidStr === "no" || OverlayMpvService.sid === false) return false;
+                                            if (sidStr === "auto") return Boolean(modelData.selected);
+                                            return Number(OverlayMpvService.sid) === Number(modelData.id);
+                                        }
                                         onClicked: OverlayMpvService.setSubTrack(modelData.id)
                                     }
                                 }
@@ -980,11 +1020,12 @@ OverlayBackground {
             // Bottom Bar: Seek bar + time + Transport + Speed + Loop + A-B + Volume
             Rectangle {
                 id: bottomBar
+                visible: root.height >= 56
                 anchors {
                     bottom: parent.bottom
                     left: parent.left
                     right: parent.right
-                    margins: 8
+                    margins: root.width < 220 ? 3 : 8
                 }
                 radius: Appearance.rounding.small
                 color: Qt.alpha(Appearance.colors.colLayer1Base, 0.84)
@@ -1013,10 +1054,12 @@ OverlayBackground {
 
                     // Seek slider + MM:SS / MM:SS
                     RowLayout {
+                        visible: root.height >= 80 && root.width >= 140
                         Layout.fillWidth: true
                         spacing: 6
 
                         StyledText {
+                            visible: root.width >= 240
                             text: OverlayMpvService.formatTime(root.isSeeking ? root.seekPreviewPos : OverlayMpvService.timePos)
                             font.pixelSize: Appearance.font.pixelSize.smallest
                             font.family: Appearance.font.family.monospace
@@ -1024,29 +1067,84 @@ OverlayBackground {
                             color: Appearance.colors.colOnSurface
                         }
 
-                        Slider {
+                        // Custom click-and-drag scrub bar (never breaks reactive binding to timePos!)
+                        Item {
                             id: seekSlider
                             Layout.fillWidth: true
                             implicitHeight: 20
-                            from: 0
-                            to: Math.max(1, OverlayMpvService.duration)
-                            enabled: OverlayMpvService.duration > 0
-                            value: root.isSeeking ? root.seekPreviewPos : Math.min(to, Math.max(0, OverlayMpvService.timePos))
-                            onPressedChanged: {
-                                if (pressed) {
-                                    root.isSeeking = true;
-                                    root.seekPreviewPos = value;
-                                } else {
-                                    root.isSeeking = false;
-                                    OverlayMpvService.seekAbsolute(value);
+                            readonly property real dur: Math.max(0, OverlayMpvService.duration)
+                            readonly property bool seekable: dur > 0
+                            readonly property real shownPos: root.isSeeking
+                                ? root.seekPreviewPos
+                                : Math.min(dur, Math.max(0, OverlayMpvService.timePos))
+                            readonly property real ratio: seekable ? Math.max(0, Math.min(1, shownPos / dur)) : 0
+
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width
+                                height: seekMouse.containsMouse || root.isSeeking ? 6 : 4
+                                radius: height / 2
+                                color: Qt.alpha(Appearance.colors.colOnSurface, 0.22)
+
+                                Rectangle {
+                                    width: parent.width * seekSlider.ratio
+                                    height: parent.height
+                                    radius: parent.radius
+                                    color: Appearance.colors.colPrimary
                                 }
                             }
-                            onMoved: {
-                                if (root.isSeeking) root.seekPreviewPos = value;
+
+                            Rectangle {
+                                visible: seekSlider.seekable
+                                anchors.verticalCenter: parent.verticalCenter
+                                x: Math.max(0, Math.min(parent.width - width, parent.width * seekSlider.ratio - width / 2))
+                                width: root.isSeeking ? 14 : (seekMouse.containsMouse ? 12 : 10)
+                                height: width
+                                radius: width / 2
+                                color: Appearance.colors.colPrimary
+                                border.width: 1.5
+                                border.color: Appearance.colors.colOnPrimary
+                            }
+
+                            MouseArea {
+                                id: seekMouse
+                                anchors.fill: parent
+                                enabled: seekSlider.seekable
+                                hoverEnabled: true
+                                preventStealing: true
+                                cursorShape: enabled ? (root.isSeeking ? Qt.ClosedHandCursor : Qt.PointingHandCursor) : Qt.ArrowCursor
+
+                                function posForX(mx) {
+                                    const frac = Math.max(0, Math.min(1, width > 0 ? mx / width : 0));
+                                    return frac * seekSlider.dur;
+                                }
+
+                                onPressed: (mouse) => {
+                                    mouse.accepted = true;
+                                    root.isSeeking = true;
+                                    root.seekPreviewPos = posForX(mouse.x);
+                                }
+                                onPositionChanged: (mouse) => {
+                                    if (!root.isSeeking) return;
+                                    mouse.accepted = true;
+                                    root.seekPreviewPos = posForX(mouse.x);
+                                }
+                                onReleased: (mouse) => {
+                                    if (!root.isSeeking) return;
+                                    mouse.accepted = true;
+                                    const target = posForX(mouse.x);
+                                    root.seekPreviewPos = target;
+                                    root.isSeeking = false;
+                                    OverlayMpvService.seekAbsolute(target);
+                                }
+                                onCanceled: {
+                                    root.isSeeking = false;
+                                }
                             }
                         }
 
                         StyledText {
+                            visible: root.width >= 240
                             text: OverlayMpvService.formatTime(OverlayMpvService.duration)
                             font.pixelSize: Appearance.font.pixelSize.smallest
                             font.family: Appearance.font.family.monospace
@@ -1068,12 +1166,14 @@ OverlayBackground {
                         }
 
                         PlayerIconButton {
+                            visible: root.width >= 200
                             symbol: "replay_10"
                             tooltipText: Translation.tr("Back 10s")
                             onClicked: OverlayMpvService.seekRelative(-10)
                         }
 
                         PlayerIconButton {
+                            visible: root.width >= 200
                             symbol: "forward_10"
                             tooltipText: Translation.tr("Forward 10s")
                             onClicked: OverlayMpvService.seekRelative(10)
@@ -1093,10 +1193,12 @@ OverlayBackground {
                             onClicked: OverlayMpvService.frameStep()
                         }
 
-                        // Quick speed cycle button
+                        // Quick speed cycle button (right-click resets 1x)
                         OptionChip {
-                            label: `${OverlayMpvService.speed}×`
+                            visible: root.width >= 260
+                            label: `${Number(OverlayMpvService.speed.toFixed(2))}×`
                             toggled: Math.abs(OverlayMpvService.speed - 1.0) > 0.01
+                            altAction: () => OverlayMpvService.setSpeed(1.0)
                             onClicked: {
                                 const steps = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
                                 let nextIdx = 0;
@@ -1112,6 +1214,7 @@ OverlayBackground {
 
                         // Loop file toggle
                         PlayerIconButton {
+                            visible: root.width >= 150
                             symbol: "repeat_one"
                             toggled: OverlayMpvService.loopFile === "inf"
                             tooltipText: OverlayMpvService.loopFile === "inf"
@@ -1122,6 +1225,7 @@ OverlayBackground {
 
                         // A-B Loop cycle (Off -> A- -> A-B -> Off)
                         OptionChip {
+                            visible: root.width >= 310
                             label: {
                                 if (OverlayMpvService.abLoopA !== null && OverlayMpvService.abLoopB !== null) return "A-B";
                                 if (OverlayMpvService.abLoopA !== null) return "A-";
@@ -1143,15 +1247,16 @@ OverlayBackground {
                             onClicked: OverlayMpvService.toggleMute()
                         }
 
-                        Slider {
+                        MpvControlSlider {
                             visible: root.width >= 420
                             Layout.preferredWidth: root.width >= 540 ? 78 : 54
-                            implicitHeight: 20
                             from: 0
                             to: 150
                             stepSize: 5
-                            value: OverlayMpvService.volume
-                            onMoved: OverlayMpvService.setVolume(value)
+                            defaultValue: 100
+                            currentValue: OverlayMpvService.volume
+                            onUserValueChanged: (v) => OverlayMpvService.setVolume(v)
+                            onResetRequested: OverlayMpvService.setVolume(100)
                         }
 
                         StyledText {
@@ -1231,6 +1336,97 @@ OverlayBackground {
         }
     }
 
+    component MpvControlSlider: Item {
+        id: ctrlSlider
+        property real from: 0
+        property real to: 1
+        property real stepSize: 0.05
+        property real defaultValue: 0
+        property real currentValue: 0
+        signal userValueChanged(real nextVal)
+        signal resetRequested()
+
+        property bool dragging: false
+        implicitHeight: 20
+        readonly property real clamped: Math.max(from, Math.min(to, currentValue))
+        readonly property real ratio: (to > from) ? Math.max(0, Math.min(1, (clamped - from) / (to - from))) : 0
+
+        function valueForX(mx) {
+            const frac = Math.max(0, Math.min(1, width > 0 ? mx / width : 0));
+            let raw = from + frac * (to - from);
+            if (stepSize > 0) {
+                raw = from + Math.round((raw - from) / stepSize) * stepSize;
+            }
+            raw = Math.max(from, Math.min(to, raw));
+            return Math.round(raw * 1000) / 1000;
+        }
+
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width
+            height: sliderMouse.containsMouse || ctrlSlider.dragging ? 5 : 4
+            radius: height / 2
+            color: Qt.alpha(Appearance.colors.colOnSurface, 0.22)
+
+            Rectangle {
+                width: parent.width * ctrlSlider.ratio
+                height: parent.height
+                radius: parent.radius
+                color: Appearance.colors.colPrimary
+            }
+        }
+
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            x: Math.max(0, Math.min(parent.width - width, parent.width * ctrlSlider.ratio - width / 2))
+            width: ctrlSlider.dragging ? 13 : (sliderMouse.containsMouse ? 11 : 9)
+            height: width
+            radius: width / 2
+            color: Appearance.colors.colPrimary
+            border.width: 1
+            border.color: Appearance.colors.colOnPrimary
+        }
+
+        MouseArea {
+            id: sliderMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            preventStealing: true
+            cursorShape: ctrlSlider.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+
+            onPressed: (mouse) => {
+                mouse.accepted = true;
+                if (!ctrlSlider.dragging) {
+                    ctrlSlider.dragging = true;
+                    root.activeSliderDrags += 1;
+                }
+                ctrlSlider.userValueChanged(ctrlSlider.valueForX(mouse.x));
+            }
+            onPositionChanged: (mouse) => {
+                if (!ctrlSlider.dragging) return;
+                mouse.accepted = true;
+                ctrlSlider.userValueChanged(ctrlSlider.valueForX(mouse.x));
+            }
+            onReleased: (mouse) => {
+                mouse.accepted = true;
+                if (ctrlSlider.dragging) {
+                    ctrlSlider.dragging = false;
+                    root.activeSliderDrags = Math.max(0, root.activeSliderDrags - 1);
+                }
+            }
+            onCanceled: {
+                if (ctrlSlider.dragging) {
+                    ctrlSlider.dragging = false;
+                    root.activeSliderDrags = Math.max(0, root.activeSliderDrags - 1);
+                }
+            }
+            onDoubleClicked: (mouse) => {
+                mouse.accepted = true;
+                ctrlSlider.resetRequested();
+            }
+        }
+    }
+
     component EqRow: RowLayout {
         id: eqRow
         required property string label
@@ -1256,13 +1452,15 @@ OverlayBackground {
             label: ""
             onClicked: eqRow.valueEdited(eqRow.value + 5)
         }
-        Slider {
+        MpvControlSlider {
             Layout.fillWidth: true
             from: -100
             to: 100
             stepSize: 5
-            value: eqRow.value
-            onMoved: eqRow.valueEdited(Math.round(value))
+            defaultValue: 0
+            currentValue: eqRow.value
+            onUserValueChanged: (v) => eqRow.valueEdited(Math.round(v))
+            onResetRequested: eqRow.valueEdited(0)
         }
         ValueReadout {
             text: (eqRow.value > 0 ? "+" : "") + eqRow.value
@@ -1273,6 +1471,7 @@ OverlayBackground {
         id: iconBtn
         required property string symbol
         property string tooltipText: ""
+        focusPolicy: Qt.NoFocus
         implicitWidth: 26
         implicitHeight: 26
         buttonRadius: height / 2
@@ -1300,6 +1499,7 @@ OverlayBackground {
         id: chipBtn
         property string symbol: ""
         required property string label
+        focusPolicy: Qt.NoFocus
         implicitHeight: 22
         implicitWidth: chipRow.implicitWidth + 10
         buttonRadius: Appearance.rounding.small
