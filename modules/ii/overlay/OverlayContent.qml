@@ -28,14 +28,48 @@ Item {
         animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
     }
 
-    Rectangle {
+    Item {
         id: bg
         anchors.fill: parent
-        color: Appearance.colors.colScrim
         visible: Config.options.overlay.darkenScreen && opacity > 0
         opacity: (GlobalStates.overlayOpen && root.scale !== initScale) ? 1 : 0
         Behavior on opacity {
             animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+        }
+
+        readonly property bool hasCutout: OverlayMpvService.hasActiveWindow && OverlayMpvService.viewportRect.valid
+        readonly property real cutX: hasCutout ? Math.max(0, Math.min(width, OverlayMpvService.viewportRect.x)) : 0
+        readonly property real cutY: hasCutout ? Math.max(0, Math.min(height, OverlayMpvService.viewportRect.y)) : 0
+        readonly property real cutW: hasCutout ? Math.max(0, Math.min(width - cutX, OverlayMpvService.viewportRect.width)) : 0
+        readonly property real cutH: hasCutout ? Math.max(0, Math.min(height - cutY, OverlayMpvService.viewportRect.height)) : 0
+
+        // Standard full-screen scrim when no live mpv viewport cutout is active
+        Rectangle {
+            anchors.fill: parent
+            visible: !bg.hasCutout
+            color: Appearance.colors.colScrim
+        }
+
+        // 4-strip scrim cutout leaving the live mpv video crisp behind transparent QML controls
+        Rectangle {
+            visible: bg.hasCutout && bg.cutY > 0
+            x: 0; y: 0; width: bg.width; height: bg.cutY
+            color: Appearance.colors.colScrim
+        }
+        Rectangle {
+            visible: bg.hasCutout && (bg.cutY + bg.cutH) < bg.height
+            x: 0; y: bg.cutY + bg.cutH; width: bg.width; height: Math.max(0, bg.height - (bg.cutY + bg.cutH))
+            color: Appearance.colors.colScrim
+        }
+        Rectangle {
+            visible: bg.hasCutout && bg.cutX > 0 && bg.cutH > 0
+            x: 0; y: bg.cutY; width: bg.cutX; height: bg.cutH
+            color: Appearance.colors.colScrim
+        }
+        Rectangle {
+            visible: bg.hasCutout && (bg.cutX + bg.cutW) < bg.width && bg.cutH > 0
+            x: bg.cutX + bg.cutW; y: bg.cutY; width: Math.max(0, bg.width - (bg.cutX + bg.cutW)); height: bg.cutH
+            color: Appearance.colors.colScrim
         }
     }
 

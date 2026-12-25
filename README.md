@@ -40,7 +40,7 @@ Customized and maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)*
 
 ## ✨ Custom Features
 
-`qscrow` adds seven integrated features on top of [pctrade/end4-pC](https://github.com/pctrade/end4-pC):
+`qscrow` adds eight integrated features on top of [pctrade/end4-pC](https://github.com/pctrade/end4-pC):
 
 ### 🕌 Weather Auto-Location & Islamic Prayer Times
 
@@ -90,7 +90,7 @@ Customized and maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)*
 ### 💬 Unified Lyrics & Live Captions Overlay *(Beta)*
 
 - **What it does:** Upgrades `qscrow`'s shared `LyricsService` + `Lyrics` component and adds a lazy, pin-gated `Super + G` Live Captions overlay with a compact 3-line display:
-  - **Unified Multi-Source Lyrics (no `livecaptions` or audio capture required):** Media flash cards, desktop media widgets, Left Sidebar media player, and Dashboard Media Page all share an ordered non-ASR resolver: instant offline local lyrics (`rox` `.lrc` / read-only `library.db`, MPRIS `xesam:asText`, local `file://` sidecar `.lrc` and `ffprobe` tags), synced online lyrics (LRCLIB / Boidu with strict artist & duration matching), YouTube English & auto-translated captions via `yt-dlp`, local video `.srt`/`.vtt`/embedded subtitles, strict plain lyrics pacing, and fuzzy AMV/remix/loop search with loop cycling and instant seek resync.
+  - **Unified Multi-Source Lyrics (no `livecaptions` or audio capture required):** Media flash cards, desktop media widgets, Left Sidebar media player, and Dashboard Media Page all share an ordered non-ASR resolver: instant offline local lyrics (`rox` `.lrc` / read-only `library.db`, MPRIS `xesam:asText`, local `file://` sidecar `.lrc` and `ffprobe` tags), synced online lyrics (LRCLIB / Boidu with strict artist & duration matching), YouTube English & auto-translated captions via `yt-dlp`, local video `.srt`/`.vtt`/embedded subtitles, strict plain lyrics pacing, and fuzzy AMV/remix/loop search with loop cycling, instant seek resync, and **shared Lyrics Timing Controls** (`Delay -0.5s`, `Sync`, `Advance +0.5s` with shared per-track offset & instant cross-surface resync across Live Captions, flash cards, desktop widgets, Left Sidebar, and Dashboard).
   - **Live Captions Overlay (`Super + G`):** Reuses the shared lyrics cache without duplicating fetches while running offline April ASR (`livecaptions` / `libaprilasr.so` + `parec`) as a **non-blocking live fallback** while fetching (6s timeout cap), stopping ASR cleanly (0% CPU / 0 MB model RAM) once a lyrics or subtitle source is ready. Also supports live `mpv` IPC subtitles, brief warm-ASR drift alignment for plain/looped lyrics, an optional opt-in Shazam (`songrec`) lookup hook, a **Force Live Captions** override toggle, Desktop/Mic switching, Pause/Resume, font sizing, normal sentence casing (with live `UPPERCASE` toggle), profanity filter, quick copy-last-line, scrollable session history, multi-model selection, and an inline missing-dependency guide.
 - **Where to find it:**
   - **Unified Lyrics:** Built directly into media flash cards (bar popup), desktop `Media` widgets, **Left Sidebar → Media**, and **Dashboard → Media** (works out of the box without installing `livecaptions`).
@@ -98,6 +98,14 @@ Customized and maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)*
 - **Dependencies:**
   - **Unified Lyrics & Video Subs:** `python3` (standard library only), plus optional `yt-dlp` (YouTube captions) and `ffmpeg` / `ffprobe` (embedded audio/video tags & subtitle tracks).
   - **Live Captions ASR (optional):** AUR package `livecaptions` (`yay -S livecaptions`, providing `/usr/bin/livecaptions`, `libaprilasr.so`, and `.april` models), `parec` (`pipewire-pulse` / `libpulse`), and optional `songrec` (opt-in Shazam fallback).
+
+### 🎬 MPV Overlay Video Player
+
+- **What it does:** Adds a strictly lazy, real **`mpv`** video player to the `Super + G` overlay (zero background `mpv` or helper processes when idle or closed) driven over a dedicated `mpv` IPC socket:
+  - **Full `mpv` controls while `Super + G` is open:** Open local files (`kdialog`/`zenity`), load stream or YouTube URLs (`yt-dlp`), drag-and-drop media files or external `.srt`/`.ass`/`.vtt` subtitles directly onto the player, freely drag and resize dimensions, switch fit/aspect modes (`Fit`, `Fill`, `Stretch`, `16:9`, `4:3`) and size presets (`480×270`, `640×360`, `960×540`, `Match Video`), adjust zoom, rotation (`0°–270°`), horizontal flip, window opacity (`30%–100%`), playback speed (`0.25×–4×`), frame step, Loop File and A-B Loop, volume (`0–150%`) & mute, audio/subtitle tracks & subtitle delay, and hardware decoding / deinterlacing.
+  - **Pure watch-only mode when `Super + G` closes:** Automatically pins on media load so closing `Super + G` immediately strips away all controls, titlebar, borders, resize handles, and input — leaving only the clean borderless video on screen with zero visual jump.
+- **Where to find it:** Press `Super + G` → click the **Video Player** (`movie`) icon on the overlay taskbar → open a file, paste a URL, or drop a video to play, then press `Super + G` to watch distraction-free.
+- **Dependencies:** `mpv` (optional — shows an inline install notice if missing), `python3` (standard library only), `kdialog` or `zenity` (file picker), and optional `yt-dlp` (for YouTube/web URL playback).
 
 ---
 

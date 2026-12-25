@@ -40,7 +40,7 @@
 
 ## ✨ 定制功能
 
-`qscrow` 在 [pctrade/end4-pC](https://github.com/pctrade/end4-pC) 的基础上集成了七项定制功能：
+`qscrow` 在 [pctrade/end4-pC](https://github.com/pctrade/end4-pC) 的基础上集成了八项定制功能：
 
 ### 🕌 天气自动定位与伊斯兰礼拜时间
 
@@ -90,7 +90,7 @@
 ### 💬 统一歌词与实时字幕浮层（Beta 测试版）
 
 - **功能说明：** 升级了 `qscrow` 共享的 `LyricsService` + `Lyrics` 组件，并提供惰性、固定后才启动的 `Super + G` 紧凑 3 行实时字幕浮层：
-  - **统一多源歌词（无需 `livecaptions` 或音频采集）：** 媒体弹出卡片、桌面媒体小组件、左侧边栏媒体播放器与 Dashboard 媒体页现已共享同一套无 ASR 多源解析链路——离线本地歌词优先（`rox` `.lrc` / 只读 `library.db`、MPRIS `xesam:asText`、本地 `file://` 同名 `.lrc` 与 `ffprobe` 内嵌标签）、在线同步歌词（LRCLIB / Boidu，带严格歌手与时长校验）、通过 `yt-dlp` 获取的 YouTube 英文与自动翻译字幕、本地视频 `.srt`/`.vtt`/内嵌字幕、纯文本歌词按时长平滑推进、AMV/混音/循环曲目的模糊匹配与循环同步，以及拖拽进度条即时重同步。
+  - **统一多源歌词（无需 `livecaptions` 或音频采集）：** 媒体弹出卡片、桌面媒体小组件、左侧边栏媒体播放器与 Dashboard 媒体页现已共享同一套无 ASR 多源解析链路——离线本地歌词优先（`rox` `.lrc` / 只读 `library.db`、MPRIS `xesam:asText`、本地 `file://` 同名 `.lrc` 与 `ffprobe` 内嵌标签）、在线同步歌词（LRCLIB / Boidu，带严格歌手与时长校验）、通过 `yt-dlp` 获取的 YouTube 英文与自动翻译字幕、本地视频 `.srt`/`.vtt`/内嵌字幕、纯文本歌词按时长平滑推进、AMV/混音/循环曲目的模糊匹配与循环同步、拖拽进度条即时重同步，以及跨界面共享的**歌词时间微调控制**（`Delay -0.5s`、`Sync`、`Advance +0.5s`，在实时字幕、媒体卡片、桌面小组件、左侧边栏与 Dashboard 之间实时同步单曲偏移并立即重同步）。
   - **实时字幕浮层（`Super + G`）：** 直接复用共享歌词缓存避免重复拉取；在检索歌词期间保持离线 April ASR（`livecaptions` / `libaprilasr.so` + `parec`）作为**非阻塞实时回退**（6 秒超时上限），待歌词或视频字幕就绪后再干净停止 ASR（0% CPU / 0 MB 模型内存）。同时支持 `mpv` IPC 实时字幕、纯文本/循环歌词的短时热 ASR 漂移对齐、可选的 Shazam（`songrec`）识曲回退、**Force Live Captions** 强制字幕开关、桌面音频/麦克风切换、暂停/继续、字号调节、自然句首大写（带实时 `UPPERCASE` 切换）、脏话过滤、一键复制最后一行、可滚动会话历史、多模型切换以及内联缺失依赖安装引导。
 - **使用位置：**
   - **统一歌词：** 直接内置于状态栏媒体弹出卡片、桌面 `Media` 小组件、**Left Sidebar → Media** 与 **Dashboard → Media**（无需安装 `livecaptions` 即可开箱即用）。
@@ -98,6 +98,14 @@
 - **依赖项：**
   - **统一歌词与视频字幕：** `python3`（仅使用标准库），以及可选的 `yt-dlp`（YouTube 字幕）和 `ffmpeg` / `ffprobe`（音频/视频内嵌歌词与字幕轨）。
   - **实时字幕 ASR（可选）：** AUR 包 `livecaptions`（`yay -S livecaptions`，提供 `/usr/bin/livecaptions`、`libaprilasr.so` 及 `.april` 模型）、`parec`（`pipewire-pulse` / `libpulse`），以及可选的 `songrec`（按需启用的 Shazam 回退）。
+
+### 🎬 MPV 浮层视频播放器
+
+- **功能说明：** 在 `Super + G` 浮层中新增严格惰性启动的真实 **`mpv`** 视频播放器（空闲或关闭时零后台 `mpv`/辅助进程），通过专用 `mpv` IPC 套接字控制：
+  - **打开 `Super + G` 时提供完整 `mpv` 控制：** 支持打开本地文件（`kdialog`/`zenity`）、加载在线流或 YouTube 链接（`yt-dlp`）、直接拖放视频文件或外挂 `.srt`/`.ass`/`.vtt` 字幕、自由拖拽与调整尺寸、画面比例/填充模式（`Fit`、`Fill`、`Stretch`、`16:9`、`4:3`）与尺寸预设（`480×270`、`640×360`、`960×540`、`Match Video`）、缩放、旋转（`0°–270°`）、水平翻转、透明度调节（`30%–100%`）、倍速播放（`0.25×–4×`）、逐帧步进、单曲循环与 A-B 区间循环、音量（`0–150%`）与静音、音轨/字幕轨切换与字幕延迟微调，以及硬解（HWDec）/反交错开关。
+  - **关闭 `Super + G` 时进入纯净仅观看模式：** 加载视频时自动固定；按下 `Super + G` 关闭浮层后，所有控制条、标题栏、边框、缩放手柄和输入交互会完全消失，仅保留无边框纯净视频画面且零跳动。
+- **使用位置：** 按 `Super + G` → 点击浮层任务栏上的 **Video Player**（`movie`）图标 → 打开本地文件、粘贴链接或拖入视频开始播放，随后按 `Super + G` 即可无干扰观看。
+- **依赖项：** `mpv`（可选——未安装时显示内联提示）、`python3`（仅使用标准库）、`kdialog` 或 `zenity`（文件选择器），以及可选的 `yt-dlp`（用于播放 YouTube/网络链接）。
 
 ---
 
