@@ -87,11 +87,17 @@ Customized and maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)*
 - **Where to find it:** Right Sidebar Quick Toggles (**Classic** or **Android** style — left-click to toggle or open setup when empty, right-click / menu button to manage profiles) and the bar's `SystemIcons` widget when connected.
 - **Dependencies:** `nmcli` (`networkmanager`), `kdialog` or `zenity`, and the matching NetworkManager VPN plugin for non-WireGuard protocols (WireGuard is supported natively).
 
-### 💬 Live Captions & Synced Lyrics Overlay
+### 💬 Unified Lyrics & Live Captions Overlay *(Beta)*
 
-- **What it does:** Adds a lazy, pin-gated `Super + G` overlay widget with a compact 3-line display. Automatically switches to `qscrow`'s synced `LyricsService` whenever an MPRIS song is actively playing with synced lyrics (keeping the ASR backend stopped at 0% CPU / 0 MB model RAM), and falls back to offline April ASR (`livecaptions` / `libaprilasr.so` + `parec`) only when pinned and nothing is playing, playback is paused, or the track has no synced lyrics. Includes Desktop/Mic source switching, Pause/Resume, font sizing, normal sentence casing (with a live `UPPERCASE` toggle), profanity filter, quick copy-last-line, scrollable session history, multi-model selection, and an inline missing-dependency guide when `livecaptions` is not installed.
-- **Where to find it:** Press `Super + G` → click the **Live Captions** (`closed_caption`) icon on the overlay taskbar → pin the widget to start (stays completely idle at 0% CPU / 0 MB RAM while unpinned).
-- **Dependencies:** AUR package `livecaptions` (`yay -S livecaptions`, providing `/usr/bin/livecaptions`, `libaprilasr.so`, and `.april` models), `parec` (`pipewire-pulse` / `libpulse`), and `python3` (standard library only).
+- **What it does:** Upgrades `qscrow`'s shared `LyricsService` + `Lyrics` component and adds a lazy, pin-gated `Super + G` Live Captions overlay with a compact 3-line display:
+  - **Unified Multi-Source Lyrics (no `livecaptions` or audio capture required):** Media flash cards, desktop media widgets, Left Sidebar media player, and Dashboard Media Page all share an ordered non-ASR resolver: instant offline local lyrics (`rox` `.lrc` / read-only `library.db`, MPRIS `xesam:asText`, local `file://` sidecar `.lrc` and `ffprobe` tags), synced online lyrics (LRCLIB / Boidu with strict artist & duration matching), YouTube English & auto-translated captions via `yt-dlp`, local video `.srt`/`.vtt`/embedded subtitles, strict plain lyrics pacing, and fuzzy AMV/remix/loop search with loop cycling and instant seek resync.
+  - **Live Captions Overlay (`Super + G`):** Reuses the shared lyrics cache without duplicating fetches while running offline April ASR (`livecaptions` / `libaprilasr.so` + `parec`) as a **non-blocking live fallback** while fetching (6s timeout cap), stopping ASR cleanly (0% CPU / 0 MB model RAM) once a lyrics or subtitle source is ready. Also supports live `mpv` IPC subtitles, brief warm-ASR drift alignment for plain/looped lyrics, an optional opt-in Shazam (`songrec`) lookup hook, a **Force Live Captions** override toggle, Desktop/Mic switching, Pause/Resume, font sizing, normal sentence casing (with live `UPPERCASE` toggle), profanity filter, quick copy-last-line, scrollable session history, multi-model selection, and an inline missing-dependency guide.
+- **Where to find it:**
+  - **Unified Lyrics:** Built directly into media flash cards (bar popup), desktop `Media` widgets, **Left Sidebar → Media**, and **Dashboard → Media** (works out of the box without installing `livecaptions`).
+  - **Live Captions Overlay:** Press `Super + G` → click the **Live Captions** (`closed_caption`) icon on the overlay taskbar → pin the widget to start (stays completely idle at 0% CPU / 0 MB RAM while unpinned or paused).
+- **Dependencies:**
+  - **Unified Lyrics & Video Subs:** `python3` (standard library only), plus optional `yt-dlp` (YouTube captions) and `ffmpeg` / `ffprobe` (embedded audio/video tags & subtitle tracks).
+  - **Live Captions ASR (optional):** AUR package `livecaptions` (`yay -S livecaptions`, providing `/usr/bin/livecaptions`, `libaprilasr.so`, and `.april` models), `parec` (`pipewire-pulse` / `libpulse`), and optional `songrec` (opt-in Shazam fallback).
 
 ---
 

@@ -31,7 +31,9 @@ OverlayBackground {
     readonly property bool controlsVisible: !compactPinnedActive
     readonly property bool showProgressBar: LiveCaptionsService.status === "loading"
         || LiveCaptionsService.status === "checking"
-        || LiveCaptionsService.status === "lyrics_loading"
+    readonly property bool isActiveSource: LiveCaptionsService.status === "listening"
+        || LiveCaptionsService.usingPacedLines
+        || LiveCaptionsService.usingLiveSubStream
 
     // Outer OverlayBackground stays transparent so the inner surfaceCard can hug the
     // compact pinned lines tightly with zero dead vertical space even if states.json has
@@ -63,10 +65,16 @@ OverlayBackground {
     function statusColor() {
         switch (LiveCaptionsService.status) {
         case "listening":
-        case "lyrics": return Appearance.colors.colPrimary
+        case "local_lyrics":
+        case "lyrics":
+        case "youtube_subs":
+        case "mpv_subs":
+        case "browser_subs":
+        case "plain_lyrics":
+        case "fuzzy_lyrics":
+        case "shazam_lyrics": return Appearance.colors.colPrimary
         case "loading":
-        case "checking":
-        case "lyrics_loading": return Appearance.colors.colTertiary
+        case "checking": return Appearance.colors.colTertiary
         case "slow": return "#fbbf24"
         case "missing":
         case "error": return Appearance.colors.colError
@@ -79,8 +87,17 @@ OverlayBackground {
         case "checking": return Translation.tr("Checking...")
         case "missing": return Translation.tr("Missing dependency")
         case "loading": return Translation.tr("Loading model...")
-        case "lyrics_loading": return Translation.tr("Fetching lyrics...")
+        case "local_lyrics": return Translation.tr("Local Lyrics")
         case "lyrics": return Translation.tr("Lyrics")
+        case "youtube_subs": return Translation.tr("YouTube Subs")
+        case "mpv_subs":
+        case "browser_subs": return Translation.tr("Video Subs")
+        case "plain_lyrics": return Translation.tr("Plain Lyrics")
+        case "fuzzy_lyrics":
+            return LiveCaptionsService.fallbackIsLoop
+                ? Translation.tr("Lyrics · Loop")
+                : Translation.tr("Matched Lyrics")
+        case "shazam_lyrics": return Translation.tr("Matched Lyrics")
         case "listening":
             return LiveCaptionsService.source === "mic"
                 ? Translation.tr("Live · Mic")
@@ -94,6 +111,7 @@ OverlayBackground {
 
     Rectangle {
         id: surfaceCard
+        visible: !(root.compactHugActive && LiveCaptionsService.usingLiveSubStream && LiveCaptionsService.displayVideoSubText.length === 0)
         anchors.left: parent.left
         anchors.right: parent.right
         y: root.compactHugActive ? Math.round((parent.height - height) / 2) : 0
@@ -106,7 +124,7 @@ OverlayBackground {
             ? Qt.alpha(Appearance.colors.colLayer1Base, root.glassEnabled ? 0.68 : 0.82)
             : (root.glassEnabled ? Appearance.colors.colLayer2 : Appearance.m3colors.m3surfaceContainer)
         border.width: 1
-        border.color: (LiveCaptionsService.status === "listening" || LiveCaptionsService.status === "lyrics")
+        border.color: root.isActiveSource
             ? Qt.alpha(Appearance.colors.colPrimary, 0.45)
             : Qt.alpha(Appearance.colors.colOutlineVariant, 0.50)
 
@@ -131,7 +149,7 @@ OverlayBackground {
                 Layout.fillWidth: true
                 spacing: 5
 
-                // Status pill with live audio pulse (or lyrics note indicator)
+                // Status pill with live audio pulse (or lyrics/video-subs icon)
                 Rectangle {
                     radius: Appearance.rounding.full
                     color: Qt.alpha(root.statusColor(), 0.16)
@@ -146,14 +164,14 @@ OverlayBackground {
                         spacing: 5
 
                         MaterialSymbol {
-                            visible: LiveCaptionsService.status === "lyrics" || LiveCaptionsService.status === "lyrics_loading"
-                            text: "music_note"
+                            visible: LiveCaptionsService.usingPacedLines || LiveCaptionsService.usingLiveSubStream
+                            text: LiveCaptionsService.usingVideoSubs ? "subtitles" : "music_note"
                             iconSize: 13
                             color: root.statusColor()
                         }
 
                         Rectangle {
-                            visible: LiveCaptionsService.status !== "lyrics" && LiveCaptionsService.status !== "lyrics_loading"
+                            visible: !LiveCaptionsService.usingPacedLines && !LiveCaptionsService.usingLiveSubStream
                             implicitWidth: 7
                             implicitHeight: 7
                             radius: 4
@@ -206,7 +224,7 @@ OverlayBackground {
 
                 Item { Layout.fillWidth: true }
 
-                // Force Live Captions (override lyrics / auto-pause)
+                // Force Live Captions (override lyrics / fallback chain)
                 MiniIconButton {
                     symbol: "closed_caption"
                     toggled: LiveCaptionsService.forceLiveCaptions
@@ -334,6 +352,14 @@ OverlayBackground {
                     }
 
                     OptionChip {
+                        visible: LiveCaptionsService.shazamAvailable || LiveCaptionsService.enableShazamFallback
+                        symbol: "graphic_eq"
+                        label: Translation.tr("Shazam fallback")
+                        toggled: LiveCaptionsService.enableShazamFallback
+                        onClicked: LiveCaptionsService.setEnableShazamFallback(!LiveCaptionsService.enableShazamFallback)
+                    }
+
+                    OptionChip {
                         symbol: "refresh"
                         label: Translation.tr("Re-check")
                         toggled: false
@@ -369,9 +395,11 @@ OverlayBackground {
                 Layout.fillHeight: true
                 clip: true
 
-                readonly property real activeCompactHeight: LiveCaptionsService.lyricsModeActive
+                readonly property real activeCompactHeight: LiveCaptionsService.usingPacedLines
                     ? lyricsColumn.implicitHeight
-                    : (asrColumn.implicitHeight + (root.showProgressBar ? 6 : 0))
+                    : (LiveCaptionsService.usingLiveSubStream
+                        ? videoSubsColumn.implicitHeight
+                        : (asrColumn.implicitHeight + (root.showProgressBar ? 6 : 0)))
 
                 // 1) Unpinned Idle State (zero backend overhead)
                 ColumnLayout {
@@ -410,7 +438,7 @@ OverlayBackground {
                     StyledText {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
-                        text: Translation.tr("Idle while unpinned (0% CPU / 0 MB RAM). Uses synced lyrics when playing, or local livecaptions.")
+                        text: Translation.tr("Idle while unpinned (0% CPU / 0 MB RAM). Streams local livecaptions and swaps smoothly to lyrics or video subs when ready.")
                         font.pixelSize: Appearance.font.pixelSize.smallest
                         color: Appearance.colors.colOnLayer2
                         opacity: 0.78
@@ -573,7 +601,7 @@ OverlayBackground {
                     }
                 }
 
-                // 4) Compact 3-Line Subtitle / Synced Lyrics View (Pinned, not in History mode)
+                // 4) Compact 3-Line Subtitle / Synced Lyrics / Video Subs View (Pinned, not in History mode)
                 Item {
                     anchors.fill: parent
                     visible: root.pinned
@@ -590,10 +618,10 @@ OverlayBackground {
                         }
                     }
 
-                    // 4a) Synced Lyrics (strictly 3 lines max: previous / current / next)
+                    // 4a) Paced Lyrics / YouTube Subs / Local Video Subs (strictly 3 lines max: prev / current / next)
                     ColumnLayout {
                         id: lyricsColumn
-                        visible: LiveCaptionsService.lyricsModeActive
+                        visible: LiveCaptionsService.usingPacedLines
                         anchors {
                             left: parent.left
                             right: parent.right
@@ -643,10 +671,39 @@ OverlayBackground {
                         }
                     }
 
-                    // 4b) Local ASR Captions / Loading / Paused (strictly 3 lines total budget)
+                    // 4b) Live Video Subtitle Stream (`mpv` IPC socket / browser bridge, strictly 3 lines max)
+                    ColumnLayout {
+                        id: videoSubsColumn
+                        visible: LiveCaptionsService.usingLiveSubStream
+                        anchors {
+                            left: parent.left
+                            right: parent.right
+                            verticalCenter: parent.verticalCenter
+                        }
+                        spacing: 1
+
+                        StyledText {
+                            readonly property bool hasSubText: LiveCaptionsService.displayVideoSubText.length > 0
+                            Layout.fillWidth: true
+                            text: hasSubText
+                                ? LiveCaptionsService.displayVideoSubText
+                                : (root.compactHugActive ? "" : Translation.tr("Waiting for video subtitles..."))
+                            visible: text.length > 0
+                            textFormat: Text.PlainText
+                            font.pixelSize: LiveCaptionsService.fontSize
+                            font.weight: hasSubText ? Font.Medium : Font.Normal
+                            color: hasSubText ? Appearance.colors.colOnSurface : Appearance.colors.colOnLayer2
+                            opacity: hasSubText ? 1.0 : 0.72
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: LiveCaptionsService.visibleLineLimit
+                            elide: Text.ElideLeft
+                        }
+                    }
+
+                    // 4c) Local ASR Captions / Loading / Paused (strictly 3 lines total budget; never blocked by lookup)
                     ColumnLayout {
                         id: asrColumn
-                        visible: !LiveCaptionsService.lyricsModeActive
+                        visible: !LiveCaptionsService.usingPacedLines && !LiveCaptionsService.usingLiveSubStream
                         anchors {
                             left: parent.left
                             right: parent.right
@@ -657,7 +714,7 @@ OverlayBackground {
 
                         StyledText {
                             readonly property bool hasPartial: LiveCaptionsService.displayPartialText.trim().length > 0
-                            visible: LiveCaptionsService.status !== "lyrics_loading" && LiveCaptionsService.recentSubtitleText.length > 0
+                            visible: LiveCaptionsService.recentSubtitleText.length > 0
                             Layout.fillWidth: true
                             text: LiveCaptionsService.recentSubtitleText
                             textFormat: Text.PlainText
@@ -670,12 +727,9 @@ OverlayBackground {
                         }
 
                         StyledText {
-                            readonly property bool hasRecent: LiveCaptionsService.status !== "lyrics_loading" && LiveCaptionsService.recentSubtitleText.length > 0
+                            readonly property bool hasRecent: LiveCaptionsService.recentSubtitleText.length > 0
                             Layout.fillWidth: true
                             text: {
-                                if (LiveCaptionsService.status === "lyrics_loading") {
-                                    return Translation.tr("Fetching synced lyrics...")
-                                }
                                 if (LiveCaptionsService.displayPartialText.length > 0) return LiveCaptionsService.displayPartialText
                                 if (LiveCaptionsService.recentSubtitleText.length > 0) return ""
                                 if (LiveCaptionsService.status === "loading") return Translation.tr("Loading April ASR model...")
@@ -688,15 +742,11 @@ OverlayBackground {
                             visible: text.length > 0
                             textFormat: Text.PlainText
                             font.pixelSize: LiveCaptionsService.fontSize
-                            font.weight: LiveCaptionsService.displayPartialText.length > 0 && LiveCaptionsService.status !== "lyrics_loading"
-                                ? Font.Medium
-                                : Font.Normal
-                            color: LiveCaptionsService.displayPartialText.length > 0 && LiveCaptionsService.status !== "lyrics_loading"
+                            font.weight: LiveCaptionsService.displayPartialText.length > 0 ? Font.Medium : Font.Normal
+                            color: LiveCaptionsService.displayPartialText.length > 0
                                 ? Appearance.colors.colOnSurface
                                 : Appearance.colors.colOnLayer2
-                            opacity: LiveCaptionsService.displayPartialText.length > 0 && LiveCaptionsService.status !== "lyrics_loading"
-                                ? 1.0
-                                : 0.72
+                            opacity: LiveCaptionsService.displayPartialText.length > 0 ? 1.0 : 0.72
                             wrapMode: Text.WordWrap
                             maximumLineCount: hasRecent ? 2 : LiveCaptionsService.visibleLineLimit
                             elide: Text.ElideLeft
@@ -773,9 +823,11 @@ OverlayBackground {
                                         ? Translation.tr("No session captions yet — pin to start.")
                                         : (LiveCaptionsService.status === "paused"
                                             ? Translation.tr("Captions paused")
-                                            : (LiveCaptionsService.lyricsModeActive
-                                                ? Translation.tr("Showing synced lyrics — ASR transcript history is empty.")
-                                                : Translation.tr("Waiting for speech...")))
+                                            : (LiveCaptionsService.usingVideoSubs
+                                                ? Translation.tr("Showing video subtitles — ASR transcript history is empty.")
+                                                : (LiveCaptionsService.usingLyricsSource
+                                                    ? Translation.tr("Showing lyrics — ASR transcript history is empty.")
+                                                    : Translation.tr("Waiting for speech..."))))
                                     font.pixelSize: Math.max(13, LiveCaptionsService.fontSize - 2)
                                     color: Appearance.colors.colOnLayer2
                                     opacity: 0.72

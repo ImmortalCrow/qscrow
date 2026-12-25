@@ -854,6 +854,7 @@ Singleton {
                     property bool filterProfanity: false
                     property bool showHistory: false
                     property bool forceLiveCaptions: false
+                    property bool enableShazamFallback: false
                     property string modelPath: ""
                 }
             }

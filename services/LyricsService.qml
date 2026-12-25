@@ -6,11 +6,14 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
 import qs.modules.common
+import qs.modules.common.functions
 
 /**
- * Per-player+track lyrics cache, active-request coordinator, and timing-offset registry.
- * State is strictly keyed by player identity + track metadata so multiple media cards
- * never share lyrics or bleed state across players.
+ * Per-player+track lyrics/captions cache, active-request coordinator, timing-offset registry,
+ * and shared synced/plain/loop pacing helpers.
+ *
+ * Shared by media flash cards, desktop media widgets, Left Sidebar, Dashboard Media Page,
+ * and Live Captions — strictly non-ASR (never invokes `livecaptions`, `parec`, or `songrec`).
  */
 Singleton {
     id: root
@@ -20,8 +23,9 @@ Singleton {
     readonly property int total: 7
     readonly property real leadSeconds: 0.15
     readonly property int maxCacheEntries: 64
+    readonly property string scriptPath: `${FileUtils.trimFileProtocol(Directories.scriptPath)}/lyrics/lyrics.py`
 
-    // Incremented whenever per-track cache entries change so bound Lyrics widgets refresh.
+    // Incremented whenever per-track cache entries or timing offsets change so bound widgets refresh.
     property int revision: 0
 
     property var _entries: ({})
@@ -30,19 +34,33 @@ Singleton {
     property var _activeRequests: ({})
     property int _nextRequestId: 0
 
+    function cleanMediaUrl(rawUrl) {
+        const u = String(rawUrl ?? "").trim()
+        if (u.length === 0) return ""
+        const ytMatch = u.match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/)
+        if (ytMatch && ytMatch[1]) {
+            const isMusic = /music\.youtube\.com/i.test(u)
+            return (isMusic ? "ytm:" : "yt:") + ytMatch[1]
+        }
+        return u
+    }
+
     function playerKey(player) {
         if (!player) return ""
         return String(player.dbusName || player.identity || player.desktopEntry || "unknown")
     }
 
+    // Stable track key excluding volatile `player.length` so browser duration jitter never invalidates cache.
     function trackKey(player) {
         if (!player) return ""
         const pKey = root.playerKey(player)
         const title = String(player.trackTitle ?? "").trim()
         const artist = String(player.trackArtist ?? "").trim()
-        const duration = Math.round(Number(player.length ?? 0))
-        if (!title) return ""
-        return `${pKey}::${title}::${artist}::${duration}`
+        const cleanUrl = root.cleanMediaUrl(player.metadata?.["xesam:url"] ?? "")
+        const artUrl = String(player.trackArtUrl ?? player.metadata?.["mpris:artUrl"] ?? "").trim()
+        const embedded = String(player.metadata?.["xesam:asText"] ?? player.metadata?.["xesam:lyrics"] ?? "").trim()
+        if (!title && !cleanUrl && !artUrl && !embedded) return ""
+        return `${pKey}::${title}::${artist}::${cleanUrl}`
     }
 
     function entryFor(tKey, rev) {
@@ -91,15 +109,20 @@ Singleton {
         return next
     }
 
-    function buildSlots(lines, idx) {
+    function buildSlots(lines, idx, isLoop = false) {
         let result = []
         const list = Array.isArray(lines) ? lines : []
+        const len = list.length
         for (let i = 0; i < root.total; i++) {
-            const lineIdx = idx - root.before + i
-            if (lineIdx >= 0 && lineIdx < list.length)
-                result.push(list[lineIdx].text || "♪")
-            else
+            const rawIdx = idx - root.before + i
+            if (isLoop && len > 1 && idx >= 0) {
+                const wrapped = ((rawIdx % len) + len) % len
+                result.push(list[wrapped]?.text || "♪")
+            } else if (rawIdx >= 0 && rawIdx < len) {
+                result.push(list[rawIdx]?.text || "♪")
+            } else {
                 result.push("")
+            }
         }
         return result
     }
@@ -121,13 +144,116 @@ Singleton {
         return result
     }
 
+    function _syncPeriod(entry) {
+        const lines = Array.isArray(entry?.lines) ? entry.lines : []
+        if (lines.length === 0) return 0
+        const matchedDur = Number(entry?.matchedDuration) || 0
+        if (matchedDur > 0) return matchedDur
+        const lastTime = Number(lines[lines.length - 1]?.time ?? 0)
+        return lastTime >= 0 ? (lastTime + 4.0) : 0
+    }
+
+    function _plainPassDuration(entry, trackDuration) {
+        const lines = Array.isArray(entry?.lines) ? entry.lines : []
+        const isLoop = Boolean(entry?.isLoopOrAmv)
+        const matchedDur = Number(entry?.matchedDuration) || 0
+        if (isLoop && matchedDur > 0) return matchedDur
+        const dur = Number(trackDuration) || 0
+        if (dur > 0) return dur
+        return Math.max(30, lines.length * 3.5)
+    }
+
+    function effectiveIndexAt(entry, pos, trackDuration) {
+        const lines = Array.isArray(entry?.lines) ? entry.lines : []
+        if (lines.length === 0) return -1
+
+        const isSynced = entry?.synced !== false
+        const isLoop = Boolean(entry?.isLoopOrAmv)
+
+        if (isSynced) {
+            let effPos = Number(pos) || 0
+            if (isLoop) {
+                const period = root._syncPeriod(entry)
+                if (period > 0) {
+                    effPos = ((effPos % period) + period) % period
+                }
+            }
+            return root.indexAt(lines, effPos + root.leadSeconds)
+        }
+
+        // Plain / unsynced lyrics paced proportionally across track or matched loop duration
+        const passDuration = root._plainPassDuration(entry, trackDuration)
+        const rawPos = Number(pos) || 0
+        const effPos = isLoop
+            ? (((rawPos % passDuration) + passDuration) % passDuration)
+            : Math.max(0, rawPos)
+        const secPerLine = passDuration / lines.length
+        let idx = Math.floor(effPos / secPerLine)
+        if (isLoop) {
+            idx = ((idx % lines.length) + lines.length) % lines.length
+        } else {
+            idx = Math.max(0, Math.min(lines.length - 1, idx))
+        }
+        return idx
+    }
+
+    function nextBoundaryDelayMs(entry, idx, pos, trackDuration) {
+        const lines = Array.isArray(entry?.lines) ? entry.lines : []
+        if (lines.length === 0) return -1
+
+        const isSynced = entry?.synced !== false
+        const isLoop = Boolean(entry?.isLoopOrAmv)
+
+        if (isSynced) {
+            let effPos = Number(pos) || 0
+            let period = 0
+            if (isLoop) {
+                period = root._syncPeriod(entry)
+                if (period > 0) {
+                    effPos = ((effPos % period) + period) % period
+                }
+            }
+            const next = lines[idx + 1]
+            if (next) {
+                const delayMs = (next.time - root.leadSeconds - effPos) * 1000
+                return Math.max(16, Math.ceil(delayMs))
+            }
+            if (isLoop && period > 0) {
+                const firstTime = Math.max(0, Number(lines[0]?.time ?? 0) - root.leadSeconds)
+                const delayMs = (period - effPos + firstTime) * 1000
+                return Math.max(50, Math.ceil(delayMs))
+            }
+            return -1
+        }
+
+        // Plain / unsynced lyrics boundary scheduling (guaranteed >= 50ms, never 1ms busy-loop)
+        if (!isLoop && idx >= lines.length - 1) return -1
+        const passDuration = root._plainPassDuration(entry, trackDuration)
+        const rawPos = Number(pos) || 0
+        const effPos = isLoop
+            ? (((rawPos % passDuration) + passDuration) % passDuration)
+            : Math.max(0, rawPos)
+        const secPerLine = passDuration / lines.length
+        const nextBoundary = (idx + 1) * secPerLine
+        const delayMs = (nextBoundary - effPos) * 1000
+        return Math.max(50, Math.ceil(delayMs))
+    }
+
     function cancelRequestForPlayer(pKey) {
         if (!pKey) return
         const existing = root._activeRequests[pKey]
         if (!existing) return
+        const staleTrackKey = existing.trackKey
         existing.cancelled = true
         existing.running = false
         delete root._activeRequests[pKey]
+        if (staleTrackKey && root._entries[staleTrackKey]?.status === "loading") {
+            const entries = root._entries
+            delete entries[staleTrackKey]
+            root._entries = entries
+            root._entryOrder = root._entryOrder.filter(k => k !== staleTrackKey)
+            root.revision += 1
+        }
         Qt.callLater(() => {
             if (existing) existing.destroy()
         })
@@ -147,11 +273,28 @@ Singleton {
         const title = String(player.trackTitle ?? "").trim()
         const artist = String(player.trackArtist ?? "").trim()
         const duration = Number(player.length ?? 0)
+        const mediaUrl = String(player.metadata?.["xesam:url"] ?? "").trim()
+        const artUrl = String(player.trackArtUrl ?? player.metadata?.["mpris:artUrl"] ?? "").trim()
+        const trackId = String(player.metadata?.["mpris:trackid"] ?? "").trim()
+        const embeddedLyrics = String(player.metadata?.["xesam:asText"] ?? player.metadata?.["xesam:lyrics"] ?? "").trim()
+        const dbusName = String(player.dbusName ?? "").trim()
 
-        if (!tKey || !title || !artist) {
+        const hasInfo = embeddedLyrics.length > 0
+            || mediaUrl.length > 0
+            || artUrl.length > 0
+            || (title.length > 0 && (artist.length > 0 || title.indexOf(" - ") >= 0))
+
+        if (!tKey || !hasInfo) {
             root.cancelRequestForPlayer(pKey)
             if (tKey) {
-                root._setEntry(tKey, { status: "no_info", lines: [] })
+                root._setEntry(tKey, {
+                    status: "no_info",
+                    source: "none",
+                    synced: false,
+                    isLoopOrAmv: false,
+                    matchedDuration: 0.0,
+                    lines: []
+                })
             }
             return
         }
@@ -170,20 +313,36 @@ Singleton {
 
         // Cancel any previous in-flight request for this player so stale output cannot overwrite
         root.cancelRequestForPlayer(pKey)
-        root._setEntry(tKey, { status: "loading", lines: [] })
+        root._setEntry(tKey, {
+            status: "loading",
+            source: "none",
+            synced: false,
+            isLoopOrAmv: false,
+            matchedDuration: 0.0,
+            lines: []
+        })
+
+        const cmd = [
+            "python3", "-B",
+            root.scriptPath,
+            "--json",
+            "--title", title,
+            "--artist", artist,
+            "--duration", String(isFinite(duration) ? duration : 0),
+            "--dbus-name", dbusName,
+            "--timeout", "8.0"
+        ]
+        if (mediaUrl.length > 0) cmd.push("--url", mediaUrl)
+        if (artUrl.length > 0) cmd.push("--art-url", artUrl)
+        if (trackId.length > 0) cmd.push("--track-id", trackId)
+        if (embeddedLyrics.length > 0) cmd.push("--embedded-lyrics", embeddedLyrics)
 
         root._nextRequestId += 1
         const proc = fetchProcComponent.createObject(root, {
             requestId: root._nextRequestId,
             playerKey: pKey,
             trackKey: tKey,
-            command: [
-                "python3", "-B",
-                `${Directories.scriptPath}/lyrics/lyrics.py`,
-                title,
-                artist,
-                String(Math.floor(duration))
-            ]
+            command: cmd
         })
         root._activeRequests[pKey] = proc
         proc.running = true
@@ -198,22 +357,82 @@ Singleton {
 
     function _parseOutput(raw) {
         const trimmed = String(raw ?? "").trim()
-        if (trimmed === "not_found") return { status: "not_found", lines: [] }
-        if (trimmed === "no_info") return { status: "no_info", lines: [] }
-
-        const parts = trimmed.split("§")
-        if (parts.length < 3 || parts[parts.length - 1].trim() !== "ok") {
-            return { status: "not_found", lines: [] }
+        const emptyNotFound = {
+            status: "not_found",
+            source: "none",
+            synced: false,
+            isLoopOrAmv: false,
+            matchedDuration: 0.0,
+            lines: []
+        }
+        if (trimmed.length === 0 || trimmed === "not_found") return emptyNotFound
+        if (trimmed === "no_info") {
+            return {
+                status: "no_info",
+                source: "none",
+                synced: false,
+                isLoopOrAmv: false,
+                matchedDuration: 0.0,
+                lines: []
+            }
         }
 
+        if (trimmed.startsWith("{")) {
+            try {
+                const data = JSON.parse(trimmed)
+                const st = String(data.status ?? "not_found")
+                if (st === "no_info") {
+                    return {
+                        status: "no_info",
+                        source: "none",
+                        synced: false,
+                        isLoopOrAmv: false,
+                        matchedDuration: 0.0,
+                        lines: []
+                    }
+                }
+                const rawLines = Array.isArray(data.lines) ? data.lines : []
+                const lines = []
+                for (let i = 0; i < rawLines.length; i++) {
+                    const item = rawLines[i]
+                    const t = Number(item?.time)
+                    const txt = String(item?.text ?? "")
+                    if (!isNaN(t)) lines.push({ time: t, text: txt })
+                }
+                if (st !== "ok" || lines.length === 0) return emptyNotFound
+                return {
+                    status: "ok",
+                    source: String(data.source ?? "synced_lyrics"),
+                    synced: data.synced !== false,
+                    isLoopOrAmv: Boolean(data.isLoopOrAmv),
+                    matchedDuration: Number(data.matchedDuration) || 0.0,
+                    lines: lines
+                }
+            } catch (e) {
+                return emptyNotFound
+            }
+        }
+
+        // Legacy delimiter fallback
+        const parts = trimmed.split("§")
+        if (parts.length < 3 || parts[parts.length - 1].trim() !== "ok") {
+            return emptyNotFound
+        }
         const lines = []
         for (let i = 0; i < parts.length - 1; i += 2) {
             const t = parseFloat(parts[i])
             const txt = parts[i + 1] || ""
             if (!isNaN(t)) lines.push({ time: t, text: txt })
         }
-        if (lines.length === 0) return { status: "not_found", lines: [] }
-        return { status: "ok", lines: lines }
+        if (lines.length === 0) return emptyNotFound
+        return {
+            status: "ok",
+            source: "synced_lyrics",
+            synced: true,
+            isLoopOrAmv: false,
+            matchedDuration: 0.0,
+            lines: lines
+        }
     }
 
     Component {
@@ -224,33 +443,52 @@ Singleton {
             property string playerKey: ""
             property string trackKey: ""
             property bool cancelled: false
-            property string outputBuffer: ""
+            property bool _streamFinished: false
+            property bool _exited: false
+            property int _exitCode: 0
+            property bool _finalized: false
             running: false
 
-            stdout: SplitParser {
-                onRead: data => {
-                    if (!proc.cancelled) {
-                        proc.outputBuffer += data
-                    }
-                }
-            }
-
-            onExited: (exitCode) => {
+            function _tryFinalize() {
+                if (proc._finalized || (!proc.cancelled && (!proc._exited || !proc._streamFinished))) return
+                proc._finalized = true
                 const isCurrent = !proc.cancelled
                     && root._activeRequests[proc.playerKey] === proc
                 if (root._activeRequests[proc.playerKey] === proc) {
                     delete root._activeRequests[proc.playerKey]
                 }
                 if (isCurrent) {
-                    if (exitCode !== 0 || proc.outputBuffer.trim().length === 0) {
-                        root._setEntry(proc.trackKey, { status: "not_found", lines: [] })
+                    const outText = String(outCollector.text ?? "").trim()
+                    if (proc._exitCode !== 0 || outText.length === 0) {
+                        root._setEntry(proc.trackKey, {
+                            status: "not_found",
+                            source: "none",
+                            synced: false,
+                            isLoopOrAmv: false,
+                            matchedDuration: 0.0,
+                            lines: []
+                        })
                     } else {
-                        root._setEntry(proc.trackKey, root._parseOutput(proc.outputBuffer))
+                        root._setEntry(proc.trackKey, root._parseOutput(outText))
                     }
                 }
                 Qt.callLater(() => {
                     if (proc) proc.destroy()
                 })
+            }
+
+            stdout: StdioCollector {
+                id: outCollector
+                onStreamFinished: {
+                    proc._streamFinished = true
+                    proc._tryFinalize()
+                }
+            }
+
+            onExited: (exitCode) => {
+                proc._exitCode = exitCode
+                proc._exited = true
+                proc._tryFinalize()
             }
         }
     }
