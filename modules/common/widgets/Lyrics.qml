@@ -22,6 +22,7 @@ Item {
     property real fontScale: 1.0
     property bool animateTransitions: false
     property real lineSpacing: 6
+    property bool showTimingControls: true
 
     implicitWidth: 200
     implicitHeight: 200
@@ -212,6 +213,15 @@ Item {
     }
 
     Connections {
+        target: LyricsService
+        function onResyncRequested(tKey) {
+            if (tKey === root.trackKey && root.hasLyrics) {
+                root.resync()
+            }
+        }
+    }
+
+    Connections {
         target: root.player
         function onPlaybackStateChanged() {
             if (root.playing) fetchDebounce.restart()
@@ -225,6 +235,68 @@ Item {
 
     Component.onCompleted: {
         if (root.panelActive) fetchDebounce.restart()
+    }
+
+    HoverHandler {
+        id: rootHover
+    }
+
+    // Floating top-right timing micro-pill (Delay / Sync / Advance) — non-blocking, 0px layout height
+    Rectangle {
+        id: timingPill
+        visible: root.hasLyrics && root.showTimingControls
+        z: 5
+        anchors {
+            top: parent.top
+            right: parent.right
+            topMargin: 2
+            rightMargin: 2
+        }
+        radius: Appearance.rounding.full
+        color: Qt.alpha(Appearance.colors.colLayer1Base, 0.72)
+        border.width: 1
+        border.color: Math.abs(root.timingOffset) > 0.001
+            ? Qt.alpha(Appearance.colors.colPrimary, 0.55)
+            : Qt.alpha(Appearance.colors.colOutlineVariant, 0.45)
+        implicitHeight: 24
+        implicitWidth: timingRow.implicitWidth + 6
+        opacity: (rootHover.hovered || pillHover.hovered)
+            ? 1.0
+            : (Math.abs(root.timingOffset) > 0.001 ? 0.85 : 0.55)
+
+        Behavior on opacity {
+            NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+        }
+
+        HoverHandler {
+            id: pillHover
+        }
+
+        Row {
+            id: timingRow
+            anchors.centerIn: parent
+            spacing: 1
+
+            TimingMicroButton {
+                symbol: "remove"
+                tooltipText: Translation.tr("Delay lyrics (-0.5s)")
+                onClicked: LyricsService.adjustTimingOffset(root.trackKey, -0.5)
+            }
+
+            TimingMicroButton {
+                symbol: "sync"
+                offsetLabel: LyricsService.formatTimingOffset(root.timingOffset)
+                toggled: Math.abs(root.timingOffset) > 0.001
+                tooltipText: Translation.tr("Sync / reset lyrics offset")
+                onClicked: LyricsService.resetAndResync(root.trackKey)
+            }
+
+            TimingMicroButton {
+                symbol: "add"
+                tooltipText: Translation.tr("Advance lyrics (+0.5s)")
+                onClicked: LyricsService.adjustTimingOffset(root.trackKey, 0.5)
+            }
+        }
     }
 
     ColumnLayout {
@@ -306,6 +378,49 @@ Item {
                     Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
                 }
             }
+        }
+    }
+
+    component TimingMicroButton: RippleButton {
+        id: timingBtn
+        required property string symbol
+        property string offsetLabel: ""
+        property string tooltipText: ""
+        implicitHeight: 20
+        implicitWidth: offsetLabel.length > 0 ? (timingBtnRow.implicitWidth + 10) : 22
+        buttonRadius: height / 2
+        colBackground: "transparent"
+        colBackgroundHover: Appearance.colors.colLayer3Hover
+        colRipple: Appearance.colors.colLayer3Active
+        colBackgroundToggled: Appearance.colors.colPrimaryContainer
+        colBackgroundToggledHover: Appearance.colors.colPrimaryContainerHover
+        colRippleToggled: Appearance.colors.colPrimaryContainerActive
+
+        contentItem: Row {
+            id: timingBtnRow
+            anchors.centerIn: parent
+            spacing: 3
+            MaterialSymbol {
+                anchors.verticalCenter: parent.verticalCenter
+                text: timingBtn.symbol
+                iconSize: 13
+                color: timingBtn.toggled ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSurface
+            }
+            StyledText {
+                visible: timingBtn.offsetLabel.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                text: timingBtn.offsetLabel
+                font.pixelSize: Appearance.font.pixelSize.smallest
+                font.family: Appearance.font.family.monospace
+                font.weight: Font.Medium
+                font.features: { "tnum": 1 }
+                color: timingBtn.toggled ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSurface
+            }
+        }
+
+        StyledToolTip {
+            visible: timingBtn.tooltipText.length > 0 && timingBtn.hovered
+            text: timingBtn.tooltipText
         }
     }
 }

@@ -220,6 +220,10 @@ Singleton {
         || activeCaptionSource === "mpv_subs"
         || activeCaptionSource === "browser_subs"
     readonly property bool fallbackIsLoop: Boolean(_activePacedEntry?.isLoopOrAmv)
+    readonly property real effectiveTimingOffset: {
+        const sum = Math.round((lyricsTimingOffset + _fallbackOffsetSeconds) * 100) / 100;
+        return Math.abs(sum) < 0.005 ? 0.0 : sum;
+    }
     readonly property bool lyricsModeActive: usingPacedLines
     readonly property bool altSourceReady: usingPacedLines || usingLiveSubStream
     // Keep ASR running if no alt source is ready OR briefly during the <=8s live cue-alignment window
@@ -849,6 +853,41 @@ Singleton {
         root.syncMode();
     }
 
+    function delayLyrics() {
+        root._endAlignWindow(true);
+        if (root.activeTrackKey.length > 0) {
+            LyricsService.adjustTimingOffset(root.activeTrackKey, -0.5);
+        } else {
+            const clamped = Math.max(-30.0, Math.min(30.0, root._fallbackOffsetSeconds - 0.5));
+            const rounded = Math.round(clamped * 100) / 100;
+            root._fallbackOffsetSeconds = Math.abs(rounded) < 0.005 ? 0.0 : rounded;
+            if (root.usingPacedLines) root._updateLyricsWindow();
+        }
+    }
+
+    function advanceLyrics() {
+        root._endAlignWindow(true);
+        if (root.activeTrackKey.length > 0) {
+            LyricsService.adjustTimingOffset(root.activeTrackKey, 0.5);
+        } else {
+            const clamped = Math.max(-30.0, Math.min(30.0, root._fallbackOffsetSeconds + 0.5));
+            const rounded = Math.round(clamped * 100) / 100;
+            root._fallbackOffsetSeconds = Math.abs(rounded) < 0.005 ? 0.0 : rounded;
+            if (root.usingPacedLines) root._updateLyricsWindow();
+        }
+    }
+
+    function syncLyrics() {
+        root._fallbackOffsetSeconds = 0.0;
+        root._endAlignWindow(true);
+        if (root.activeTrackKey.length > 0) {
+            LyricsService.resetAndResync(root.activeTrackKey);
+        }
+        if (root.usingPacedLines) {
+            root._resyncLyrics();
+        }
+    }
+
     function _scheduleAsrRestartIfActive() {
         if (!root.asrDesired || !root.installed) return;
         if (captionProc.running || root.status === "loading" || root.status === "listening" || root.status === "slow" || root.status === "error") {
@@ -1039,6 +1078,14 @@ Singleton {
         function onRevisionChanged() {
             if (!root.pinned) return;
             root.syncMode();
+        }
+        function onResyncRequested(tKey) {
+            if (!root.pinned || tKey !== root.activeTrackKey) return;
+            root._fallbackOffsetSeconds = 0.0;
+            root._endAlignWindow(true);
+            if (root.usingPacedLines) {
+                root._resyncLyrics();
+            }
         }
     }
 

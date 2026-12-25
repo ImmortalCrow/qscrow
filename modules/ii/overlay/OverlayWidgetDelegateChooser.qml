@@ -14,6 +14,7 @@ import qs.modules.ii.overlay.recorder
 import qs.modules.ii.overlay.resources
 import qs.modules.ii.overlay.notes
 import qs.modules.ii.overlay.liveCaptions
+import qs.modules.ii.overlay.videoPlayer
 
 DelegateChooser {
     id: root
@@ -27,4 +28,5 @@ DelegateChooser {
     DelegateChoice { roleValue: "notes"; Notes {} }
     DelegateChoice { roleValue: "volumeMixer"; VolumeMixer {} }
     DelegateChoice { roleValue: "liveCaptions"; LiveCaptions {} }
+    DelegateChoice { roleValue: "videoPlayer"; VideoPlayer {} }
 }

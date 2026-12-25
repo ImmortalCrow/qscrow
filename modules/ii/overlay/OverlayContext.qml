@@ -16,6 +16,7 @@ Singleton {
         { identifier: "notes", materialSymbol: "note_stack" },
         { identifier: "volumeMixer", materialSymbol: "volume_up" },
         { identifier: "liveCaptions", materialSymbol: "closed_caption" },
+        { identifier: "videoPlayer", materialSymbol: "movie" },
     ]
     
     readonly property bool hasPinnedWidgets: root.pinnedWidgetIdentifiers.length > 0

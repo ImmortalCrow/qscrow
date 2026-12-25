@@ -197,6 +197,15 @@ Singleton {
                     property real width: 620
                     property real height: 102
                 }
+                property JsonObject videoPlayer: JsonObject {
+                    property bool pinned: false
+                    property bool clickthrough: true
+                    property real x: 640
+                    property real y: 360
+                    property real width: 640
+                    property real height: 360
+                    property real opacity: 1.0
+                }
             }
 
             property JsonObject timer: JsonObject {

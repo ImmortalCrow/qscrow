@@ -28,6 +28,8 @@ Singleton {
     // Incremented whenever per-track cache entries or timing offsets change so bound widgets refresh.
     property int revision: 0
 
+    signal resyncRequested(string trackKey)
+
     property var _entries: ({})
     property var _entryOrder: []
     property var _timingOffsets: ({})
@@ -96,17 +98,42 @@ Singleton {
 
     function setTimingOffset(tKey, offset) {
         if (!tKey) return
+        const clamped = Math.max(-30.0, Math.min(30.0, Number(offset) || 0.0))
+        let rounded = Math.round(clamped * 100) / 100
+        if (Math.abs(rounded) < 0.005) rounded = 0.0
         const offsets = root._timingOffsets
-        offsets[tKey] = Math.round(Number(offset) * 10) / 10
+        if (rounded === 0.0) {
+            delete offsets[tKey]
+        } else {
+            offsets[tKey] = rounded
+        }
         root._timingOffsets = offsets
         root.revision += 1
     }
 
     function adjustTimingOffset(tKey, delta) {
         if (!tKey) return 0.0
-        const next = Math.round((root.getTimingOffset(tKey) + delta) * 10) / 10
+        const next = root.getTimingOffset(tKey) + (Number(delta) || 0.0)
         root.setTimingOffset(tKey, next)
-        return next
+        return root.getTimingOffset(tKey)
+    }
+
+    function resetAndResync(tKey) {
+        if (!tKey) return
+        const offsets = root._timingOffsets
+        if (offsets[tKey] !== undefined) {
+            delete offsets[tKey]
+            root._timingOffsets = offsets
+        }
+        root.revision += 1
+        root.resyncRequested(tKey)
+    }
+
+    function formatTimingOffset(offset) {
+        const num = Math.round((Number(offset) || 0.0) * 100) / 100
+        if (Math.abs(num) < 0.005) return ""
+        const hasTwoDecimals = Math.abs(num * 10 - Math.round(num * 10)) > 0.001
+        return (num > 0 ? "+" : "") + num.toFixed(hasTwoDecimals ? 2 : 1) + "s"
     }
 
     function buildSlots(lines, idx, isLoop = false) {

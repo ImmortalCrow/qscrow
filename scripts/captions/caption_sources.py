@@ -1030,8 +1030,14 @@ def is_mpvpaper_socket(path: Path) -> bool:
     return "mpvpaper" in name
 
 
+def is_excluded_mpv_socket(path: Path) -> bool:
+    """Exclude mpvpaper wallpaper sockets and qscrow's own overlay mpv socket from auto-discovery."""
+    name = path.name.lower()
+    return "mpvpaper" in name or "qscrow-overlay-mpv" in name
+
+
 def discover_mpv_sockets_from_proc(proc_dir: Path = Path("/proc")) -> List[Path]:
-    """Inspect /proc/<pid>/cmdline for media mpv --input-ipc-server sockets (excluding mpvpaper)."""
+    """Inspect /proc/<pid>/cmdline for media mpv --input-ipc-server sockets (excluding mpvpaper/overlay)."""
     found: List[Path] = []
     seen = set()
     if not proc_dir.is_dir():
@@ -1065,7 +1071,7 @@ def discover_mpv_sockets_from_proc(proc_dir: Path = Path("/proc")) -> List[Path]
             if not sock_str:
                 continue
             cand = Path(sock_str)
-            if is_mpvpaper_socket(cand):
+            if is_excluded_mpv_socket(cand):
                 continue
             try:
                 if stat.S_ISSOCK(os.stat(cand).st_mode):
@@ -1083,12 +1089,14 @@ def discover_mpv_sockets(
     search_dirs: Optional[Sequence[Path]] = None,
     proc_dir: Optional[Path] = Path("/proc"),
 ) -> List[Path]:
-    """Find candidate media mpv IPC Unix sockets while strictly excluding mpvpaper sockets."""
+    """Find candidate media mpv IPC Unix sockets while excluding mpvpaper & qscrow-overlay-mpv."""
     found: List[Path] = []
     seen = set()
 
     def try_add(p: Path, allow_any_name: bool = False) -> None:
         if is_mpvpaper_socket(p):
+            return
+        if not allow_any_name and is_excluded_mpv_socket(p):
             return
         try:
             st = os.stat(p)

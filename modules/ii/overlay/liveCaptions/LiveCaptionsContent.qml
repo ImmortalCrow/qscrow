@@ -193,8 +193,9 @@ OverlayBackground {
                     }
                 }
 
-                // Source switcher (Desktop / Mic)
+                // Source switcher (Desktop / Mic) — shown when not displaying paced lyrics/captions
                 Rectangle {
+                    visible: !LiveCaptionsService.usingPacedLines
                     radius: Appearance.rounding.full
                     color: Qt.alpha(Appearance.colors.colLayer1Base, root.glassEnabled ? 0.45 : 0.7)
                     border.width: 1
@@ -218,6 +219,43 @@ OverlayBackground {
                             label: Translation.tr("Mic")
                             selected: LiveCaptionsService.source === "mic"
                             onClicked: LiveCaptionsService.setSource("mic")
+                        }
+                    }
+                }
+
+                // Shared Lyrics timing controls (Delay / Sync / Advance) — swaps cleanly with Desktop/Mic to fit 620px
+                Rectangle {
+                    visible: LiveCaptionsService.usingPacedLines
+                    radius: Appearance.rounding.full
+                    color: Qt.alpha(Appearance.colors.colLayer1Base, root.glassEnabled ? 0.45 : 0.7)
+                    border.width: 1
+                    border.color: Math.abs(LiveCaptionsService.effectiveTimingOffset) > 0.001
+                        ? Qt.alpha(Appearance.colors.colPrimary, 0.50)
+                        : Qt.alpha(Appearance.colors.colOutlineVariant, 0.35)
+                    implicitHeight: 24
+                    implicitWidth: syncRow.implicitWidth + 4
+
+                    Row {
+                        id: syncRow
+                        anchors.centerIn: parent
+                        spacing: 2
+
+                        SyncControlPill {
+                            symbol: "remove"
+                            tooltipText: Translation.tr("Delay lyrics (-0.5s)")
+                            onClicked: LiveCaptionsService.delayLyrics()
+                        }
+                        SyncControlPill {
+                            symbol: "sync"
+                            label: LyricsService.formatTimingOffset(LiveCaptionsService.effectiveTimingOffset)
+                            toggled: Math.abs(LiveCaptionsService.effectiveTimingOffset) > 0.001
+                            tooltipText: Translation.tr("Sync / reset lyrics offset")
+                            onClicked: LiveCaptionsService.syncLyrics()
+                        }
+                        SyncControlPill {
+                            symbol: "add"
+                            tooltipText: Translation.tr("Advance lyrics (+0.5s)")
+                            onClicked: LiveCaptionsService.advanceLyrics()
                         }
                     }
                 }
@@ -926,6 +964,49 @@ OverlayBackground {
                 font.weight: sourcePill.selected ? Font.Medium : Font.Normal
                 color: sourcePill.selected ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSurfaceVariant
             }
+        }
+    }
+
+    component SyncControlPill: RippleButton {
+        id: syncPill
+        required property string symbol
+        property string label: ""
+        property string tooltipText: ""
+        implicitHeight: 20
+        implicitWidth: label.length > 0 ? (syncPillRow.implicitWidth + 10) : 22
+        buttonRadius: height / 2
+        colBackground: "transparent"
+        colBackgroundHover: Appearance.colors.colLayer3Hover
+        colRipple: Appearance.colors.colLayer3Active
+        colBackgroundToggled: Appearance.colors.colPrimaryContainer
+        colBackgroundToggledHover: Appearance.colors.colPrimaryContainerHover
+        colRippleToggled: Appearance.colors.colPrimaryContainerActive
+
+        contentItem: Row {
+            id: syncPillRow
+            anchors.centerIn: parent
+            spacing: 3
+            MaterialSymbol {
+                anchors.verticalCenter: parent.verticalCenter
+                text: syncPill.symbol
+                iconSize: 13
+                color: syncPill.toggled ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSurfaceVariant
+            }
+            StyledText {
+                visible: syncPill.label.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                text: syncPill.label
+                font.pixelSize: Appearance.font.pixelSize.smallest
+                font.family: Appearance.font.family.monospace
+                font.weight: Font.Medium
+                font.features: { "tnum": 1 }
+                color: syncPill.toggled ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSurfaceVariant
+            }
+        }
+
+        StyledToolTip {
+            visible: syncPill.tooltipText.length > 0 && syncPill.hovered
+            text: syncPill.tooltipText
         }
     }
 
