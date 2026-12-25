@@ -136,9 +136,32 @@ class MpvOverlayTest(unittest.TestCase):
         )
         self.assertEqual(tr.translate_command({"cmd": "set_sub_delay", "value": 99.0})[0], [["set_property", "sub-delay", 30.0]])
 
-        # Loop / AB loop
-        self.assertEqual(tr.translate_command({"cmd": "set_loop", "value": "inf"})[0], [["set_property", "loop-file", "inf"]])
+        # Loop / AB loop (including EOF restart when enabling loop-file or unpausing at EOF)
+        loop_on_cmds, _, loop_on_emit = tr.translate_command({"cmd": "set_loop", "value": "inf"})
+        self.assertEqual(loop_on_cmds, [["set_property", "loop-file", "inf"]])
+        self.assertTrue(loop_on_emit)
+        self.assertEqual(tr.state["loop_file"], "inf")
         self.assertEqual(tr.translate_command({"cmd": "set_loop", "value": "no"})[0], [["set_property", "loop-file", "no"]])
+
+        tr.state["eof_reached"] = True
+        tr.state["pause"] = True
+        eof_loop_cmds, _, eof_loop_emit = tr.translate_command({"cmd": "set_loop", "value": "inf"})
+        self.assertTrue(eof_loop_emit)
+        self.assertEqual(
+            eof_loop_cmds,
+            [
+                ["set_property", "loop-file", "inf"],
+                ["seek", 0.0, "absolute"],
+                ["set_property", "pause", False],
+            ],
+        )
+        self.assertFalse(tr.state["eof_reached"])
+
+        tr.state["eof_reached"] = True
+        tr.state["pause"] = True
+        eof_play_cmds, _, eof_play_emit = tr.translate_command({"cmd": "toggle_pause"})
+        self.assertTrue(eof_play_emit)
+        self.assertEqual(eof_play_cmds, [["seek", 0.0, "absolute"], ["set_property", "pause", False]])
         self.assertEqual(tr.translate_command({"cmd": "ab_loop"})[0], [["ab-loop"]])
         self.assertEqual(
             tr.translate_command({"cmd": "clear_ab_loop"})[0],

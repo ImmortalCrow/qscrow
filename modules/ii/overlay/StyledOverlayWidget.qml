@@ -24,6 +24,7 @@ AbstractOverlayWidget {
     required property Item contentItem
     property bool fancyBorders: true
     property bool transparentFrame: false
+    property bool allowCompactWidth: false
     property bool showCenterButton: false
     property bool showClickabilityButton: true
 
@@ -149,9 +150,9 @@ AbstractOverlayWidget {
     }
     DragHandler {
         id: dragHandler
-        enabled: root.draggable || root.resizing
+        enabled: (root.draggable && !titleBarButtonsHover.hovered) || root.resizing
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        target: (root.draggable && !root.resizing) ? root : null
+        target: (root.draggable && !titleBarButtonsHover.hovered && !root.resizing) ? root : null
         onActiveChanged: { // Handle drag release
             if (!active) {
                 root.resizing = false;
@@ -226,8 +227,10 @@ AbstractOverlayWidget {
                 id: titleBar
                 opacity: GlobalStates.overlayOpen ? 1 : 0
                 Layout.fillWidth: true
-                implicitWidth: titleBarRow.implicitWidth + root.padding * 2
+                Layout.minimumWidth: root.allowCompactWidth ? 0 : -1
+                implicitWidth: root.allowCompactWidth ? 0 : (titleBarRow.implicitWidth + root.padding * 2)
                 implicitHeight: titleBarRow.implicitHeight + root.padding * 2
+                clip: root.allowCompactWidth
                 color: root.transparentFrame ? Appearance.colors.colLayer1Base : (root.fancyBorders ? "transparent" : Appearance.colors.colLayer1Base)
                 // border.color: Appearance.colors.colOutlineVariant
                 // border.width: 1
@@ -241,6 +244,7 @@ AbstractOverlayWidget {
                     spacing: 2
 
                     MaterialSymbol {
+                        visible: !root.allowCompactWidth || titleBar.width >= 170
                         text: root.materialSymbol
                         Layout.leftMargin: 6
                         iconSize: 20
@@ -249,44 +253,59 @@ AbstractOverlayWidget {
                     }
                     
                     StyledText {
+                        visible: !root.allowCompactWidth || titleBar.width >= 150
                         Layout.fillWidth: true
                         text: root.title
                         elide: Text.ElideRight
                     }
 
-                    TitlebarButton {
-                        visible: root.showCenterButton
-                        materialSymbol: "recenter"
-                        onClicked: root.center()
-                        StyledToolTip {
-                            text: "Center"
-                        }
+                    Item {
+                        visible: root.allowCompactWidth && titleBar.width < 150
+                        Layout.fillWidth: true
                     }
 
-                    TitlebarButton {
-                        visible: (root.pinned && root.showClickabilityButton)
-                        materialSymbol: "mouse"
-                        toggled: !root.clickthrough
-                        onClicked: root.toggleClickthrough()
-                        StyledToolTip {
-                            text: "Clickable when pinned"
-                        }
-                    }
+                    RowLayout {
+                        id: titleBarButtons
+                        spacing: 2
 
-                    TitlebarButton {
-                        materialSymbol: "keep"
-                        toggled: root.pinned
-                        onClicked: root.togglePinned()
-                        StyledToolTip {
-                            text: "Pin"
+                        HoverHandler {
+                            id: titleBarButtonsHover
                         }
-                    }
 
-                    TitlebarButton {
-                        materialSymbol: "close"
-                        onClicked: root.close()
-                        StyledToolTip {
-                            text: "Close"
+                        TitlebarButton {
+                            visible: root.showCenterButton && (!root.allowCompactWidth || titleBar.width >= 120)
+                            materialSymbol: "recenter"
+                            onClicked: root.center()
+                            StyledToolTip {
+                                text: "Center"
+                            }
+                        }
+
+                        TitlebarButton {
+                            visible: (root.pinned && root.showClickabilityButton)
+                            materialSymbol: "mouse"
+                            toggled: !root.clickthrough
+                            onClicked: root.toggleClickthrough()
+                            StyledToolTip {
+                                text: "Clickable when pinned"
+                            }
+                        }
+
+                        TitlebarButton {
+                            materialSymbol: "keep"
+                            toggled: root.pinned
+                            onClicked: root.togglePinned()
+                            StyledToolTip {
+                                text: "Pin"
+                            }
+                        }
+
+                        TitlebarButton {
+                            materialSymbol: "close"
+                            onClicked: root.close()
+                            StyledToolTip {
+                                text: "Close"
+                            }
                         }
                     }
                 }
@@ -311,6 +330,7 @@ AbstractOverlayWidget {
     component TitlebarButton: RippleButton {
         id: titlebarButton
         required property string materialSymbol
+        focusPolicy: Qt.NoFocus
         buttonRadius: height / 2
         implicitHeight: contentItem.implicitHeight
         implicitWidth: implicitHeight

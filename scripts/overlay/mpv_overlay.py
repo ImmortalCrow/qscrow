@@ -340,7 +340,15 @@ class MpvStateTracker:
             st["mute"] = val
             return changed, True
         if name == "loop-file":
-            val = "inf" if data in ("inf", True, "yes") else "no"
+            if isinstance(data, str):
+                cleaned = data.strip().lower()
+                val = "inf" if cleaned in ("inf", "yes", "force") or (cleaned.isdigit() and int(cleaned) > 0) else "no"
+            elif isinstance(data, bool):
+                val = "inf" if data else "no"
+            elif isinstance(data, (int, float)):
+                val = "inf" if data > 0 else "no"
+            else:
+                val = "no"
             changed = st["loop_file"] != val
             st["loop_file"] = val
             return changed, True
@@ -492,10 +500,24 @@ class MpvStateTracker:
             ], False, True
 
         if cmd == "toggle_pause":
+            if self.state.get("eof_reached") and self.state.get("pause"):
+                self.state["eof_reached"] = False
+                self.state["pause"] = False
+                return [
+                    ["seek", 0.0, "absolute"],
+                    ["set_property", "pause", False],
+                ], False, True
             return [["cycle", "pause"]], False, False
 
         if cmd == "set_pause":
             val = bool(msg.get("value", False))
+            if not val and self.state.get("eof_reached"):
+                self.state["eof_reached"] = False
+                self.state["pause"] = False
+                return [
+                    ["seek", 0.0, "absolute"],
+                    ["set_property", "pause", False],
+                ], False, True
             return [["set_property", "pause", val]], False, False
 
         if cmd == "seek":
@@ -517,7 +539,14 @@ class MpvStateTracker:
         if cmd == "set_loop":
             raw = msg.get("value")
             val = "inf" if raw in ("inf", True, "yes") else "no"
-            return [["set_property", "loop-file", val]], False, False
+            self.state["loop_file"] = val
+            cmds: List[List[Any]] = [["set_property", "loop-file", val]]
+            if val == "inf" and self.state.get("eof_reached"):
+                self.state["eof_reached"] = False
+                self.state["pause"] = False
+                cmds.append(["seek", 0.0, "absolute"])
+                cmds.append(["set_property", "pause", False])
+            return cmds, False, True
 
         if cmd == "ab_loop":
             return [["ab-loop"]], False, False

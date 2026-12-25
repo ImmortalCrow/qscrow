@@ -14,14 +14,15 @@ StyledOverlayWidget {
     // while transparentFrame: true makes frameBorder transparent behind live mpv video.
     fancyBorders: true
     transparentFrame: true
+    allowCompactWidth: true
     showSelectionBorder: false
     showCenterButton: true
     showClickabilityButton: false
     clickthrough: true
     resizable: true
     draggable: GlobalStates.overlayOpen && !videoContent.controlsInteracting
-    minimumWidth: 380
-    minimumHeight: 240
+    minimumWidth: 48
+    minimumHeight: 36
 
     // Compute unscaled layout geometry directly (immune to OverlayContent.scale 1.08 -> 1.0 animation!)
     function syncViewport() {
@@ -59,9 +60,10 @@ StyledOverlayWidget {
 
     Connections {
         target: OverlayMpvService
-        function onMediaLoadRequested() {
-            // Auto-pin when media is loaded so closing Super + G transitions directly to watch-only playback
-            if (root.persistentStateEntry && !root.persistentStateEntry.pinned) {
+        function onMediaLoadRequested(firstLoad) {
+            // Auto-pin on first load so closing Super + G transitions directly to watch-only playback,
+            // without overriding an explicit user unpin when switching videos.
+            if (firstLoad && root.persistentStateEntry && !root.persistentStateEntry.pinned) {
                 root.persistentStateEntry.pinned = true;
             }
             Qt.callLater(root.syncViewport);
