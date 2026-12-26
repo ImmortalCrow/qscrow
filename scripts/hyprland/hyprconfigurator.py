@@ -181,6 +181,48 @@ def edit_lua(file_path, set_pairs, reset_keys):
     write_atomic(file_path, "".join(new_lines))
 
 
+WINDOW_SWITCHER_START = "-- >>> qscrow windowSwitcher binds"
+WINDOW_SWITCHER_END = "-- <<< qscrow windowSwitcher binds"
+WINDOW_SWITCHER_BLOCK = f"""{WINDOW_SWITCHER_START}
+--##! Window
+hl.bind("ALT + Tab", hl.dsp.global("quickshell:windowSwitcherNext"), {{ description = "Window: Switch next" }})
+hl.bind("ALT + SHIFT + Tab", hl.dsp.global("quickshell:windowSwitcherPrev"), {{ description = "Window: Switch previous" }})
+hl.bind("CTRL + ALT + Tab", hl.dsp.global("quickshell:windowSwitcherLock"), {{ description = "Window: Pin window switcher" }})
+hl.bind("ALT + Alt_L", hl.dsp.global("quickshell:windowSwitcherCommit"), {{ release = true, transparent = true }}) -- [hidden]
+hl.bind("ALT + Alt_R", hl.dsp.global("quickshell:windowSwitcherCommit"), {{ release = true, transparent = true }}) -- [hidden]
+{WINDOW_SWITCHER_END}
+"""
+
+
+def set_window_switcher_binds(file_path, enabled):
+    try:
+        with open(file_path) as f:
+            lines = f.readlines()
+    except FileNotFoundError:
+        lines = []
+
+    new_lines = []
+    in_block = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped == WINDOW_SWITCHER_START:
+            in_block = True
+            continue
+        if in_block:
+            if stripped == WINDOW_SWITCHER_END:
+                in_block = False
+            continue
+        new_lines.append(line)
+
+    if enabled:
+        if new_lines and not new_lines[-1].endswith("\n"):
+            new_lines[-1] += "\n"
+        new_lines.append(WINDOW_SWITCHER_BLOCK)
+
+    write_atomic(file_path, "".join(new_lines))
+    print(f"Window switcher binds {'enabled' if enabled else 'disabled'} -> {file_path}")
+
+
 def save_preset(anim_file, preset_name):
     content = ANIM_PRESETS.get(preset_name)
     if not content:
@@ -197,10 +239,14 @@ if __name__ == "__main__":
     p.add_argument("--reset", action="append", metavar="KEY")
     p.add_argument("--anim-preset", metavar="PRESET")
     p.add_argument("--anim-file", default="~/.config/hypr/hyprland/shellOverrides/animations.lua")
+    p.add_argument("--window-switcher-binds", choices=["on", "off"])
     args = p.parse_args()
 
     if args.anim_preset:
         save_preset(os.path.expanduser(args.anim_file), args.anim_preset)
+
+    if args.window_switcher_binds:
+        set_window_switcher_binds(os.path.expanduser(args.file), args.window_switcher_binds == "on")
 
     raw_sets   = args.set or []
     reset_keys = args.reset or []
@@ -213,5 +259,5 @@ if __name__ == "__main__":
 
     if set_pairs or reset_keys:
         edit_lua(os.path.expanduser(args.file), set_pairs, reset_keys)
-    elif not args.anim_preset:
-        print("Error: specify --set, --reset, or --anim-preset")
+    elif not args.anim_preset and not args.window_switcher_binds:
+        print("Error: specify --set, --reset, --anim-preset, or --window-switcher-binds")

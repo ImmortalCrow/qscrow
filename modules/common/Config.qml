@@ -700,6 +700,18 @@ Singleton {
                 property string locale: "en-GB"
             }
 
+            property JsonObject cheatsheet: JsonObject {
+                property string superKey: ""
+                property bool useMacSymbol: false
+                property bool splitButtons: false
+                property bool useMouseSymbol: false
+                property bool useFnSymbol: false
+                property JsonObject fontSize: JsonObject {
+                    property int key: 0 // 0 = auto
+                    property int comment: 0 // 0 = auto
+                }
+            }
+
             property JsonObject conflictKiller: JsonObject {
                 property bool autoKillNotificationDaemons: false
                 property bool autoKillTrays: false
@@ -879,6 +891,21 @@ Singleton {
                 property int methodId: -1 // -1 = auto by country
             }
 
+            property JsonObject windowSwitcher: JsonObject {
+                property bool enable: true
+                property int cardWidth: 400 // Width of the focused card in px
+                property string scope: "all" // workspace, monitor, all
+                property bool fallback: true
+                property string viewMode: "list" // list, grid
+                property int gridColumns: 0
+                property string workspaceScope: "monitor" // monitor, all
+                property int workspacesPerMonitor: 10
+            }
+
+            property JsonObject overviewWindows: JsonObject {
+                property bool enable: true
+            }
+
             property JsonObject regionSelector: JsonObject {
                 property JsonObject targetRegions: JsonObject {
                     property bool windows: true
@@ -897,8 +924,17 @@ Singleton {
                     property int padding: 10
                 }
                 property JsonObject annotation: JsonObject {
-                    property bool useSatty: false
+                    // native: in-shell annotation editor; satty / swappy: external apps
+                    property string backend: "native"
+                    property bool useSatty: false // legacy; backend wins when explicitly set
                 }
+            }
+
+            property JsonObject screenshotEditor: JsonObject {
+                property string defaultTool: "pen"
+                property int brushSize: 4
+                property int maxHistory: 200
+                property int recentColorLimit: 8
             }
 
             property JsonObject resources: JsonObject {
@@ -1089,6 +1125,7 @@ Singleton {
                     property int longBreak: 900
                 }
                 property bool secondPrecision: false
+                property int firstDayOfWeek: 0 // 0 = Monday, 6 = Sunday
             }
 
             property JsonObject updates: JsonObject {

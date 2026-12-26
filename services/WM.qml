@@ -50,7 +50,15 @@ Singleton {
     readonly property var monitors: backend?.monitors ?? []
     readonly property var focusedMonitor: backend?.focusedMonitor ?? null
 
+    readonly property var focusedScreen: {
+        const name = root.focusedMonitor?.name ?? null;
+        return Quickshell.screens.find(s => s.name === name)
+            ?? Quickshell.screens[0]
+            ?? null;
+    }
+
     function focusWindow(id) { backend?.focusWindow(id) }
+    function focusMonitor(name) { if (backend && backend.focusMonitor) backend.focusMonitor(name) }
     function closeWindow(id) { backend?.closeWindow(id) }
     function switchWorkspace(id) { backend?.switchWorkspace(id) }
     function moveWindowToWorkspace(id, wsId) { backend?.moveWindowToWorkspace(id, wsId) }

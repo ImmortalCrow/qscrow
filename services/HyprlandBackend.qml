@@ -23,12 +23,19 @@ Scope {
             title: w.title,
             appId: w.class,
             workspaceId: w.workspace?.id ?? -1,
-            focused: w.address === HyprlandData.activeWorkspace?.lastwindow
+            focused: (function() {
+                const monitors = Hyprland.monitors?.values || [];
+                return monitors.some(m => m?.activeWorkspace?.lastwindow === w.address)
+                    || HyprlandData.activeWorkspace?.lastwindow === w.address;
+            })()
         };
     }
 
     function focusWindow(id) {
         Hyprland.dispatch(`hl.dsp.focus({ window = "address:${id}" })`);
+    }
+    function focusMonitor(name) {
+        Hyprland.dispatch(`hl.dsp.focus({ monitor = "${name}" })`);
     }
     function closeWindow(id) {
         Hyprland.dispatch(`hl.dsp.window.close({ window = "address:${id}" })`);
