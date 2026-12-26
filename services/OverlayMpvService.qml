@@ -140,8 +140,8 @@ Singleton {
         const next = !!isPinned;
         if (root.widgetPinned === next) return;
         root.widgetPinned = next;
-        if (root.running && root._windowReady && !root._windowHidden && root.shouldShowWindow) {
-            root._dispatchHypr(`hl.dsp.window.pin({ action = "${next ? "pin" : "unpin"}", window = "${root.windowSelector}" })`);
+        if (root.running && root._windowReady && !root._windowHidden) {
+            root._setHyprPinned(next);
         }
         root._syncWindowVisibility();
     }
@@ -170,6 +170,35 @@ Singleton {
     // ---- Hyprland 0.57.2 Lua geometry & visibility sync ----
     function _dispatchHypr(luaCmd) {
         Hyprland.dispatch(luaCmd);
+    }
+
+    function _activeWorkspaceId() {
+        return Number(Hyprland.focusedMonitor?.activeWorkspace?.id ?? HyprlandData.activeWorkspace?.id ?? 1) || 1;
+    }
+
+    function _findHyprWindow() {
+        const list = HyprlandData.windowList ?? [];
+        for (let i = 0; i < list.length; i++) {
+            if (String(list[i]?.class ?? "") === root.windowClass) return list[i];
+        }
+        return null;
+    }
+
+    // Hyprland 0.57.2's hl.dsp.window.pin is a pure TOGGLE (ignores action="pin"/"unpin").
+    // Inspect live HyprlandData.windowList and only toggle when actual state differs from wantPinned.
+    function _setHyprPinned(wantPinned) {
+        const target = !!wantPinned;
+        if (pinToggleCooldownTimer.running) return false;
+        const win = root._findHyprWindow();
+        if (!win) {
+            HyprlandData.updateWindowList();
+            return false;
+        }
+        if (Boolean(win.pinned) === target) return false;
+        pinToggleCooldownTimer.restart();
+        root._dispatchHypr(`hl.dsp.window.pin({ window = "${root.windowSelector}" })`);
+        HyprlandData.updateWindowList();
+        return true;
     }
 
     function _applyGeometry(force = false) {
@@ -207,8 +236,13 @@ Singleton {
         if (!root._windowReady) return;
         root._windowHidden = true;
         root.setPaused(true);
-        root._dispatchHypr(`hl.dsp.window.pin({ action = "unpin", window = "${root.windowSelector}" })`);
-        hideMoveTimer.restart();
+        const toggled = root._setHyprPinned(false);
+        if (toggled) {
+            hideMoveTimer.restart();
+        } else {
+            root._dispatchHypr(`hl.dsp.window.move({ workspace = "${root.hiddenWorkspace}", follow = false, window = "${root.windowSelector}" })`);
+            HyprlandData.updateWindowList();
+        }
         hideVerifyTimer.restart();
     }
 
@@ -227,7 +261,15 @@ Singleton {
             }
             return;
         }
-        root._dispatchHypr(`hl.dsp.window.pin({ action = "${root.widgetPinned ? "pin" : "unpin"}", window = "${root.windowSelector}" })`);
+        root._setHyprPinned(root.widgetPinned);
+        if (!root.widgetPinned && GlobalStates.overlayOpen) {
+            const win = root._findHyprWindow();
+            const wsId = root._activeWorkspaceId();
+            if (win && !win.pinned && Number(win?.workspace?.id ?? 0) !== wsId) {
+                root._dispatchHypr(`hl.dsp.window.move({ workspace = ${wsId}, follow = false, window = "${root.windowSelector}" })`);
+                HyprlandData.updateWindowList();
+            }
+        }
         root._applyGeometry(true);
         root._applyOpacity(true);
         retrySnapTimer1.restart();
@@ -238,8 +280,9 @@ Singleton {
         const wantVisible = root.running && root.hasMedia && root.widgetInOpenList && (GlobalStates.overlayOpen || root.widgetPinned);
         if (!wantVisible || !root._windowHidden) return;
         root._windowHidden = false;
-        const wsId = Number(Hyprland.focusedMonitor?.activeWorkspace?.id ?? HyprlandData.activeWorkspace?.id ?? 1) || 1;
+        const wsId = root._activeWorkspaceId();
         root._dispatchHypr(`hl.dsp.window.move({ workspace = ${wsId}, follow = false, window = "${root.windowSelector}" })`);
+        HyprlandData.updateWindowList();
         restorePinTimer.restart();
     }
 
@@ -390,6 +433,7 @@ Singleton {
         geomSettleTimer.stop();
         hideMoveTimer.stop();
         hideVerifyTimer.stop();
+        pinToggleCooldownTimer.stop();
         restoreMoveTimer.stop();
         restorePinTimer.stop();
         retrySnapTimer1.stop();
@@ -905,25 +949,37 @@ Singleton {
         target: HyprlandData
         function onWindowListChanged() {
             if (!root.running || !root.hasMedia) return;
-            const list = HyprlandData.windowList ?? [];
-            const win = list.find(w => String(w?.class ?? "") === root.windowClass);
+            const win = root._findHyprWindow();
             if (win) {
                 const justMapped = !root._windowMapped;
                 root._windowMapped = true;
                 if (root._windowHidden) {
+                    if (win.pinned) {
+                        if (root._setHyprPinned(false)) {
+                            hideMoveTimer.restart();
+                        }
+                        return;
+                    }
                     const wsName = String(win?.workspace?.name ?? "");
                     if (wsName !== root.hiddenWorkspace) {
-                        if (win?.pinned) {
-                            root._dispatchHypr(`hl.dsp.window.pin({ action = "unpin", window = "${root.windowSelector}" })`);
-                        }
-                        hideMoveTimer.restart();
+                        root._dispatchHypr(`hl.dsp.window.move({ workspace = "${root.hiddenWorkspace}", follow = false, window = "${root.windowSelector}" })`);
                     }
                     return;
                 }
-                if (root.hasActiveWindow && justMapped) {
-                    root._applyGeometry(true);
-                    root._applyOpacity(true);
-                    retrySnapTimer1.restart();
+                if (root.hasActiveWindow) {
+                    if (Boolean(win.pinned) !== root.widgetPinned) {
+                        root._setHyprPinned(root.widgetPinned);
+                    } else if (!root.widgetPinned && GlobalStates.overlayOpen) {
+                        const wsId = root._activeWorkspaceId();
+                        if (Number(win?.workspace?.id ?? 0) !== wsId) {
+                            root._dispatchHypr(`hl.dsp.window.move({ workspace = ${wsId}, follow = false, window = "${root.windowSelector}" })`);
+                        }
+                    }
+                    if (justMapped) {
+                        root._applyGeometry(true);
+                        root._applyOpacity(true);
+                        retrySnapTimer1.restart();
+                    }
                 }
             } else {
                 root._windowMapped = false;
@@ -958,23 +1014,38 @@ Singleton {
     }
 
     Timer {
+        id: pinToggleCooldownTimer
+        interval: 180
+        repeat: false
+    }
+
+    Timer {
         id: hideMoveTimer
-        interval: 60
+        interval: 80
         repeat: false
         onTriggered: {
             if (!root._windowHidden || !root.running) return;
             root._dispatchHypr(`hl.dsp.window.move({ workspace = "${root.hiddenWorkspace}", follow = false, window = "${root.windowSelector}" })`);
+            HyprlandData.updateWindowList();
         }
     }
 
     Timer {
         id: hideVerifyTimer
-        interval: 220
+        interval: 260
         repeat: false
         onTriggered: {
             if (!root._windowHidden || !root.running) return;
-            root._dispatchHypr(`hl.dsp.window.pin({ action = "unpin", window = "${root.windowSelector}" })`);
-            root._dispatchHypr(`hl.dsp.window.move({ workspace = "${root.hiddenWorkspace}", follow = false, window = "${root.windowSelector}" })`);
+            const win = root._findHyprWindow();
+            if (win?.pinned) {
+                root._setHyprPinned(false);
+                hideMoveTimer.restart();
+                return;
+            }
+            if (!win || String(win?.workspace?.name ?? "") !== root.hiddenWorkspace) {
+                root._dispatchHypr(`hl.dsp.window.move({ workspace = "${root.hiddenWorkspace}", follow = false, window = "${root.windowSelector}" })`);
+                HyprlandData.updateWindowList();
+            }
         }
     }
 
@@ -993,15 +1064,11 @@ Singleton {
 
     Timer {
         id: restorePinTimer
-        interval: 60
+        interval: 120
         repeat: false
         onTriggered: {
             if (!root.hasActiveWindow || root._windowHidden) return;
-            if (root.widgetPinned) {
-                root._dispatchHypr(`hl.dsp.window.pin({ action = "pin", window = "${root.windowSelector}" })`);
-            } else {
-                root._dispatchHypr(`hl.dsp.window.pin({ action = "unpin", window = "${root.windowSelector}" })`);
-            }
+            root._setHyprPinned(root.widgetPinned);
             root._applyGeometry(true);
             root._applyOpacity(true);
             retrySnapTimer1.restart();
@@ -1168,6 +1235,7 @@ Singleton {
             geomSettleTimer.stop();
             hideMoveTimer.stop();
             hideVerifyTimer.stop();
+            pinToggleCooldownTimer.stop();
             restoreMoveTimer.stop();
             restorePinTimer.stop();
             retrySnapTimer1.stop();
