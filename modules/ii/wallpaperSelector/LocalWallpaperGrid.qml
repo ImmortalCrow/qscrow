@@ -24,6 +24,47 @@ Item {
     property int columns: Config.options.wallpaperSelector.columns || 4
     property real previewCellAspectRatio: 4 / 3
 
+    // Arrow/scroll navigation updates the desktop preview after a short settle.
+    // Clips are skipped: the hovered cell already plays them in-shell, so
+    // browsing never restarts or stutters the running desktop mpvpaper.
+    property string pendingDesktopPreview: ""
+    property bool hoverPlaying: false
+    property bool keyboardPlaying: false
+
+    function stopCellPlayback() {
+        root.hoverPlaying = false;
+        root.keyboardPlaying = false;
+    }
+
+    function previewDesktopForCurrent() {
+        if (!Config.options.background.enableWallpaperPreview) return;
+        const filePath = grid.getModelProp(grid.currentIndex, "filePath");
+        const isDir = grid.getModelProp(grid.currentIndex, "fileIsDir");
+        if (isDir || !filePath) return;
+        if (Images.isVideoPath(filePath)) {
+            Wallpapers.stopPreview();
+            return;
+        }
+        root.pendingDesktopPreview = filePath;
+        desktopPreviewTimer.restart();
+    }
+
+    Timer {
+        id: desktopPreviewTimer
+        interval: 180
+        onTriggered: {
+            if (root.pendingDesktopPreview !== "") {
+                Wallpapers.startPreview(root.pendingDesktopPreview);
+                root.pendingDesktopPreview = "";
+            }
+        }
+    }
+
+    Component.onDestruction: {
+        desktopPreviewTimer.stop();
+        root.stopCellPlayback();
+    }
+
     // Drag-and-drop state
     property bool isDragging: false
     property int dragFromIndex: -1
@@ -33,6 +74,7 @@ Item {
     property var draggedItemData: null
 
     function startDrag(fromIdx, data, pos) {
+        root.stopCellPlayback();
         grid.currentIndex = fromIdx;
         dragFromIndex = fromIdx;
         dropTargetIndex = fromIdx;
@@ -84,6 +126,7 @@ Item {
         dragFromIndex = -1;
         dropTargetIndex = -1;
         draggedItemData = null;
+        root.stopCellPlayback();
     }
 
     Timer {
@@ -369,9 +412,9 @@ Item {
         function moveSelection(delta) {
             currentIndex = Math.max(0, Math.min(grid.model.count - 1, currentIndex + delta));
             positionViewAtIndex(currentIndex, GridView.Contain);
-            const filePath = getModelProp(currentIndex, "filePath");
-            const isDir = getModelProp(currentIndex, "fileIsDir");
-            if (!isDir && filePath && Config.options.background.enableWallpaperPreview) Wallpapers.startPreview(filePath);
+            root.keyboardPlaying = true;
+            root.hoverPlaying = false;
+            root.previewDesktopForCurrent();
         }
 
         function activateCurrent() {
@@ -380,7 +423,7 @@ Item {
         }
 
         model: Wallpapers.wallpaperModel
-        onModelChanged: { currentIndex = 0; Wallpapers.stopPreview(); }
+        onModelChanged: { currentIndex = 0; Wallpapers.stopPreview(); root.stopCellPlayback(); }
 
         Connections {
             target: Wallpapers
@@ -427,6 +470,9 @@ Item {
                     introAnim.start();
                 }
                 fileModelData: delegateCell.modelData
+                playSelected: delegateCell.index === grid.currentIndex
+                    && (root.hoverPlaying || root.keyboardPlaying)
+                    && GlobalStates.wallpaperSelectorOpen
                 colBackground: (delegateCell.index === grid.currentIndex || cellMouseArea.containsMouse)
                     ? Appearance.colors.colPrimary
                     : (delegateCell.modelData.filePath === Config.options.background.wallpaperPath)
@@ -492,11 +538,19 @@ Item {
                 property real startPressX: 0
                 property real startPressY: 0
                 property bool dragInitiated: false
+                property real lastDoubleAt: 0
 
                 onEntered: {
                     if (!root.isDragging) {
                         grid.currentIndex = delegateCell.index;
+                        root.hoverPlaying = true;
+                        root.keyboardPlaying = false;
+                        root.forceActiveFocus();
                     }
+                }
+
+                onExited: {
+                    if (!root.isDragging) root.hoverPlaying = false;
                 }
 
                 onPressed: (mouse) => {
@@ -533,12 +587,12 @@ Item {
                     }
                     if (root.isDragging) {
                         root.endDrag();
-                    } else if (!dragInitiated) {
+                    } else if (!dragInitiated && Date.now() - lastDoubleAt > 250) {
                         grid.currentIndex = delegateCell.index;
                         if (GlobalStates.wallpaperSelectorTarget === "lockWall" || !Config.options.background.enableWallpaperPreview) {
                             root.wallpaperSelected(delegateCell.modelData.filePath);
                         } else {
-                            if (!delegateCell.modelData.fileIsDir && Config.options.background.enableWallpaperPreview) {
+                            if (!delegateCell.modelData.fileIsDir && !Images.isVideoPath(delegateCell.modelData.filePath)) {
                                 Wallpapers.startPreview(delegateCell.modelData.filePath);
                             }
                         }
@@ -549,6 +603,7 @@ Item {
 
                 onDoubleClicked: (mouse) => {
                     if (mouse.button === Qt.LeftButton) {
+                        lastDoubleAt = Date.now();
                         root.wallpaperSelected(delegateCell.modelData.filePath);
                     }
                 }

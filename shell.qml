@@ -48,6 +48,7 @@ ShellRoot {
         ConflictKiller.load()
         Cliphist.refresh()
         Wallpapers.load()
+        LiveWallpaper.refresh()
         Football.load()
         News.load()
         Updates.load()

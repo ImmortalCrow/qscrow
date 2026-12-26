@@ -210,11 +210,16 @@ MPV_SOCKET_PREFIX="$MPV_SOCKET_DIR/mpvpaper-"
 
 is_video() {
     local extension="${1##*.}"
-    [[ "$extension" == "mp4" || "$extension" == "webm" || "$extension" == "mkv" || "$extension" == "avi" || "$extension" == "mov" ]] && return 0 || return 1
+    extension="${extension,,}"
+    case "$extension" in
+        mp4|webm|mkv|avi|mov|gif|m4v|wmv|flv|ogv|3gp|qt) return 0 ;;
+        *) return 1 ;;
+    esac
 }
 
 kill_existing_mpvpaper() {
     pkill -f -9 mpvpaper || true
+    rm -f "$MPV_SOCKET_PREFIX"*.sock 2>/dev/null || true
 }
 
 create_restore_script() {
@@ -342,7 +347,9 @@ switch() {
             fi
 
             thumbnail="$THUMBNAIL_DIR/$(basename "$imgpath").jpg"
-            ffmpeg -y -i "$imgpath" -vframes 1 "$thumbnail" 2>/dev/null
+            for seek in 00:00:03 00:00:01 00:00:00; do
+                ffmpeg -y -ss "$seek" -i "$imgpath" -vframes 1 "$thumbnail" 2>/dev/null && [ -s "$thumbnail" ] && break
+            done
 
             if [[ -z "$colors_only_flag" ]]; then
                 set_thumbnail_path "$thumbnail"
