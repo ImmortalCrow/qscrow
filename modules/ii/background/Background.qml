@@ -22,8 +22,8 @@ Variants {
         id: bgRoot
 
         required property var modelData
-        property string currentWallpaperSource: Config.options.background.wallpaperPath
-        property string previousWallpaperSource: Config.options.background.wallpaperPath
+        property string currentWallpaperSource: Wallpapers.displayPathFor(Config.options.background.wallpaperPath)
+        property string previousWallpaperSource: Wallpapers.displayPathFor(Config.options.background.wallpaperPath)
         property bool videoRevealed: false
 
         readonly property real splitFraction: {
@@ -57,8 +57,12 @@ Variants {
             return Wallpapers.previewPath || Wallpapers.confirmedPath || Config.options.background.wallpaperPath;
         }
 
-        property bool wallpaperIsVideo: bgRoot.effectiveWallpaperPath.endsWith(".mp4") || bgRoot.effectiveWallpaperPath.endsWith(".webm") || bgRoot.effectiveWallpaperPath.endsWith(".mkv") || bgRoot.effectiveWallpaperPath.endsWith(".avi") || bgRoot.effectiveWallpaperPath.endsWith(".mov")
-        property string wallpaperPath: wallpaperIsVideo ? Config.options.background.thumbnailPath : bgRoot.effectiveWallpaperPath
+        property bool wallpaperIsVideo: Images.isVideoPath(bgRoot.effectiveWallpaperPath)
+        property string wallpaperPath: {
+            if (!bgRoot.wallpaperIsVideo) return bgRoot.effectiveWallpaperPath;
+            const still = Wallpapers.videoStillFor(bgRoot.effectiveWallpaperPath);
+            return still.length > 0 ? still : Config.options.background.thumbnailPath;
+        }
         property bool wallpaperSafetyTriggered: {
             const enabled = Config.options.workSafety.enable.wallpaper;
             const sensitiveWallpaper = (CF.StringUtils.stringListContainsSubstring(wallpaperPath.toLowerCase(), Config.options.workSafety.triggerCondition.fileKeywords));
@@ -281,6 +285,14 @@ Variants {
                     && !centeredWallpaper.centeredHidesFullWallpaper
                 opacity: centeredWallpaper.centeredFullWallpaperOpacity()
                 onStatusChanged: {
+                    if (status === Image.Error && bgRoot.transitionPending) {
+                        bgRoot.transitionPending = false
+                        previousWallpaper.source = bgRoot.currentWallpaperSource
+                        bgRoot.previousWallpaperSource = ""
+                        bgRoot.transitionProgress = 1.0
+                        bgRoot.videoRevealed = bgRoot.wallpaperIsVideo
+                        return
+                    }
                     if (status === Image.Ready && bgRoot.transitionPending) {
                         bgRoot.transitionPending = false
                         bgRoot.transitionProgress = 0.0

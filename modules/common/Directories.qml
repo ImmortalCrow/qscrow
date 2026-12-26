@@ -44,6 +44,8 @@ Singleton {
     property string cliphistDecode: FileUtils.trimFileProtocol(`/tmp/quickshell/media/cliphist`)
     property string screenshotTemp: "/tmp/quickshell/media/screenshot"
     property string wallpaperSwitchScriptPath: FileUtils.trimFileProtocol(`${Directories.scriptPath}/colors/switchwall.sh`)
+    property string videoWallpaperScriptPath: FileUtils.trimFileProtocol(`${Directories.scriptPath}/wallpapers/__video_wallpaper.sh`)
+    property string mpvpaperThumbnailsPath: FileUtils.trimFileProtocol(`${Directories.home}/.config/hypr/custom/scripts/mpvpaper_thumbnails`)
     property string defaultAiPrompts: Quickshell.shellPath("defaults/ai/prompts")
     property string userAiPrompts: FileUtils.trimFileProtocol(`${Directories.shellConfig}/ai/prompts`)
     property string userActions: FileUtils.trimFileProtocol(`${Directories.shellConfig}/actions`)

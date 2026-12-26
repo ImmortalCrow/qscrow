@@ -1,6 +1,8 @@
+import qs
 import qs.modules.common
 import qs.modules.common.models
 import qs.modules.common.functions
+import qs.services
 import QtQuick
 import Qt.labs.folderlistmodel
 import Quickshell
@@ -22,6 +24,28 @@ Singleton {
         return FileUtils.trimFileProtocol(path.toString()).replace(/\/+$/, "");
     }
 
+    // A plain Image cannot decode a video, so every surface that shows the
+    // wallpaper as an image resolves the path first.
+    function displayPathFor(path: string): string {
+        if (!path) return "";
+        if (!Images.isVideoPath(path)) return path;
+
+        const trimmed = FileUtils.trimFileProtocol(path);
+        const current = FileUtils.trimFileProtocol(Config.options?.background?.wallpaperPath ?? "");
+        if (trimmed === current) {
+            const thumb = FileUtils.trimFileProtocol(Config.options?.background?.thumbnailPath ?? "");
+            if (thumb) return thumb;
+        }
+        return freedesktopThumbnailPath(trimmed);
+    }
+
+    function freedesktopThumbnailPath(path: string): string {
+        const resolved = FileUtils.trimFileProtocol(`${Qt.resolvedUrl(path)}`);
+        const encoded = resolved.split("/").map(part => encodeURIComponent(part)).join("/");
+        const hash = Qt.md5(`file://${encoded}`);
+        return `${Directories.genericCache}/thumbnails/large/${hash}.png`;
+    }
+
     property alias directory: folderModel.folder
     readonly property string effectiveDirectory: getCleanDirPath(folderModel.folder)
     property url defaultFolder: Qt.resolvedUrl(`${Directories.pictures}/Wallpapers`)
@@ -32,14 +56,80 @@ Singleton {
     property var orderMap: ({})
     property bool orderLoaded: false
     property string searchQuery: ""
-    readonly property list<string> extensions: [ // TODO: add videos
-        "jpg", "jpeg", "png", "webp", "avif", "bmp", "svg"
+    readonly property list<string> extensions: [
+        "jpg", "jpeg", "png", "webp", "avif", "bmp", "svg",
+        "mp4", "webm", "mkv", "avi", "mov", "gif", "m4v", "wmv", "flv", "ogv", "3gp", "qt"
     ]
     property list<string> wallpapers: [] // List of absolute file paths (without file://)
     readonly property bool thumbnailGenerationRunning: thumbgenProc.running
     property real thumbnailGenerationProgress: 0
     property string previewPath: ""  // Set during arrow navigation; empty by default
+    onPreviewPathChanged: {
+        if (root.previewPath.length > 0 && Images.isVideoPath(root.previewPath)) {
+            root.ensureVideoStill(root.previewPath);
+        } else if (root.videoStillSource !== root.confirmedPath) {
+            root.videoStillPath = "";
+            root.videoStillSource = "";
+        }
+    }
     property string confirmedPath: ""  // Holds confirmed path until config catches up
+    property string videoStillPath: ""
+    property string videoStillSource: ""
+
+    function videoStillFor(path: string): string {
+        const clean = FileUtils.trimFileProtocol(String(path ?? ""));
+        if (clean.length === 0 || !Images.isVideoPath(clean)) return "";
+        if (clean === FileUtils.trimFileProtocol(root.videoStillSource) && root.videoStillPath.length > 0)
+            return root.videoStillPath;
+        const current = FileUtils.trimFileProtocol(Config.options?.background?.wallpaperPath ?? "");
+        if (clean === current) {
+            const thumb = FileUtils.trimFileProtocol(Config.options?.background?.thumbnailPath ?? "");
+            if (thumb.length > 0) return thumb;
+        }
+        return "";
+    }
+
+    function ensureVideoStill(path: string): void {
+        const clean = FileUtils.trimFileProtocol(String(path ?? ""));
+        if (clean.length === 0 || !Images.isVideoPath(clean)) return;
+        const base = clean.split("/").pop();
+        if (!base) return;
+        const target = `${Directories.mpvpaperThumbnailsPath}/${base}.jpg`;
+        root.videoStillSource = clean;
+        videoStillProc.sourcePath = clean;
+        videoStillProc.running = false;
+        videoStillProc.command = ["bash", "-c",
+            `out="$1"; src="$2"; `
+            + `if [ ! -s "$out" ]; then mkdir -p "$(dirname "$out")"; `
+            + `for seek in 00:00:03 00:00:01 00:00:00; do `
+            + `ffmpeg -y -ss "$seek" -i "$src" -frames:v 1 -vf "scale=1280:1280:force_original_aspect_ratio=decrease" "$out" >/dev/null 2>&1 && break; `
+            + `done; fi; `
+            + `[ -s "$out" ] && printf '%s' "$out"`, "_", target, clean];
+        videoStillProc.running = true;
+    }
+
+    Process {
+        id: videoStillProc
+        property string sourcePath: ""
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const out = text.trim();
+                if (videoStillProc.sourcePath !== root.videoStillSource) return;
+                root.videoStillPath = out.length > 0 ? out : "";
+                if (out.length > 0 && root.confirmedPath === root.videoStillSource
+                        && Config.options.background.thumbnailPath !== out) {
+                    Config.options.background.thumbnailPath = out;
+                }
+            }
+        }
+    }
+
+    Timer {
+        id: liveRefreshTimer
+        interval: 1500
+        repeat: false
+        onTriggered: LiveWallpaper.refresh()
+    }
 
     signal changed()
     signal thumbnailGenerated(directory: string)
@@ -72,7 +162,11 @@ Singleton {
     function apply(path, darkMode = Appearance.m3colors.darkmode) {
         if (!path || path.length === 0) return;
         root.confirmedPath = path;
+        if (Images.isVideoPath(path)) {
+            root.ensureVideoStill(path);
+        }
         Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", darkMode ? "dark" : "light", "--image", path]);
+        liveRefreshTimer.restart();
         root.changed()
     }
 
