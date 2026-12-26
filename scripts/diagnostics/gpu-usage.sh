@@ -51,17 +51,39 @@ vendor_of() { # kernel driver -> vendor field
 
 # --- card table: one entry per DRM PCI device -------------------------------
 declare -A dev_path=() dev_name=() dev_driver=() dev_temp=() dev_busy=()
-declare -A dev_vram_total=()
+declare -A dev_vram_total=() dev_suspended=()
+nvidia_cards=0
+nvidia_awake=0
 for dev in /sys/class/drm/card*/device; do
     [ -r "$dev/uevent" ] || continue
     slot=$(sed -n 's/^PCI_SLOT_NAME=//p' "$dev/uevent" 2>/dev/null | head -n1)
     [ -n "$slot" ] || continue
     driver=$(sed -n 's/^DRIVER=//p' "$dev/uevent" 2>/dev/null | head -n1)
-    name=$(pci_name "$slot")
+    rt_status=$(cat "$dev/power/runtime_status" 2>/dev/null || echo active)
 
     dev_path[$slot]=$dev
-    dev_name[$slot]=${name:-${driver:-GPU}}
     dev_driver[$slot]=$driver
+    dev_suspended[$slot]=$([ "$rt_status" = "suspended" ] && echo 1 || echo 0)
+
+    case $driver in
+        nvidia|nouveau)
+            nvidia_cards=$((nvidia_cards + 1))
+            [ "${dev_suspended[$slot]}" = 0 ] && nvidia_awake=1
+            ;;
+    esac
+
+    # Never touch hwmon/vram sysfs or lspci on a runtime-suspended dGPU —
+    # PCI/MMIO reads wake a D3cold laptop GPU and burn battery.
+    if [ "${dev_suspended[$slot]}" = 1 ]; then
+        dev_name[$slot]=${driver:-GPU}
+        dev_temp[$slot]=0
+        dev_busy[$slot]=0
+        dev_vram_total[$slot]=0
+        continue
+    fi
+
+    name=$(pci_name "$slot")
+    dev_name[$slot]=${name:-${driver:-GPU}}
     temp=0
     for sensor in "$dev"/hwmon/hwmon*/temp1_input; do
         [ -r "$sensor" ] || continue
@@ -73,10 +95,10 @@ for dev in /sys/class/drm/card*/device; do
     dev_vram_total[$slot]=$(cat "$dev/mem_info_vram_total" 2>/dev/null || echo 0)
 done
 
-# --- NVIDIA: nvidia-smi is authoritative while it answers -------------------
+# --- NVIDIA: nvidia-smi is authoritative while an NVIDIA card is awake ------
 declare -A covered=()
 nvidia_reported=0
-if command -v nvidia-smi >/dev/null 2>&1; then
+if command -v nvidia-smi >/dev/null 2>&1 && { [ "$nvidia_cards" -eq 0 ] || [ "$nvidia_awake" -eq 1 ]; }; then
     while IFS=',' read -r name util used total temp; do
         name=$(trim "$name")
         # nvidia-smi may answer "[N/A]", "[Not Supported]" or a float
@@ -95,6 +117,7 @@ fi
 
 # --- drivers with sysfs counters (amdgpu, ...) ------------------------------
 for slot in "${!dev_name[@]}"; do
+    [ "${dev_suspended[$slot]:-0}" = 1 ] && { covered[$slot]=1; continue; }
     [ "${dev_busy[$slot]:-0}" = 1 ] || continue
     if [ "$nvidia_reported" = 1 ]; then
         case ${dev_driver[$slot]:-} in nvidia|nouveau) continue ;; esac
@@ -119,6 +142,7 @@ done
 declare -A want=()
 for slot in "${!dev_name[@]}"; do
     [ -n "${covered[$slot]:-}" ] && continue
+    [ "${dev_suspended[$slot]:-0}" = 1 ] && continue
     if [ "$nvidia_reported" = 1 ]; then
         case ${dev_driver[$slot]:-} in nvidia|nouveau) continue ;; esac
     fi

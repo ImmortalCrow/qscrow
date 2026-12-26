@@ -31,12 +31,13 @@ Item {
         Image {
             id: avatarImage
             anchors.fill: parent
-            source: Config.options.profile.avatarPath !== ""
+            source: (Config.options.profile.avatarPath !== "" && Config.options.profile.avatarPicture !== "")
                 ? "file://" + Config.options.profile.avatarPicture
                 : `${Directories.home}/.face`
             sourceSize.width: avatarImage.width * 2
             sourceSize.height: avatarImage.height * 2
             fillMode: Image.PreserveAspectCrop
+            visible: status === Image.Ready
             layer.enabled: true
             layer.effect: OpacityMask {
                 maskSource: Rectangle {
@@ -44,10 +45,6 @@ Item {
                     height: avatarRect.height
                     radius: avatarRect.radius
                 }
-            }
-            onStatusChanged: {
-                if (status === Image.Error)
-                    visible = false
             }
         }
     }

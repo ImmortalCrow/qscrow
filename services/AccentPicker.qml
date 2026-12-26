@@ -26,15 +26,15 @@ Singleton {
     }
 
     function begin(key, shiftFlag) {
+        const list = Chars.characters[key] ?? []
+        if (list.length === 0) {
+            // Unmapped key: keep any already-selected / pending accents intact instead of wiping them.
+            return
+        }
         // Huruf lain ditekan saat pemilih masih terbuka: simpan karakter yang
         // sedang disorot supaya tidak hilang, lalu buka daftar untuk huruf baru.
         if (active)
             pending += selected
-        const list = Chars.characters[key] ?? []
-        if (list.length === 0) {
-            cancel()
-            return
-        }
         baseKey = key
         shift = shiftFlag
         candidates = Model.charsFor(list, shiftFlag)

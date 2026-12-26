@@ -234,9 +234,9 @@ Singleton {
             else
                 root.setCompletions([]);
         }
-        const wantsMedia = root.tabbedSearchActive && root.query.length > 0
+        const wantsMedia = root.tabbedSearchActive
             && (root.activeCategory === "media"
-                || (root.activeCategory === "all" && LauncherTabs.isCategoryEnabled(root.effectiveCategories, "media")));
+                || (root.query.length > 0 && root.activeCategory === "all" && LauncherTabs.isCategoryEnabled(root.effectiveCategories, "media")));
         if (wantsMedia)
             mediaSearchTimer.restart();
         else {
@@ -345,8 +345,16 @@ Singleton {
         const terminal = defaultAppCommand("terminal", "apps");
         if (terminal === "")
             return;
-        const escaped = StringUtils.shellSingleQuoteEscape(text);
-        Quickshell.execDetached(["bash", "-c", `${terminal} fish -C '${escaped}'`]);
+        const shellBin = Quickshell.env("SHELL") || "/bin/bash";
+        const base = terminal.split(/\s+/)[0].split("/").pop();
+        const needsDashE = ["alacritty", "konsole", "foot", "xfce4-terminal", "urxvt", "xterm", "st"].includes(base);
+        const needsDashDash = ["gnome-terminal", "kgx"].includes(base);
+        const execFlag = needsDashE ? " -e" : (needsDashDash ? " --" : "");
+        const runner = `${StringUtils.shellSingleQuoteEscape(text)}; printf '\\n[Press Enter to close]'; read -r _`;
+        Quickshell.execDetached([
+            "bash", "-c",
+            `${terminal}${execFlag} '${StringUtils.shellSingleQuoteEscape(shellBin)}' -lc '${StringUtils.shellSingleQuoteEscape(runner)}'`
+        ]);
     }
 
     function openClipboardPath(text, isDir, isImage) {
@@ -698,9 +706,9 @@ Singleton {
         interval: 40
         repeat: false
         onTriggered: {
-            const wantsMedia = root.tabbedSearchActive && root.query.length > 0
+            const wantsMedia = root.tabbedSearchActive
                 && (root.activeCategory === "media"
-                    || (root.activeCategory === "all" && LauncherTabs.isCategoryEnabled(Config.options.search.tabs.enabledCategories,"media")));
+                    || (root.query.length > 0 && root.activeCategory === "all" && LauncherTabs.isCategoryEnabled(root.effectiveCategories, "media")));
             if (wantsMedia)
                 mediaSearchProc.search(root.query);
         }
@@ -1234,8 +1242,7 @@ Singleton {
                 if (root.hasPrefix(cleanedCommand, Config.options.search.prefix.shellCommand)) {
                     cleanedCommand = cleanedCommand.slice(Config.options.search.prefix.shellCommand.length);
                 }
-                const escaped = StringUtils.shellSingleQuoteEscape(cleanedCommand);
-                Quickshell.execDetached(["bash", "-c", `${Config.options.apps.terminal} fish -C '${escaped}'`]);
+                root.runClipboardCommand(cleanedCommand);
             }
         });
         commandFactory.category = "commands";

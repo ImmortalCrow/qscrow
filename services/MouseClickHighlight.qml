@@ -51,7 +51,11 @@ Singleton {
     }
 
     function toggle(): void {
-        Config.options.overlay.mouseClickRipple = !root.enabled;
+        const next = !root.enabled;
+        Config.options.overlay.mouseClickRipple = next;
+        if (next) {
+            Qt.callLater(() => root.activate("left"));
+        }
     }
 
     CompositorGlobalShortcut {

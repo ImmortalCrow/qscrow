@@ -10,7 +10,7 @@ Item {
     required property Item di
     anchors.fill: parent
 
-    readonly property var notif: root.latestNotification
+    readonly property var notif: diNotifsRoot.di.latestNotification
 
     Image {
         id: notifIcon
@@ -18,7 +18,7 @@ Item {
         height: 20
         anchors {
             left: parent.left
-            leftMargin: root.isMaterial ? 4 : 12
+            leftMargin: diNotifsRoot.di.isMaterial ? 4 : 12
             verticalCenter: parent.verticalCenter
         }
         source: SystemAppearance.iconPath(notif?.appIcon ?? "", "notification-symbolic")
@@ -31,14 +31,14 @@ Item {
         id: notifMaterialIcon
         anchors {
             left: parent.left
-            leftMargin: root.isMaterial ? 0 : 4
+            leftMargin: diNotifsRoot.di.isMaterial ? 0 : 4
             verticalCenter: parent.verticalCenter
         }
         wrappedShape: MaterialShape.Shape.Cookie12Sided
         color: Appearance.colors.colPrimary
         colSymbol: Appearance.colors.colOnPrimary
         text: "notifications"
-        iconSize: root.isMaterial ? 20 : 14
+        iconSize: diNotifsRoot.di.isMaterial ? 20 : 14
         fill: 1
         padding: 4
         visible: (notif?.appIcon ?? "") === ""
@@ -47,13 +47,13 @@ Item {
     ColumnLayout {
         id: notifTextColumn
         anchors {
-            left: notifIcon.right
-            leftMargin: root.isMaterial ? 14 : 2
+            left: notifIcon.visible ? notifIcon.right : notifMaterialIcon.right
+            leftMargin: diNotifsRoot.di.isMaterial ? 10 : 6
             verticalCenter: parent.verticalCenter
             right: nowLabel.left
             rightMargin: 8
         }
-        spacing: root.isMaterial ? -2 : -4
+        spacing: diNotifsRoot.di.isMaterial ? -2 : -4
 
         StyledText {
             Layout.fillWidth: true

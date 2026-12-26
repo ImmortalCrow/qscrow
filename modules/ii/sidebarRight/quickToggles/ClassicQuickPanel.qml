@@ -41,5 +41,6 @@ AbstractQuickPanel {
         IdleInhibitor {}
         EasyEffectsToggle {}
         CloudflareWarp {}
+        WinterSnowToggle {}
     }
 }

@@ -64,7 +64,12 @@ MESA_EGL_VENDOR_JSON="/usr/share/glvnd/egl_vendor.d/50_mesa.json"
 #
 # The control socket lives in the same place: the shell pauses and resumes
 # the wallpaper through it (services/LiveWallpaper.qml).
-MPVCONF_DIR="$SCRIPT_DIR/mpvpaper_conf"
+# Keep the private mpv configuration directory outside the shell repo tree
+# so running video wallpapers never dirties ~/.config/quickshell/qscrow.
+MPVCONF_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/qscrow-mpvpaper-conf"
+if ! mkdir -p "$MPVCONF_DIR/mpv" 2>/dev/null; then
+    MPVCONF_DIR="$RUNTIME_DIR/mpvpaper_conf"
+fi
 
 # One control socket for the single mpvpaper instance that covers all
 # outputs.  The shell globs "$XDG_RUNTIME_DIR/mpvpaper-*.sock".

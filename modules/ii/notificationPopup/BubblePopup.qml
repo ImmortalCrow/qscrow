@@ -27,7 +27,7 @@ PanelWindow {
     exclusiveZone: 0
     WlrLayershell.namespace: "quickshell:notificationBubble"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region {
         Region { item: bubbles.cards[0] ?? null; radius: (bubbles.cards[0]?.height ?? 0) / 2 }
         Region { item: bubbles.cards[1] ?? null; radius: (bubbles.cards[1]?.height ?? 0) / 2 }

@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs
 import qs.modules.common
 
 /**
@@ -23,6 +24,7 @@ Singleton {
 
     property bool connecting: false
     property bool active: false
+    onActiveChanged: GlobalStates.phoneMicRunning = root.active
     property bool muted: false
     property int gain: Config.options.phone?.microphone?.micGain ?? 100
     property bool isDefaultInput: false
@@ -66,7 +68,6 @@ Singleton {
         root.connecting = false
         if (root.isDefaultInput)
             root.restoreDefaultInput()
-        root._restoreDefaultSink()
         stopProc.command = ["bash", root.sessionScript, "stop", "scrcpy-mic"]
         stopProc.running = true
     }
@@ -102,20 +103,11 @@ Singleton {
         root.previousDefaultSource = ""
     }
 
-    function _restoreDefaultSink(): void {
-        const saved = String(Persistent.states.phoneMic.originalDefaultSink ?? "").trim()
-        if (saved.length > 0 && saved !== root.sinkName) {
-            Quickshell.execDetached(["pactl", "set-default-sink", saved])
-        }
-        Persistent.states.phoneMic.originalDefaultSink = ""
-    }
-
     function _fail(msg): void {
         swapPollTimer.stop()
         root.connecting = false
         root.active = false
         root.lastError = msg
-        root._restoreDefaultSink()
         Quickshell.execDetached(["bash", root.sessionScript, "stop", "scrcpy-mic"])
         Quickshell.execDetached(["bash", root.teardownScript])
     }
@@ -169,35 +161,17 @@ Singleton {
                     return
                 }
                 root.pulseSource = src
-                getOrigSinkProc.running = true
+                // Route only scrcpy-mic into DroidCam-Mic via PULSE_SINK so the
+                // desktop's global default output sink is never hijacked.
+                const args = ["bash", root.sessionScript, "launch", "scrcpy-mic",
+                    "env", "PULSE_SINK=" + root.sinkName,
+                    "scrcpy", "--no-video", "--no-window", "--audio-source=mic", "--audio-buffer=50"]
+                if (root.serial.length > 0) {
+                    args.push("-s", root.serial)
+                }
+                launchProc.command = args
+                launchProc.running = true
             }
-        }
-    }
-
-    Process {
-        id: getOrigSinkProc
-        command: ["pactl", "get-default-sink"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const orig = (this.text || "").trim()
-                if (orig.length > 0 && orig !== root.sinkName)
-                    Persistent.states.phoneMic.originalDefaultSink = orig
-                setTempSinkProc.running = true
-            }
-        }
-    }
-
-    Process {
-        id: setTempSinkProc
-        command: ["pactl", "set-default-sink", root.sinkName]
-        onExited: {
-            const args = ["bash", root.sessionScript, "launch", "scrcpy-mic",
-                "scrcpy", "--no-video", "--no-window", "--audio-source=mic", "--audio-buffer=50"]
-            if (root.serial.length > 0) {
-                args.push("-s", root.serial)
-            }
-            launchProc.command = args
-            launchProc.running = true
         }
     }
 
@@ -219,13 +193,13 @@ Singleton {
 
     Process {
         id: checkStreamProc
-        command: ["pactl", "list", "sink-inputs"]
+        command: ["pactl", "list", "short", "sinks"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const found = /scrcpy/i.test(this.text || "")
+                const lines = (this.text || "").split("\n")
+                const found = lines.some(l => l.indexOf(root.sinkName) >= 0 && /\bRUNNING\b/.test(l))
                 if (found || root._swapChecks >= 14) {
                     swapPollTimer.stop()
-                    root._restoreDefaultSink()
                     if (found) {
                         root.connecting = false
                         root.active = true

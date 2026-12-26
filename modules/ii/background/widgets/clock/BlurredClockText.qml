@@ -32,12 +32,13 @@ Item {
     ClockText {
         id: face
         width: root.width
+        visible: !root.blurOn
     }
 
     FastBlurred {
         id: blurItem
         anchors.fill: parent
-        blurSource: root.blurSource
+        blurSource: root.blurOn ? root.blurSource : null
         cardRadius: 0
         tint: face.color
         tintOpacity: 0.55

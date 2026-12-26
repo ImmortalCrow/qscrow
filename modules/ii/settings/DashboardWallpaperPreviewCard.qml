@@ -25,7 +25,7 @@ DashboardCard {
         property string label: ""
         property string icon: ""
         property color accent: Appearance.colors.colPrimary
-        property color onAccent: Appearance.colors.colOnPrimary
+        property color accentTextColor: Appearance.colors.colOnPrimary
         property bool active: true
 
         signal clicked()
@@ -82,13 +82,13 @@ DashboardCard {
                     text: tile.icon
                     iconSize: 18
                     fill: 1
-                    color: tile.onAccent
+                    color: tile.accentTextColor
                 }
                 StyledText {
                     text: tile.label
                     font.pixelSize: Appearance.font.pixelSize.small
                     font.weight: Font.Medium
-                    color: tile.onAccent
+                    color: tile.accentTextColor
                 }
             }
         }
@@ -120,7 +120,7 @@ DashboardCard {
             active: root.synced || root.target === "lock"
             onClicked: root.targetSelected("lock")
             accent: root.synced ? Appearance.colors.colPrimary : Appearance.colors.colTertiary
-            onAccent: root.synced ? Appearance.colors.colOnPrimary : Appearance.colors.colOnTertiary
+            accentTextColor: root.synced ? Appearance.colors.colOnPrimary : Appearance.colors.colOnTertiary
         }
     }
 

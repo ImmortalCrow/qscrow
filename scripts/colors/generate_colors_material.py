@@ -1,4 +1,4 @@
-#!/usr/bin/env -S bash -c 'source "${ILLOGICAL_IMPULSE_VIRTUAL_ENV/#\~/$HOME}/bin/activate" && exec python -E "$0" "$@"'
+#!/usr/bin/env -S bash -c 'venv="${ILLOGICAL_IMPULSE_VIRTUAL_ENV:-$HOME/.local/state/quickshell/.venv}"; venv="${venv/#\~/$HOME}"; [ -f "$venv/bin/activate" ] && source "$venv/bin/activate"; exec python3 -E "$0" "$@"'
 import argparse
 import math
 import json

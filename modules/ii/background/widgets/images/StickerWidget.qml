@@ -40,6 +40,9 @@ AbstractBackgroundWidget {
         updateCovered();
         if (root.imagePath !== "") _gifDelay.start();
     }
+    onImagePathChanged: {
+        if (root.imagePath !== "" && !root._gifStarted) _gifDelay.restart();
+    }
 
     property bool _gifStarted: false
 
@@ -108,7 +111,7 @@ AbstractBackgroundWidget {
         FastBlurred {
             anchors.fill: parent
             visible: root.imagePath === "" && Config.options.background.widgets.sticker.blur
-            blurSource: root.wallpaperItem
+            blurSource: (root.imagePath === "" && Config.options.background.widgets.sticker.blur) ? root.wallpaperItem : null
             cardRadius: Appearance.rounding.normal
             tint: Appearance.colors.colPrimaryContainer
             tintOpacity: 0.55
@@ -165,7 +168,9 @@ AbstractBackgroundWidget {
             }
             onDropped: (drop) => {
                 if (drop.hasUrls && drop.urls.length > 0) {
-                    var cleanPath = drop.urls[0].toString().replace(/^file:\/\//, "")
+                    var rawPath = drop.urls[0].toString().replace(/^file:\/\//, "")
+                    var cleanPath = rawPath
+                    try { cleanPath = decodeURIComponent(rawPath) } catch (e) {}
                     var ext = cleanPath.split(".").pop().toLowerCase()
                     var accepted = ["png", "svg", "webp", "gif"]
                     if (accepted.indexOf(ext) !== -1) {

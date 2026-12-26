@@ -74,7 +74,9 @@ AbstractBackgroundWidget {
 
     function acceptDrop(drop) {
         if (drop.hasUrls && drop.urls.length > 0) {
-            var cleanPath = drop.urls[0].toString().replace(/^file:\/\//, "")
+            var rawPath = drop.urls[0].toString().replace(/^file:\/\//, "")
+            var cleanPath = rawPath
+            try { cleanPath = decodeURIComponent(rawPath) } catch (e) {}
             var ext = cleanPath.split(".").pop().toLowerCase()
             var accepted = ["png", "jpg", "jpeg", "webp", "avif", "bmp", "gif", "tiff", "tif"]
             if (accepted.indexOf(ext) !== -1) {

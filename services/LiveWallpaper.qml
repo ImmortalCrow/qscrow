@@ -130,7 +130,7 @@ sk.close()`
     }
 
     Timer {
-        running: true
+        running: root.available || Images.isVideoPath(Config.options.background.wallpaperPath)
         repeat: true
         interval: 4000
         onTriggered: pollProc.running = true

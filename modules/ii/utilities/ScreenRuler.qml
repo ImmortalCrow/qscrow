@@ -52,6 +52,7 @@ Scope {
             focusable: true
             WlrLayershell.namespace: "quickshell:screenRuler"
             WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
             anchors {
                 top: true

@@ -9,7 +9,7 @@ RowLayout {
     required property Item di
     anchors {
         fill: parent
-        leftMargin: root.isMaterial ? 4 : 8
+        leftMargin: diTimersRoot.di.isMaterial ? 4 : 8
         rightMargin: 10
     }
     spacing: 6
@@ -22,16 +22,16 @@ RowLayout {
 
         MaterialSymbol {
             anchors.fill: parent
-            text: root.timerRunning() ? "pause" : "play_arrow"
+            text: diTimersRoot.di.timerRunning() ? "pause" : "play_arrow"
             fill: 1
-            iconSize: root.isMaterial ? 24 : 16
+            iconSize: diTimersRoot.di.isMaterial ? 24 : 16
             color: Appearance.colors.colOnLayer0
         }
 
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
-            onClicked: root.toggleActiveTimer()
+            onClicked: diTimersRoot.di.toggleActiveTimer()
         }
     }
 
@@ -45,14 +45,14 @@ RowLayout {
             anchors.fill: parent
             text: "stop_circle"
             fill: 1
-            iconSize: root.isMaterial ? 24 : 16
+            iconSize: diTimersRoot.di.isMaterial ? 24 : 16
             color: Appearance.colors.colOnLayer0
         }
 
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
-            onClicked: root.resetActiveTimer()
+            onClicked: diTimersRoot.di.resetActiveTimer()
         }
     }
 
@@ -60,7 +60,7 @@ RowLayout {
 
     StyledText {
         Layout.alignment: Qt.AlignVCenter
-        text: root.timerValueText()
+        text: diTimersRoot.di.timerValueText()
         font.pixelSize: Appearance.font.pixelSize.small
         font.features: { "tnum": 1 }
         color: Appearance.colors.colOnLayer0

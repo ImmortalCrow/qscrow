@@ -92,6 +92,7 @@ Item {
         }
     }
 
+    visible: root.active
     height: anchorHeight + 3 * 72 + 64
 
     transform: Scale {
@@ -122,6 +123,7 @@ Item {
         property vector2d resolution: Qt.vector2d(width, height)
 
         anchors.fill: parent
+        visible: root.active
         fragmentShader: Qt.resolvedUrl("shaders/liquid.frag.qsb")
         z: -1
     }

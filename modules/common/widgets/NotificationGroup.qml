@@ -164,7 +164,7 @@ MouseArea { // Notification group area
                 image: root?.multipleNotifications ? "" : notificationGroup?.notifications[0]?.image ?? ""
                 appIcon: root.notificationGroup?.appIcon
                 summary: root.notificationGroup?.notifications[root.notificationCount - 1]?.summary
-                urgency: root.notifications.some(n => n.urgency === NotificationUrgency.Critical.toString()) ? 
+                urgency: root.notifications.some(n => n.urgency === String(NotificationUrgency.Critical)) ? 
                     NotificationUrgency.Critical : NotificationUrgency.Normal
             }
 

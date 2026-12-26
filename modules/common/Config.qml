@@ -39,6 +39,7 @@ Singleton {
                     size: ci.size ?? 200,
                     rotation: 0
                 }];
+                ci.enable = false;
                 _saveCustomImages();
             }
         }
@@ -54,6 +55,7 @@ Singleton {
                     path: ic.path ?? "",
                     sizeMode: ic.sizeMode ?? "1x2"
                 }];
+                ic.enable = false;
                 _saveImageCards();
             }
         }
@@ -72,6 +74,7 @@ Singleton {
                     outlineColor: st.outlineColor ?? "#ffffff",
                     outlineWidth: st.outlineWidth ?? 8
                 }];
+                st.enable = false;
                 _saveStickers();
             }
         }
@@ -278,6 +281,7 @@ Singleton {
                 property string uiBackground: "themed"
                 property bool extraBackgroundTint: true
                 property int fakeScreenRounding: 2 // 0: None | 1: Always | 2: When not fullscreen
+                property list<string> matugenDisabled: []
                 property JsonObject icons: JsonObject {
                     property string theme: "Tela"
                     property bool followScheme: true
@@ -737,6 +741,7 @@ Singleton {
                 property string wallpaperPath: ""
                 property bool centeredWallpaper: false
                 property string centeredWallpaperShape: "Cookie7Sided"
+                property bool centeredWallpaperShapeCycle: true
                 property int centeredWallpaperSize: 400
                 property string centeredWallpaperColor: "primaryContainer"
                 property bool centeredWallpaperOnlyWhenLocked: false
@@ -826,6 +831,8 @@ Singleton {
                     property bool showMediaControls: false
                     property string leftWidget: "none"
                     property string rightWidget: "none"
+                    property list<string> leftWidgets: []
+                    property list<string> rightWidgets: []
                 }
                 property JsonObject divider: JsonObject {
                     property string style: "rect" // rect - dot - space

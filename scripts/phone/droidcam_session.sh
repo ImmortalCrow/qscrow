@@ -33,6 +33,17 @@ statefile_for() { printf '%s/%s.json'  "$STATE_DIR" "$1"; }
 
 # ─── Helpers ─────────────────────────────────────────────────────────────
 
+# json_escape <str> → JSON-safe string contents
+json_escape() {
+    local s="$1"
+    s="${s//\\/\\\\}"
+    s="${s//\"/\\\"}"
+    s="${s//$'\n'/\\n}"
+    s="${s//$'\r'/\\r}"
+    s="${s//$'\t'/\\t}"
+    printf '%s' "$s"
+}
+
 # atomically_write <file> <content>
 atomically_write() {
     local file="$1" content="$2" tmp
@@ -210,22 +221,28 @@ cmd_launch() {
     existing="$(find_running "$session" "$port" 2>/dev/null || true)"
     if [ -n "$existing" ]; then
         local cl
-        cl="$(cmdline_of "$existing")"
+        cl="$(json_escape "$(cmdline_of "$existing")")"
         atomically_write "$statefile" \
-            "{\"pid\":\"$existing\",\"started\":$(date +%s),\"port\":\"$port\",\"mode\":\"$mode\",\"ip\":\"$ip\",\"device\":\"$sink\",\"cmdline\":\"$cl\"}"
+            "{\"pid\":\"$existing\",\"started\":$(date +%s),\"port\":\"$(json_escape "$port")\",\"mode\":\"$(json_escape "$mode")\",\"ip\":\"$(json_escape "$ip")\",\"device\":\"$(json_escape "$sink")\",\"cmdline\":\"$cl\"}"
         echo "$existing"
         return 0
     fi
 
-    # An idle wireless ADB transport drops the first command thrown at it.
-    # scrcpy then dies on startup with "Could not list ADB devices" or a
-    # failed "adb push", while `adb devices` looks perfectly healthy a second
-    # later. Waking the transport first noticeably improves launch odds.
-    # Bounded, because an unreachable phone must not hang the launch.
+    # Extract optional `-s <serial>` so ADB wake targets the right phone on multi-device hosts.
+    local adb_serial="" prev_arg=""
+    for a in "$@"; do
+        if [ "$prev_arg" = "-s" ]; then adb_serial="$a"; break; fi
+        prev_arg="$a"
+    done
+
     case "$session" in
         scrcpy-mic|video)
-            timeout 3 adb devices  > /dev/null 2>&1 || true
-            timeout 3 adb shell true > /dev/null 2>&1 || true
+            timeout 3 adb devices > /dev/null 2>&1 || true
+            if [ -n "$adb_serial" ]; then
+                timeout 3 adb -s "$adb_serial" shell true > /dev/null 2>&1 || true
+            else
+                timeout 3 adb shell true > /dev/null 2>&1 || true
+            fi
             ;;
     esac
 
@@ -255,9 +272,9 @@ cmd_launch() {
     fi
 
     local cl
-    cl="$(cmdline_of "$pid")"
+    cl="$(json_escape "$(cmdline_of "$pid")")"
     atomically_write "$statefile" \
-        "{\"pid\":\"$pid\",\"started\":$(date +%s),\"port\":\"$port\",\"mode\":\"$mode\",\"ip\":\"$ip\",\"device\":\"$sink\",\"cmdline\":\"$cl\"}"
+        "{\"pid\":\"$pid\",\"started\":$(date +%s),\"port\":\"$(json_escape "$port")\",\"mode\":\"$(json_escape "$mode")\",\"ip\":\"$(json_escape "$ip")\",\"device\":\"$(json_escape "$sink")\",\"cmdline\":\"$cl\"}"
     echo "$pid"
 }
 

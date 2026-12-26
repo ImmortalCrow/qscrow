@@ -30,14 +30,14 @@ Item {
 
         Rectangle {
             id: artMask
-            width: root.isMaterial ? root.pillHeight : root.pillHeight - 8
-            height: root.isMaterial ? root.pillHeight : root.pillHeight - 8
+            width: diMediaRoot.di.isMaterial ? diMediaRoot.di.pillHeight : diMediaRoot.di.pillHeight - 8
+            height: diMediaRoot.di.isMaterial ? diMediaRoot.di.pillHeight : diMediaRoot.di.pillHeight - 8
             anchors {
                 left: parent.left
-                leftMargin: root.isMaterial ? 0 : 4
+                leftMargin: diMediaRoot.di.isMaterial ? 0 : 4
                 verticalCenter: parent.verticalCenter
             }
-            radius: root.isMaterial ? Appearance.rounding?.full : Appearance.rounding?.small ?? 8
+            radius: diMediaRoot.di.isMaterial ? Appearance.rounding?.full : Appearance.rounding?.small ?? 8
             color: Appearance.colors.colLayer1
             clip: true
 
@@ -53,10 +53,10 @@ Item {
             StyledImage {
                 anchors.fill: parent
                 fillMode: Image.PreserveAspectCrop
-                source: root.activePlayer?.trackArtUrl ?? ""
+                source: diMediaRoot.di.activePlayer?.trackArtUrl ?? ""
                 sourceSize.width: artMask.width * 2
                 sourceSize.height: artMask.height * 2
-                visible: (root.activePlayer?.trackArtUrl ?? "") !== ""
+                visible: (diMediaRoot.di.activePlayer?.trackArtUrl ?? "") !== ""
             }
 
             MaterialSymbol {
@@ -64,21 +64,21 @@ Item {
                 text: "music_note"
                 iconSize: 14
                 color: Appearance.colors.colOnLayer1
-                visible: (root.activePlayer?.trackArtUrl ?? "") === ""
+                visible: (diMediaRoot.di.activePlayer?.trackArtUrl ?? "") === ""
             }
         }
 
         StyledText {
             id: trackTitleMetrics
             visible: false
-            text: root.activePlayer?.trackTitle ?? ""
+            text: diMediaRoot.di.activePlayer?.trackTitle ?? ""
             font.pixelSize: Appearance.font.pixelSize.smaller
             font.weight: Font.DemiBold
         }
         StyledText {
             id: trackArtistMetrics
             visible: false
-            text: root.activePlayer?.trackArtist ?? ""
+            text: diMediaRoot.di.activePlayer?.trackArtist ?? ""
             font.pixelSize: Appearance.font.pixelSize.smallest
         }
 
@@ -93,8 +93,8 @@ Item {
                     : (islandVisualizer.visible ? islandVisualizer.left : parent.right))
                 rightMargin: 8
             }
-            spacing: root.isMaterial ? -2 : -4
-            opacity: root.mediaTrackInfoVisible ? 1 : 0
+            spacing: diMediaRoot.di.isMaterial ? -2 : -4
+            opacity: diMediaRoot.di.mediaTrackInfoVisible ? 1 : 0
 
             Behavior on opacity {
                 NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
@@ -102,7 +102,7 @@ Item {
 
             StyledText {
                 Layout.fillWidth: true
-                text: root.activePlayer?.trackTitle ?? ""
+                text: diMediaRoot.di.activePlayer?.trackTitle ?? ""
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 font.weight: Font.DemiBold
                 color: Appearance.colors.colOnLayer0
@@ -112,7 +112,7 @@ Item {
             }
             StyledText {
                 Layout.fillWidth: true
-                text: root.activePlayer?.trackArtist ?? ""
+                text: diMediaRoot.di.activePlayer?.trackArtist ?? ""
                 font.pixelSize: Appearance.font.pixelSize.smallest
                 color: Appearance.colors.colOnLayer0
                 opacity: 0.7
@@ -124,17 +124,17 @@ Item {
             readonly property real widestLineWidth: Math.max(trackTitleMetrics.implicitWidth, trackArtistMetrics.implicitWidth)
 
             readonly property real computedContentWidth: artMask.width
-                + (root.isMaterial ? 14 : 8)
+                + (diMediaRoot.di.isMaterial ? 14 : 8)
                 + trackInfoColumn.widestLineWidth
                 + 12
                 + (mediaControlsRow.visible ? mediaControlsRow.implicitWidth
                     : (visualizerCanvas.visible ? visualizerCanvas.width
                     : (islandVisualizer.visible ? islandVisualizer.width : 0)))
-                + (root.isMaterial ? 0 : 4)
+                + (diMediaRoot.di.isMaterial ? 0 : 4)
                 + 10
 
-            onComputedContentWidthChanged: root.mediaTextContentWidth = trackInfoColumn.computedContentWidth
-            Component.onCompleted: root.mediaTextContentWidth = trackInfoColumn.computedContentWidth
+            onComputedContentWidthChanged: diMediaRoot.di.mediaTextContentWidth = trackInfoColumn.computedContentWidth
+            Component.onCompleted: diMediaRoot.di.mediaTextContentWidth = trackInfoColumn.computedContentWidth
         }
 
         WaveVisualizer {
@@ -144,9 +144,9 @@ Item {
                 rightMargin: mediaControlsRow.visible ? 6 : 10
                 verticalCenter: parent.verticalCenter
             }
-            width: root.isMaterial ? 60 : 50
-            height: root.isMaterial ? root.pillHeight * 1.5 : root.pillHeight * 0.85
-            live: root.activePlayer?.isPlaying
+            width: diMediaRoot.di.isMaterial ? 60 : 50
+            height: diMediaRoot.di.isMaterial ? diMediaRoot.di.pillHeight * 1.5 : diMediaRoot.di.pillHeight * 0.85
+            live: diMediaRoot.di.activePlayer?.isPlaying
             points: GlobalStates.visualizerPoints
             maxVisualizerValue: 1000
             smoothing: 2
@@ -161,13 +161,13 @@ Item {
                 rightMargin: 10
                 verticalCenter: parent.verticalCenter
             }
-            height: root.isMaterial ? root.pillHeight * 1.5 : root.pillHeight * 0.85
+            height: diMediaRoot.di.isMaterial ? diMediaRoot.di.pillHeight * 1.5 : diMediaRoot.di.pillHeight * 0.85
             vertical: false
             isMaterial: false
             barCount: 5
             dotSize: 3
             dotSpacing: 3
-            maxBarHeight: root.isMaterial ? root.pillHeight * 1.5 : root.pillHeight * 0.85
+            maxBarHeight: diMediaRoot.di.isMaterial ? diMediaRoot.di.pillHeight * 1.5 : diMediaRoot.di.pillHeight * 0.85
             barColor: Appearance.colors.colOnLayer0
             visible: !Config.options.bar.dynamicIsland.showMediaControls
                 && Config.options.bar.dynamicIsland.visualizerStyle === "dots"
@@ -177,30 +177,30 @@ Item {
             id: mediaControlsRow
             anchors {
                 right: parent.right
-                rightMargin: root.isMaterial ? 4 : 8
+                rightMargin: diMediaRoot.di.isMaterial ? 4 : 8
                 verticalCenter: parent.verticalCenter
             }
-            spacing: root.isMaterial ? -2 : -4
+            spacing: diMediaRoot.di.isMaterial ? -2 : -4
             visible: Config.options.bar.dynamicIsland.showMediaControls
 
             Item {
                 Layout.alignment: Qt.AlignVCenter
                 implicitWidth: 20
                 implicitHeight: 20
-                visible: root.activePlayer?.canGoPrevious ?? false
+                visible: diMediaRoot.di.activePlayer?.canGoPrevious ?? false
 
                 MaterialSymbol {
                     anchors.centerIn: parent
                     text: "skip_previous"
                     fill: 1
-                    iconSize: root.isMaterial ? 20 : 16
+                    iconSize: diMediaRoot.di.isMaterial ? 20 : 16
                     color: Appearance.colors.colOnLayer0
                 }
 
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.activePlayer?.previous()
+                    onClicked: diMediaRoot.di.activePlayer?.previous()
                 }
             }
 
@@ -211,16 +211,16 @@ Item {
 
                 MaterialSymbol {
                     anchors.centerIn: parent
-                    text: root.activePlayer?.isPlaying ? "pause" : "play_arrow"
+                    text: diMediaRoot.di.activePlayer?.isPlaying ? "pause" : "play_arrow"
                     fill: 1
-                    iconSize: root.isMaterial ? 20 : 18
+                    iconSize: diMediaRoot.di.isMaterial ? 20 : 18
                     color: Appearance.colors.colOnLayer0
                 }
 
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.activePlayer?.togglePlaying()
+                    onClicked: diMediaRoot.di.activePlayer?.togglePlaying()
                 }
             }
 
@@ -228,20 +228,20 @@ Item {
                 Layout.alignment: Qt.AlignVCenter
                 implicitWidth: 20
                 implicitHeight: 20
-                visible: root.activePlayer?.canGoNext ?? false
+                visible: diMediaRoot.di.activePlayer?.canGoNext ?? false
 
                 MaterialSymbol {
                     anchors.centerIn: parent
                     text: "skip_next"
                     fill: 1
-                    iconSize: root.isMaterial ? 20 : 16
+                    iconSize: diMediaRoot.di.isMaterial ? 20 : 16
                     color: Appearance.colors.colOnLayer0
                 }
 
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.activePlayer?.next()
+                    onClicked: diMediaRoot.di.activePlayer?.next()
                 }
             }
         }

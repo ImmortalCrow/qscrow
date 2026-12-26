@@ -71,7 +71,6 @@ def main():
         '#1e1e1e': color_data['background'],
         '#3c3c3c': color_data['background'],
         '#26272a': color_data['surfaceBright'],
-        '#000000': color_data['shadow'],
         '#b74aff': color_data['tertiary'],
         #'#b6b6b6': color_data['onSurfaceVariant'],
         '#1a1a1a': color_data['background'],

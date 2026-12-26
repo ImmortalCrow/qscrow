@@ -27,6 +27,7 @@ Item {
     readonly property real mediaExpandedWidth: Math.min(root.mediaExpandedWidthCap, root.mediaTextContentWidth)
     readonly property real mediaWidth: root.mediaTrackInfoVisible ? root.mediaExpandedWidth : root.mediaCollapsedWidth
     readonly property real timerWidth: 130
+    readonly property real recordingWidth: 112
     readonly property real osdWidth: 132
     readonly property real notificationWidth: 220
     readonly property real batteryWidth: 170
@@ -54,10 +55,24 @@ Item {
         ? Notifications.popupList[Notifications.popupList.length - 1]
         : null
     readonly property bool isRecording: Persistent.states.record.enable
+    readonly property double recordStartSec: Persistent.states.record.start > 0
+        ? Persistent.states.record.start / 1000 : 0
     property int recordingElapsedSeconds: 0
 
-    onIsRecordingChanged: {
-        if (!isRecording) recordingElapsedSeconds = 0
+    function syncRecordingElapsed() {
+        if (!root.isRecording) {
+            root.recordingElapsedSeconds = 0
+            return
+        }
+        root.recordingElapsedSeconds = root.recordStartSec > 0
+            ? Math.max(0, Math.floor(Date.now() / 1000 - root.recordStartSec))
+            : root.recordingElapsedSeconds
+    }
+
+    onIsRecordingChanged: root.syncRecordingElapsed()
+    Component.onCompleted: {
+        root.syncRecordingElapsed()
+        root.syncEngagedTimer()
     }
 
     function formatRecordingTime(s) {
@@ -68,17 +83,60 @@ Item {
         interval: 1000
         repeat: true
         running: root.isRecording
-        onTriggered: root.recordingElapsedSeconds++
+        onTriggered: {
+            if (root.recordStartSec > 0)
+                root.syncRecordingElapsed()
+            else
+                root.recordingElapsedSeconds++
+        }
     }
 
     property string engagedTimerKind: ""
     readonly property bool hasActiveTimer: root.engagedTimerKind !== ""
 
+    function syncEngagedTimer() {
+        if (root.engagedTimerKind === "pomodoro") {
+            const isAtInitial = !TimerService.pomodoroRunning && !TimerService.pomodoroBreak
+                && TimerService.pomodoroCycle === 0
+                && TimerService.pomodoroSecondsLeft >= TimerService.pomodoroLapDuration
+            if (isAtInitial) root.engagedTimerKind = ""
+        } else if (root.engagedTimerKind === "countdown") {
+            if (!TimerService.countdownRunning && TimerService.countdownSecondsLeft <= 0)
+                root.engagedTimerKind = ""
+        } else if (root.engagedTimerKind === "stopwatch") {
+            if (!TimerService.stopwatchRunning && TimerService.stopwatchTime <= 0)
+                root.engagedTimerKind = ""
+        }
+        if (root.engagedTimerKind === "") {
+            if (TimerService.pomodoroRunning) root.engagedTimerKind = "pomodoro"
+            else if (TimerService.countdownRunning) root.engagedTimerKind = "countdown"
+            else if (TimerService.stopwatchRunning) root.engagedTimerKind = "stopwatch"
+        }
+    }
+
     Connections {
         target: TimerService
-        function onPomodoroRunningChanged() { if (TimerService.pomodoroRunning) root.engagedTimerKind = "pomodoro" }
-        function onCountdownRunningChanged() { if (TimerService.countdownRunning) root.engagedTimerKind = "countdown" }
-        function onStopwatchRunningChanged() { if (TimerService.stopwatchRunning) root.engagedTimerKind = "stopwatch" }
+        function onPomodoroRunningChanged() {
+            if (TimerService.pomodoroRunning) root.engagedTimerKind = "pomodoro"
+            else root.syncEngagedTimer()
+        }
+        function onPomodoroSecondsLeftChanged() {
+            if (!TimerService.pomodoroRunning) root.syncEngagedTimer()
+        }
+        function onCountdownRunningChanged() {
+            if (TimerService.countdownRunning) root.engagedTimerKind = "countdown"
+            else root.syncEngagedTimer()
+        }
+        function onCountdownSecondsLeftChanged() {
+            if (!TimerService.countdownRunning) root.syncEngagedTimer()
+        }
+        function onStopwatchRunningChanged() {
+            if (TimerService.stopwatchRunning) root.engagedTimerKind = "stopwatch"
+            else root.syncEngagedTimer()
+        }
+        function onStopwatchTimeChanged() {
+            if (!TimerService.stopwatchRunning) root.syncEngagedTimer()
+        }
     }
 
     function timerIcon() {

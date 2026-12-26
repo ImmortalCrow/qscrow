@@ -230,15 +230,6 @@ Variants {
         }
 
         Connections {
-            target: Config
-            function onReadyChanged() {
-                if (!Config.ready) return
-                bgRoot.setCenteredProgress(GlobalStates.screenLocked ? 0 : (bgRoot.centeredOnlyWhenLocked ? 1 : 0))
-                bgRoot.centeredAnimationReady = true
-            }
-        }
-
-        Connections {
             target: GlobalStates
             function onScreenLockedChanged() {
                 if (!GlobalStates.screenLocked) {

@@ -135,10 +135,11 @@ Item {
         if (!root.centeredWallpaperEnabled) return 1
         const minDim = Math.min(root.screen.width, root.screen.height)
         const size = root.centeredShapeSize()
-        const overscan = size >= minDim ? 1
-            : 1.08 - 0.08 * (size - root.centeredWallpaperSize) / (minDim - root.centeredWallpaperSize)
+        const denom = minDim - root.centeredWallpaperSize
+        const overscan = (size >= minDim || denom <= 0) ? 1
+            : 1.08 - 0.08 * (size - root.centeredWallpaperSize) / denom
         return overscan * root.centeredShapeRenderSize
-            / Math.max(size, minDim)
+            / Math.max(1, size, minDim)
     }
     function centeredFullWallpaperOpacity() {
         if (!root.centeredWallpaperEnabled) return 1

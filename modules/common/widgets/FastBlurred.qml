@@ -44,7 +44,7 @@ Item {
                 return Qt.rect(pt.x, pt.y, blur.width, blur.height)
             }
             hideSource: false
-            live: true
+            live: root.blurSource !== null
         }
     }
 

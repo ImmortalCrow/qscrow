@@ -239,6 +239,11 @@ Singleton {
                     property int start: 0
                 }
             }
+
+            property JsonObject audio: JsonObject {
+                property string mainSinkName: ""
+                property list<var> wheelDeviceByScreen: []
+            }
         }
     }
 }

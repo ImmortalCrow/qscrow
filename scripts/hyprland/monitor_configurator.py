@@ -1,4 +1,4 @@
-#!/usr/bin/env -S bash -c 'source "${ILLOGICAL_IMPULSE_VIRTUAL_ENV/#\~/$HOME}/bin/activate" && exec python -E "$0" "$@"'
+#!/usr/bin/env python3
 import argparse
 import json
 import os
@@ -13,9 +13,19 @@ SINGLE_LINE_RE = re.compile(r'hl\.monitor\(\{\s*(.*?)\s*\}\)\s*$')
 FIELD_ITEM_RE = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)\s*=\s*("(?:[^"\\]|\\.)*"|[^,]+)')
 
 
+def escape_lua_string(value):
+    return (
+        str(value)
+        .replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+    )
+
+
 def to_lua_value(key, value):
     if key in STRING_KEYS:
-        return f'"{value}"'
+        return f'"{escape_lua_string(value)}"'
     if key in BOOL_KEYS:
         return "false" if str(value) in ("0", "false", "False") else "true"
     try:
@@ -26,7 +36,7 @@ def to_lua_value(key, value):
         return str(float(value))
     except ValueError:
         pass
-    return f'"{value}"'
+    return f'"{escape_lua_string(value)}"'
 
 
 def parse_lua_value(raw):

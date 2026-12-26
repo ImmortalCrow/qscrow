@@ -51,7 +51,9 @@ Singleton {
     property real diskTotal: 1
     property real diskUsed: 0
     property real diskFree: 0
-    property real diskUsedPercentage: diskTotal > 0 ? diskUsed / diskTotal : 0
+    property real diskUsedPercentage: (diskUsed + diskFree) > 0
+        ? diskUsed / (diskUsed + diskFree)
+        : (diskTotal > 0 ? diskUsed / diskTotal : 0)
     property list<real> diskUsageHistory: []
     property string maxAvailableDiskString: kbToGbString(diskTotal)
 
@@ -165,7 +167,7 @@ Singleton {
 
     Process {
         id: lsblkProc
-        command: ["lsblk", "-b", "-J", "-o", "NAME,SIZE,TYPE,MOUNTPOINTS"]
+        command: ["lsblk", "-b", "-J", "-o", "NAME,SIZE,TYPE,UUID,MOUNTPOINTS"]
         stdout: StdioCollector {
             onStreamFinished: {
                 root.driveInfo = root.parseLsblkOutput(text)
@@ -174,13 +176,19 @@ Singleton {
         }
     }
 
-    function collectMounts(node) {
-        const mounts = []
-        for (const mount of node.mountpoints ?? [])
-            if (mount) mounts.push(mount)
+    function collectMountEntries(node) {
+        const entries = []
+        const uuid = String(node.uuid ?? "").trim()
+        const mounts = (node.mountpoints ?? []).filter(m => Boolean(m))
+        if (mounts.length > 0) {
+            for (const mount of mounts)
+                entries.push({ mount, uuid })
+        } else if (uuid.length > 0) {
+            entries.push({ mount: "", uuid })
+        }
         for (const child of node.children ?? [])
-            for (const mount of collectMounts(child)) mounts.push(mount)
-        return mounts
+            for (const entry of collectMountEntries(child)) entries.push(entry)
+        return entries
     }
 
     function parseLsblkOutput(stream) {
@@ -197,22 +205,48 @@ Singleton {
             parsed.push({
                 name: disk.name,
                 size: (Number(disk.size) || 0) / 1024,
-                mounts: collectMounts(disk)
+                entries: collectMountEntries(disk)
             })
         }
         return parsed
     }
 
     function updateDrives() {
+        // Map filesystem UUIDs across physical drives so multi-device Btrfs pools
+        // share pool usage across member drives instead of 100% on one and 0% on siblings.
+        const uuidToFilesystem = new Map()
+        const uuidDriveCount = new Map()
+        for (const drive of driveInfo) {
+            const driveUuids = new Set()
+            for (const entry of drive.entries ?? []) {
+                const mount = entry.mount
+                if (mount && mount !== "/boot" && mount !== "/boot/efi" && mount !== "/efi") {
+                    const fs = disks.find(disk => disk.mount === mount)
+                    if (fs && entry.uuid && !uuidToFilesystem.has(entry.uuid))
+                        uuidToFilesystem.set(entry.uuid, fs)
+                }
+                if (entry.uuid) driveUuids.add(entry.uuid)
+            }
+            for (const uuid of driveUuids)
+                uuidDriveCount.set(uuid, (uuidDriveCount.get(uuid) ?? 0) + 1)
+        }
+
         drives = driveInfo.map(drive => {
             const seenSources = new Set()
+            const seenUuids = new Set()
             let used = 0
-            for (const mount of drive.mounts) {
+            for (const entry of drive.entries ?? []) {
+                const mount = entry.mount
                 if (mount === "/boot" || mount === "/boot/efi" || mount === "/efi") continue
-                const filesystem = disks.find(disk => disk.mount === mount)
-                if (!filesystem || seenSources.has(filesystem.source)) continue
+                const filesystem = (mount ? disks.find(disk => disk.mount === mount) : null)
+                    ?? (entry.uuid ? uuidToFilesystem.get(entry.uuid) : null)
+                if (!filesystem) continue
+                if (entry.uuid && seenUuids.has(entry.uuid)) continue
+                if (!entry.uuid && seenSources.has(filesystem.source)) continue
+                if (entry.uuid) seenUuids.add(entry.uuid)
                 seenSources.add(filesystem.source)
-                used += filesystem.used ?? 0
+                const members = entry.uuid ? (uuidDriveCount.get(entry.uuid) ?? 1) : 1
+                used += (filesystem.used ?? 0) / Math.max(1, members)
             }
             return {
                 name: drive.name,
@@ -226,7 +260,7 @@ Singleton {
         id: gpuProc
         environment: ({ LANG: "C", LC_ALL: "C" })
         command: ["bash", Quickshell.shellPath("scripts/diagnostics/gpu-usage.sh")]
-        running: true
+        running: false
         stdout: StdioCollector {
             onStreamFinished: {
                 root.gpus = root.parseGpuOutput(text)
@@ -268,7 +302,7 @@ Singleton {
     }
 
     function kbToGbString(kb) {
-        return (kb / (1024 * 1024)).toFixed(1) + " GB"
+        return (kb / (1024 * 1024)).toFixed(1) + " GiB"
     }
 
     function updateMemoryUsageHistory() {
@@ -362,15 +396,16 @@ Singleton {
             swapFree  = swapTotal - Math.min(swapTotal, nonZramUsed)
 
             const textStat = fileStat.text()
-            const cpuLine  = textStat.match(/^cpu\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)/)
+            const cpuLine  = textStat.match(/^cpu\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)(?:\s+(\d+))?/)
             if (cpuLine) {
-                const stats = cpuLine.slice(1).map(Number)
+                const stats = cpuLine.slice(1).filter(v => v !== undefined).map(Number)
                 const total = stats.reduce((a, b) => a + b, 0)
-                const idle  = stats[3]
+                // Treat idle + iowait as idle CPU time (matching htop/btop/perf_monitor.py)
+                const idle  = stats[3] + stats[4]
                 if (previousCpuStats) {
                     const totalDiff = total - previousCpuStats.total
                     const idleDiff  = idle  - previousCpuStats.idle
-                    cpuUsage = totalDiff > 0 ? (1 - idleDiff / totalDiff) : 0
+                    cpuUsage = totalDiff > 0 ? Math.max(0, Math.min(1, 1 - idleDiff / totalDiff)) : 0
                 }
                 previousCpuStats = { total, idle }
             }

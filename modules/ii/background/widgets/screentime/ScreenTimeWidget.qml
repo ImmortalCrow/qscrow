@@ -77,12 +77,12 @@ AbstractBackgroundWidget {
     Process {
         id: trackerProc
         command: ["python3", Quickshell.shellPath("scripts/screentime/screentime_tracker.py")]
-        running: true
+        running: !GlobalStates.screenLocked
     }
 
     FileView {
         id: screentimeFileView
-        path: Quickshell.env("HOME") + "/.cache/screentime.json"
+        path: (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")) + "/screentime.json"
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {

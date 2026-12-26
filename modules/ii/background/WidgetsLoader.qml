@@ -178,7 +178,7 @@ Item {
         id: customImageComp
         Item {
             Repeater {
-                model: 30
+                model: Array.isArray(Config.customImages) ? Config.customImages.length : 0
                 delegate: Loader {
                     id: slot
                     required property int index

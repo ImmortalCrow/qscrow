@@ -74,9 +74,9 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | ⚡ **Launcher & Capture** | **Overview Tabs, Completions & Emoji Grid** | 8 category pills, compact icon-only Emoji grid, Clipboard previews, working Links & Settings tabs |
 | ⚡ **Launcher & Capture** | **Screenshot Annotation Editor & Recording** | Split instant Copy vs Edit canvas (pen, arrows, shapes, text, blur/pixelate) + HiDPI rec fixes |
 | ⚡ **Launcher & Capture** | **Searchable Window Switcher** | Visual `Alt + Tab` switcher with live previews, workspace badges, instant filter & release-commit |
-| ⚡ **Launcher & Capture** | **Standalone Cheatsheet Overlay** | `Super + /` keybinds (with your Left Sidebar icon on Super keycaps!), Timetable & Periodic Table |
+| ⚡ **Launcher & Capture** | **Standalone Cheatsheet Overlay** | `Super + /` keybinds (clean `Vol +`/`Play` labels + Left Sidebar Super icon), interactive Timetable (weekly repeat + `.ics` import) & Periodic Table |
 | ⚡ **Launcher & Capture** | **Compact Floating Advanced Paste** | `Super + Shift + V` neat glass menu with `1–9` text/JSON/code/case/AI transforms + MIME guard |
-| 🛠️ **Utilities & QoL** | **Desktop Utilities Overlays** | Pixel-snapping Screen Ruler, Find My Mouse rings, Click & Touchpad Tap Ripples, Winter Snow |
+| 🛠️ **Utilities & QoL** | **Desktop Utilities Overlays** | Pixel-snapping Screen Ruler (`Super+Shift+U`), Find My Mouse (`Super+Alt+U`), Click & Touchpad Ripples (`Super+Ctrl+U`), Winter Snow (Right Sidebar toggle) |
 | 🛠️ **Utilities & QoL** | **GPU, ZRAM & Deduplicated Disk Monitor** | Multi-GPU (NVIDIA + AMD/Intel) utilization/VRAM/temp, ZRAM & Btrfs-deduplicated disks |
 | 🛠️ **Utilities & QoL** | **RivaTuner-Style Performance HUD** | `Super + G` corner-snapping overlay with CPU/GPU/RAM/VRAM/network & optional MangoHud FPS |
 | 🛠️ **Utilities & QoL** | **Connected Devices & Screen Time Widgets** | Native M3 desktop cards for `upower` peripheral batteries & 24h per-app screen time |
@@ -209,7 +209,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 <summary><strong>🪟 Searchable Window Switcher & Standalone Cheatsheet</strong></summary>
 
 - **Window Switcher (`Alt + Tab` / `Alt + Shift + Tab` / `Ctrl + Alt + Tab`):** Visual card switcher with live previews, workspace badges, instant search filtering, and release-to-commit Hyprland keybinds.
-- **Standalone Cheatsheet (`Super + /`):** Live-parsed Hyprland keybind reference (dynamically rendering your chosen **Left Sidebar button icon** inside Super keycaps!), Timetable, and interactive Periodic Table.
+- **Standalone Cheatsheet (`Super + /`):** Live-parsed Hyprland keybind reference (clean readable `Vol +` / `Mute` / `Play` / `Bright +` labels instead of raw `XF86*` names, plus your chosen **Left Sidebar button icon** inside Super keycaps!), interactive **Timetable** (click any slot/event to add, edit, or delete, weekly recurring schedules, and `.ics` calendar import), and interactive Periodic Table.
 
 </details>
 
@@ -230,7 +230,8 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 
 - **Screen Ruler (`Super + Shift + U`):** Interactive on-screen pixel ruler with `grim` + NumPy/Pillow edge snapping.
 - **Find My Mouse (`Super + Alt + U`):** Animated concentric rings around your cursor (`hyprctl cursorpos`).
-- **Mouse Click / Touchpad Tap Ripples & Winter Snow:** Optional visual overlays under `DesktopUtilities`.
+- **Mouse Click / Touchpad Tap Ripples (`Super + Ctrl + U`):** Non-consuming Hyprland left/right-click & touchpad tap highlight rings.
+- **Winter Snow:** Click-through falling snowflakes overlay toggleable directly from the Right Sidebar Quick Toggles (Android & Classic styles).
 
 </details>
 
@@ -287,6 +288,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | `Super + Ctrl + T` | Wallpaper Selector (Local, **Live walls**, **MoeWalls**, Wallhaven, Unsplash, Pexels) |
 | `Super + Shift + U` | Screen Ruler overlay |
 | `Super + Alt + U` | Find My Mouse highlight rings |
+| `Super + Ctrl + U` | Toggle Mouse Click Ripple overlay |
 | `Super + Escape` | Toggle Settings overlay |
 
 ---

@@ -75,10 +75,46 @@ Column {
         "Mouse_down": "Scroll ↑",  // trust me bro
         "Mouse:272": "LMB",
         "Mouse:273": "RMB",
-        "Mouse:275": "MouseBack",
+        "Mouse:274": "MMB",
+        "Mouse:275": "Mouse Back",
+        "Mouse:276": "Mouse Fwd",
+        "Mouseback": "Mouse Back",
+        "MouseBack": "Mouse Back",
         "Slash": "/",
         "Hash": "#",
         "Return": "Enter",
+        "Xf86audioraisevolume": "Vol +",
+        "Xf86audiolowervolume": "Vol -",
+        "Xf86audiomute": "Mute",
+        "Xf86audiomicmute": "Mic Mute",
+        "Xf86audioplay": "Play",
+        "Xf86audiopause": "Pause",
+        "Xf86audioprev": "Prev",
+        "Xf86audionext": "Next",
+        "Xf86audiostop": "Stop",
+        "Xf86audiomedia": "Media",
+        "Xf86monbrightnessup": "Bright +",
+        "Xf86monbrightnessdown": "Bright -",
+        "Xf86kbdbrightnessup": "Kbd +",
+        "Xf86kbdbrightnessdown": "Kbd -",
+        "Xf86kbdlightonoff": "Kbd Light",
+        "Xf86calculator": "Calc",
+        "Xf86sleep": "Sleep",
+        "Xf86poweroff": "Power",
+        "Xf86screensaver": "Lock",
+        "Xf86touchpadtoggle": "Touchpad",
+        "Xf86wlan": "Wi-Fi",
+        "Xf86bluetooth": "Bluetooth",
+        "Xf86search": "Search",
+        "Xf86mail": "Mail",
+        "Xf86homepage": "Home",
+        "Xf86explorer": "Files",
+        "Xf86favorites": "Fav",
+        "Xf86display": "Display",
+        "Xf86tools": "Tools",
+        "Xf86back": "Back",
+        "Xf86forward": "Forward",
+        "Xf86reload": "Reload",
         // "Shift": "",
       },
       !!Config.options.cheatsheet.superKey ? {
@@ -88,6 +124,16 @@ Column {
       Config.options.cheatsheet.useFnSymbol ? functionSymbolMap : {},
       Config.options.cheatsheet.useMouseSymbol ? mouseSymbolMap : {},
     )
+
+    function cleanFallbackKey(keyName) {
+        const mapped = root.keySubstitutions[keyName];
+        if (mapped) return mapped;
+        if (/^Xf86/i.test(keyName)) {
+            const stripped = keyName.replace(/^Xf86/i, "");
+            return stripped.charAt(0).toUpperCase() + stripped.slice(1);
+        }
+        return keyName;
+    }
 
     function makeKeyPart(keyName) {
         if (keyName === "Super" && root.useLeftSidebarSuperIcon) {
@@ -101,7 +147,7 @@ Column {
         }
         return {
             type: "text",
-            text: root.keySubstitutions[keyName] || keyName
+            text: root.cleanFallbackKey(keyName)
         };
     }
 

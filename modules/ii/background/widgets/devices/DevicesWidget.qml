@@ -80,7 +80,7 @@ AbstractBackgroundWidget {
     Process {
         id: devicesProc
         command: ["python3", Quickshell.shellPath("scripts/devices/get_devices.py")]
-        running: true
+        running: false
         stdout: StdioCollector {
             id: devicesOutputCollector
             onStreamFinished: {
@@ -101,11 +101,12 @@ AbstractBackgroundWidget {
     Process {
         id: triggerProc
         command: ["python3", Quickshell.shellPath("scripts/devices/monitor_trigger.py")]
-        running: true
+        running: !GlobalStates.screenLocked
         stdout: StdioCollector {
             onStreamFinished: {
                 triggerProc.running = false;
-                refreshDelayTimer.start();
+                if (!GlobalStates.screenLocked)
+                    refreshDelayTimer.start();
             }
         }
     }
@@ -115,6 +116,7 @@ AbstractBackgroundWidget {
         interval: 350
         repeat: false
         onTriggered: {
+            if (GlobalStates.screenLocked) return;
             root.refreshDevices();
             triggerProc.running = true;
         }
@@ -123,7 +125,7 @@ AbstractBackgroundWidget {
     Timer {
         id: refreshTimer
         interval: 30000
-        running: true
+        running: !GlobalStates.screenLocked
         repeat: true
         onTriggered: refreshDevices()
     }

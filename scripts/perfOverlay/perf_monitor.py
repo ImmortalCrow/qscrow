@@ -367,7 +367,7 @@ class Gpu:
         if not self.name:
             self.name = pci_ids_lookup(vendor_id, device_id) or f"{self.vendor.upper()} GPU"
         self.short_name = shorten_gpu_name(self.name)
-        self.vram_total = read_num(os.path.join(self.dev, "mem_info_vram_total"), 0) or 0
+        self.vram_total = 0 if self.suspended() else (read_num(os.path.join(self.dev, "mem_info_vram_total"), 0) or 0)
         self.discrete = self._is_discrete()
         self.prev_energy = None
         self.prev_fdinfo = None
@@ -436,6 +436,8 @@ class Gpu:
             out["usage"] = busy / 100
         used = read_num(os.path.join(self.dev, "mem_info_vram_used"))
         if used is not None:
+            if not self.vram_total:
+                self.vram_total = read_num(os.path.join(self.dev, "mem_info_vram_total"), 0) or 0
             out["vramUsed"] = used
             out["vramTotal"] = self.vram_total
         temp = self._hwmon("temp2_input") if self.discrete else None  # junction on dGPUs

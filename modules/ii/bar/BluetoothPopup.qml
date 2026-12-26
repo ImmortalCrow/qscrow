@@ -1,5 +1,6 @@
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
@@ -37,12 +38,13 @@ StyledPopup {
             implicitWidth: 280
             implicitHeight: visible ? emptyText.implicitHeight + 24 : 0
             radius: Appearance.rounding.normal
-            color: Appearance.colors.colLayer1Base
+            color: ColorUtils.transparentize(Appearance.colors.colLayer1, 0.72)
 
             StyledText {
                 id: emptyText
                 anchors.centerIn: parent
-                color: Appearance.colors.colOnSurfaceVariant
+                color: Appearance.colors.colOnSurface
+                opacity: 0.85
                 text: BluetoothStatus.enabled
                     ? Translation.tr("No connected devices")
                     : Translation.tr("Bluetooth is off")
@@ -57,7 +59,9 @@ StyledPopup {
                 implicitWidth: 280
                 implicitHeight: cardContent.implicitHeight + 24
                 radius: Appearance.rounding.normal
-                color: Appearance.colors.colSurfaceContainerLow
+                color: Config.options.background.widgets.glass.enable
+                    ? ColorUtils.transparentize(Appearance.colors.colSurfaceContainerLow, 0.58)
+                    : Appearance.colors.colSurfaceContainerLow
 
                 ColumnLayout {
                     id: cardContent

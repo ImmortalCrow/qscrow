@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
 import re
+import shutil
 import subprocess
 import json
 import os
 
+CMD_TIMEOUT = 3
+
+
+def _run_cmd(cmd):
+    return subprocess.check_output(cmd, stderr=subprocess.DEVNULL, timeout=CMD_TIMEOUT).decode("utf-8")
+
+
 def get_upower_devices():
     devices = []
     try:
-        out = subprocess.check_output(["upower", "-e"]).decode("utf-8")
+        out = _run_cmd(["upower", "-e"])
         for line in out.strip().split("\n"):
             line = line.strip()
             if not line or "battery_BAT" in line or "line_power_ACAD" in line or "DisplayDevice" in line:
                 continue
             
-            info_out = subprocess.check_output(["upower", "-i", line]).decode("utf-8")
+            info_out = _run_cmd(["upower", "-i", line])
             
             model = None
             dev_type = "unknown"
@@ -60,14 +68,14 @@ def get_upower_devices():
 def get_bluetooth_devices():
     devices = []
     try:
-        out = subprocess.check_output(["bluetoothctl", "devices"]).decode("utf-8")
+        out = _run_cmd(["bluetoothctl", "devices"])
         for line in out.strip().split("\n"):
             m = re.match(r"Device\s+([0-9A-Fa-f:]+)\s+(.*)", line)
             if m:
                 mac = m.group(1)
                 name = m.group(2)
                 
-                info_out = subprocess.check_output(["bluetoothctl", "info", mac]).decode("utf-8")
+                info_out = _run_cmd(["bluetoothctl", "info", mac])
                 connected = "Connected: yes" in info_out
                 
                 battery = None
@@ -137,8 +145,9 @@ def get_usb_devices():
 
 def get_kdeconnect_devices():
     devices = []
+    qdbus_bin = shutil.which("qdbus6") or shutil.which("qdbus")
     try:
-        out = subprocess.check_output(["kdeconnect-cli", "-l", "--id-name-only"]).decode("utf-8")
+        out = _run_cmd(["kdeconnect-cli", "-l", "--id-name-only"])
         for line in out.strip().split("\n"):
             line = line.strip()
             if not line:
@@ -150,44 +159,45 @@ def get_kdeconnect_devices():
             dev_id, dev_name = parts[0], parts[1]
             
             connected = False
-            try:
-                reach_out = subprocess.check_output([
-                    "qdbus", "org.kde.kdeconnect", 
-                    f"/modules/kdeconnect/devices/{dev_id}", 
-                    "org.kde.kdeconnect.device.isReachable"
-                ]).decode("utf-8").strip()
-                connected = reach_out == "true"
-            except Exception:
-                pass
+            if qdbus_bin:
+                try:
+                    reach_out = _run_cmd([
+                        qdbus_bin, "org.kde.kdeconnect",
+                        f"/modules/kdeconnect/devices/{dev_id}",
+                        "org.kde.kdeconnect.device.isReachable"
+                    ]).strip()
+                    connected = reach_out == "true"
+                except Exception:
+                    pass
                 
             battery = None
             charging = False
             dev_type = "phone"
             
-            if connected:
+            if connected and qdbus_bin:
                 try:
-                    charge_out = subprocess.check_output([
-                        "qdbus", "org.kde.kdeconnect", 
-                        f"/modules/kdeconnect/devices/{dev_id}/battery", 
+                    charge_out = _run_cmd([
+                        qdbus_bin, "org.kde.kdeconnect",
+                        f"/modules/kdeconnect/devices/{dev_id}/battery",
                         "org.kde.kdeconnect.device.battery.charge"
-                    ]).decode("utf-8").strip()
+                    ]).strip()
                     battery = int(charge_out)
                     
-                    charge_state = subprocess.check_output([
-                        "qdbus", "org.kde.kdeconnect", 
-                        f"/modules/kdeconnect/devices/{dev_id}/battery", 
+                    charge_state = _run_cmd([
+                        qdbus_bin, "org.kde.kdeconnect",
+                        f"/modules/kdeconnect/devices/{dev_id}/battery",
                         "org.kde.kdeconnect.device.battery.isCharging"
-                    ]).decode("utf-8").strip()
+                    ]).strip()
                     charging = charge_state == "true"
                 except Exception:
                     pass
                 
                 try:
-                    type_out = subprocess.check_output([
-                        "qdbus", "org.kde.kdeconnect", 
-                        f"/modules/kdeconnect/devices/{dev_id}", 
+                    type_out = _run_cmd([
+                        qdbus_bin, "org.kde.kdeconnect",
+                        f"/modules/kdeconnect/devices/{dev_id}",
                         "org.kde.kdeconnect.device.type"
-                    ]).decode("utf-8").strip()
+                    ]).strip()
                     if type_out:
                         dev_type = type_out
                 except Exception:

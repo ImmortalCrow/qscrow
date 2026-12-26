@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs
 import qs.modules.common
 
 /**
@@ -24,6 +25,7 @@ Singleton {
 
     property bool connecting: false
     property bool active: false
+    onActiveChanged: GlobalStates.phoneCameraRunning = root.active
     property int sessionPid: 0
     property int startedAt: 0
     property string lastError: ""

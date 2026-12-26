@@ -29,8 +29,25 @@ Item {
         GlobalStates.diSessionOpen = false
     }
 
+    focus: true
     onVisibleChanged: if (visible) diSessionRoot.forceActiveFocus()
     Component.onCompleted: if (diSessionRoot.visible) diSessionRoot.forceActiveFocus()
+
+    Keys.onPressed: (event) => {
+        if (event.key === Qt.Key_Left || event.key === Qt.Key_H) {
+            diSessionRoot.focusedIndex = (diSessionRoot.focusedIndex - 1 + diSessionRoot.actions.length) % diSessionRoot.actions.length
+            event.accepted = true
+        } else if (event.key === Qt.Key_Right || event.key === Qt.Key_L || event.key === Qt.Key_Tab) {
+            diSessionRoot.focusedIndex = (diSessionRoot.focusedIndex + 1) % diSessionRoot.actions.length
+            event.accepted = true
+        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+            diSessionRoot.confirmCurrent()
+            event.accepted = true
+        } else if (event.key === Qt.Key_Escape) {
+            diSessionRoot.close()
+            event.accepted = true
+        }
+    }
 
     RowLayout {
         anchors.centerIn: parent

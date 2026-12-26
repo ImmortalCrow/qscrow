@@ -1,4 +1,4 @@
-#!/usr/bin/env -S bash -c 'source "${ILLOGICAL_IMPULSE_VIRTUAL_ENV/#\~/$HOME}/bin/activate" && exec python -E "$0" "$@"'
+#!/usr/bin/env python3
 import argparse
 import os
 import re
@@ -17,8 +17,8 @@ BOOL_KEYS = {
     "input:touchpad:natural_scroll",
     "input:touchpad:disable_while_typing",
     "input:touchpad:clickfinger_behavior",
-    "input:touchpad:tap-to-click",
-    "input:touchpad:tap-and-drag",
+    "input:touchpad:tap_to_click",
+    "input:touchpad:tap_and_drag",
     "input:touchpad:middle_button_emulation",
     "misc:focus_on_activate",
     "misc:disable_hyprland_logo",
@@ -92,9 +92,20 @@ hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = 4, bezier =
 }
 
 
+def escape_lua_string(value):
+    return (
+        str(value)
+        .replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+    )
+
+
 def to_lua_value(key, value):
-    if key in BOOL_KEYS:
-        return "false" if value == "0" else "true"
+    norm_key = key.replace("-", "_")
+    if norm_key in BOOL_KEYS:
+        return "false" if str(value).lower() in ("0", "false") else "true"
     try:
         return str(int(value))
     except ValueError:
@@ -103,7 +114,7 @@ def to_lua_value(key, value):
         return str(float(value))
     except ValueError:
         pass
-    return f'"{value}"'
+    return f'"{escape_lua_string(value)}"'
 
 
 def to_lua_line(key, value):
@@ -190,12 +201,37 @@ hl.bind("ALT + SHIFT + Tab", hl.dsp.global("quickshell:windowSwitcherPrev"), {{ 
 hl.bind("CTRL + ALT + Tab", hl.dsp.global("quickshell:windowSwitcherLock"), {{ description = "Window: Pin window switcher" }})
 hl.bind("ALT + Alt_L", hl.dsp.global("quickshell:windowSwitcherCommit"), {{ release = true, transparent = true }}) -- [hidden]
 hl.bind("ALT + Alt_R", hl.dsp.global("quickshell:windowSwitcherCommit"), {{ release = true, transparent = true }}) -- [hidden]
+{WINDOW_SWITCHER_END}
+"""
+
+UTILITY_BINDS_START = "-- >>> qscrow utility binds"
+UTILITY_BINDS_END = "-- <<< qscrow utility binds"
+UTILITY_BINDS_BLOCK = f"""{UTILITY_BINDS_START}
 --##! Utilities
 hl.bind("SUPER + SHIFT + V", hl.dsp.global("quickshell:advancedPaste"), {{ description = "Utilities: Advanced Paste" }})
 hl.bind("SUPER + SHIFT + U", hl.dsp.global("quickshell:screenRuler"), {{ description = "Utilities: Screen Ruler" }})
 hl.bind("SUPER + ALT + U", hl.dsp.global("quickshell:findMouse"), {{ description = "Utilities: Find My Mouse" }})
-{WINDOW_SWITCHER_END}
+hl.bind("SUPER + CTRL + U", hl.dsp.global("quickshell:mouseClickRipple:toggle"), {{ description = "Utilities: Toggle Mouse Click Ripple" }})
+hl.bind("mouse:272", hl.dsp.global("quickshell:mouseClickRipple:left"), {{ non_consuming = true }}) -- [hidden]
+hl.bind("mouse:273", hl.dsp.global("quickshell:mouseClickRipple:right"), {{ non_consuming = true }}) -- [hidden]
+{UTILITY_BINDS_END}
 """
+
+
+def _strip_block(lines, start_marker, end_marker):
+    out = []
+    in_block = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped == start_marker:
+            in_block = True
+            continue
+        if in_block:
+            if stripped == end_marker:
+                in_block = False
+            continue
+        out.append(line)
+    return out
 
 
 def set_window_switcher_binds(file_path, enabled):
@@ -205,23 +241,15 @@ def set_window_switcher_binds(file_path, enabled):
     except FileNotFoundError:
         lines = []
 
-    new_lines = []
-    in_block = False
-    for line in lines:
-        stripped = line.strip()
-        if stripped == WINDOW_SWITCHER_START:
-            in_block = True
-            continue
-        if in_block:
-            if stripped == WINDOW_SWITCHER_END:
-                in_block = False
-            continue
-        new_lines.append(line)
+    new_lines = _strip_block(lines, WINDOW_SWITCHER_START, WINDOW_SWITCHER_END)
+    new_lines = _strip_block(new_lines, UTILITY_BINDS_START, UTILITY_BINDS_END)
 
+    if new_lines and not new_lines[-1].endswith("\n"):
+        new_lines[-1] += "\n"
     if enabled:
-        if new_lines and not new_lines[-1].endswith("\n"):
-            new_lines[-1] += "\n"
         new_lines.append(WINDOW_SWITCHER_BLOCK)
+    # Keep utility binds (Advanced Paste, Screen Ruler, Find My Mouse) active regardless of Window Switcher toggle.
+    new_lines.append(UTILITY_BINDS_BLOCK)
 
     write_atomic(file_path, "".join(new_lines))
     print(f"Window switcher binds {'enabled' if enabled else 'disabled'} -> {file_path}")

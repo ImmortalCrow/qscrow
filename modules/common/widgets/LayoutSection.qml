@@ -55,6 +55,27 @@ ContentSubsection {
         root.draggedSlot = slots[draggedIndex] ?? null
     }
 
+    function finishDragReorder(fromIndex, toIndex, sceneBefore) {
+        root.reflowAnimate = false
+        root.liveReflow = false
+        Qt.callLater(() => { root.reflowAnimate = true })
+        dropIndicator.visible = false
+        dropIndicator.targetIndex = -1
+
+        if (toIndex === fromIndex) {
+            itemRepeater.itemAt(fromIndex)?.startSettle(sceneBefore)
+            return
+        }
+
+        let list = root.layout.slice()
+        const item = list.splice(fromIndex, 1)[0]
+        list.splice(toIndex, 0, item)
+        root.onUpdate(list)
+        Qt.callLater(() => {
+            itemRepeater.itemAt(toIndex)?.startSettle(sceneBefore)
+        })
+    }
+
     title: sectionTitle
     Layout.fillWidth: true
     Layout.leftMargin: 8
@@ -183,15 +204,15 @@ ContentSubsection {
                                     return
                                 }
 
-                                root.reflowAnimate = false
-                                root.liveReflow = false
-                                Qt.callLater(() => { root.reflowAnimate = true })
-                                dropIndicator.visible = false
-                                dropIndicator.targetIndex = -1
                                 const dragX = dragHandler.centroid.scenePosition.x
                                 const dragY = dragHandler.centroid.scenePosition.y
                                 const newIndex = findNewIndex(dragX, dragY)
                                 if (newIndex === index) {
+                                    root.reflowAnimate = false
+                                    root.liveReflow = false
+                                    Qt.callLater(() => { if (root) root.reflowAnimate = true })
+                                    dropIndicator.visible = false
+                                    dropIndicator.targetIndex = -1
                                     settleAnim.restart()
                                     return
                                 }
@@ -199,11 +220,7 @@ ContentSubsection {
                                 const sceneBefore = chip.mapToItem(null, 0, 0)
                                 chip.dragOffsetX = 0
                                 chip.dragOffsetY = 0
-                                let list = root.layout.slice()
-                                const item = list.splice(index, 1)[0]
-                                list.splice(newIndex, 0, item)
-                                root.onUpdate(list)
-                                itemRepeater.itemAt(newIndex)?.startSettle(sceneBefore)
+                                root.finishDragReorder(index, newIndex, sceneBefore)
                             }
 
                             onCentroidChanged: {

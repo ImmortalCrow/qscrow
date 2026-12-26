@@ -86,6 +86,7 @@ Scope {
                     ? Config.options.bar.frameThickness
                     : (Config.options.bar.cornerStyle === 4 || Config.options.bar.cornerStyle === 5 || Config.options.bar.cornerStyle === 6) ? normalExclusiveZone + 4 : normalExclusiveZone
                 WlrLayershell.namespace: "quickshell:bar"
+                WlrLayershell.keyboardFocus: GlobalStates.diSessionOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
                 // Overlay layer only while special workspace sits on top of a fullscreen window on this monitor,
                 // else Top layer so fullscreen apps cover the bar as normal (Hyprland buries Top layer under fullscreen+special).
                 WlrLayershell.layer: (monitorHasFullscreen && monitorHasSpecialOpen) || barContent.notificationBubbles.active ? WlrLayer.Overlay : WlrLayer.Top
@@ -131,8 +132,10 @@ Scope {
 
                 margins {
                     top: Config.options.bar.cornerStyle === 3 ? 5 : 0
-                    right: (Config.options.interactions.deadPixelWorkaround.enable && barRoot.anchors.right) * -1
-                    bottom: (Config.options.interactions.deadPixelWorkaround.enable && barRoot.anchors.bottom) * -1 || Config.options.bar.cornerStyle === 3 ? 5 : 0
+                    right: (Config.options.interactions.deadPixelWorkaround.enable && barRoot.anchors.right) ? -1 : 0
+                    bottom: (Config.options.interactions.deadPixelWorkaround.enable && barRoot.anchors.bottom)
+                        ? -1
+                        : (Config.options.bar.cornerStyle === 3 ? 5 : 0)
                 }
 
                 // Include in focus grab

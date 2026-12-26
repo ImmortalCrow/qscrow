@@ -11,9 +11,16 @@ RECORDING_DIR="$(resolve_recording_dir "$CUSTOM_PATH")"
 set_recording_state() {
     local state=$1
     local start="${2:-0}"
-    local STATE_FILE="$HOME/.local/state/quickshell/states.json"
-    local tmp=$(mktemp)
-    jq ".record.enable = $state | .record.start = $start" "$STATE_FILE" > "$tmp" && mv "$tmp" "$STATE_FILE"
+    local STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell"
+    local STATE_FILE="$STATE_DIR/states.json"
+    [[ -f "$STATE_FILE" ]] || return 0
+    local tmp
+    tmp=$(mktemp "$STATE_DIR/.states.json.XXXXXX") || return 0
+    if jq ".record.enable = $state | .record.start = $start" "$STATE_FILE" > "$tmp" 2>/dev/null; then
+        mv -f "$tmp" "$STATE_FILE"
+    else
+        rm -f "$tmp"
+    fi
 }
 
 getdate() {
@@ -181,9 +188,13 @@ for ((i=0;i<${#ARGS[@]};i++)); do
     fi
 done
 
-if pgrep wf-recorder > /dev/null; then
-    pkill wf-recorder &
-    set_recording_state false
+if pgrep -x wf-recorder > /dev/null; then
+    pkill -INT -x wf-recorder || pkill -x wf-recorder || true
+    # Wait briefly for primary record.sh to finalize state; only clear if it died without clearing.
+    sleep 0.4
+    if ! pgrep -x wf-recorder > /dev/null; then
+        set_recording_state false 0
+    fi
 else
     if [[ $FULLSCREEN_FLAG -eq 0 ]]; then
         if [[ -n "$MANUAL_REGION" ]]; then

@@ -14,7 +14,7 @@ import Quickshell.Wayland
 Scope {
     id: root
 
-    readonly property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name)
+    readonly property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
 
     Loader {
         id: pickerLoader
