@@ -216,6 +216,55 @@ hl.bind("mouse:273", hl.dsp.global("quickshell:mouseClickRipple:right"), {{ non_
 {UTILITY_BINDS_END}
 """
 
+LAYER_RULES_START = "-- >>> qscrow layer rules"
+LAYER_RULES_END = "-- <<< qscrow layer rules"
+LAYER_RULES_BLOCK = f"""{LAYER_RULES_START}
+hl.layer_rule({{ match = {{ namespace = "quickshell:winterSnow" }}, blur = false, no_anim = true }})
+hl.layer_rule({{ match = {{ namespace = "quickshell:mouseClickRipple" }}, blur = false, no_anim = true }})
+hl.layer_rule({{ match = {{ namespace = "quickshell:findMouse" }}, blur = false, no_anim = true }})
+hl.layer_rule({{ match = {{ namespace = "quickshell:screenRuler" }}, blur = false, no_anim = true }})
+hl.layer_rule({{ match = {{ namespace = "quickshell:screenshotEditor" }}, blur = false, no_anim = true }})
+hl.layer_rule({{ match = {{ namespace = "quickshell:notificationBubble" }}, blur = false, no_anim = true }})
+hl.layer_rule({{ match = {{ namespace = "quickshell:accentPicker" }}, blur = false, no_anim = true }})
+hl.layer_rule({{ match = {{ namespace = "quickshell:advancedPaste" }}, blur = false, no_anim = true }})
+hl.layer_rule({{ match = {{ namespace = "quickshell:windowSwitcher" }}, blur = false }})
+{LAYER_RULES_END}
+"""
+
+ACCENT_PICKER_START = "-- >>> qscrow accentPicker binds"
+ACCENT_PICKER_END = "-- <<< qscrow accentPicker binds"
+_ACCENT_LETTERS = "abcdefghijklmnopqrstuvwxyz"
+_ACCENT_BIND_LINES = "\n".join(
+    f'    hl.bind("{ch}", hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call accent key {ch} 0"))\n'
+    f'    hl.bind("SHIFT + {ch}", hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call accent key {ch} 1"))'
+    for ch in _ACCENT_LETTERS
+)
+ACCENT_PICKER_BLOCK = f"""{ACCENT_PICKER_START}
+--##! Utilities
+hl.bind("SUPER + CTRL + A", function()
+    hl.dispatch(hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call accent open"))
+    hl.dispatch(hl.dsp.submap("qscrow-accent"))
+end, {{ description = "Utilities: Quick Accent Picker" }})
+hl.define_submap("qscrow-accent", function()
+{_ACCENT_BIND_LINES}
+    hl.bind("Left", hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call accent prev"))
+    hl.bind("Right", hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call accent next"))
+    hl.bind("Return", function()
+        hl.dispatch(hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call accent commit"))
+        hl.dispatch(hl.dsp.submap("reset"))
+    end)
+    hl.bind("Space", function()
+        hl.dispatch(hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call accent commit"))
+        hl.dispatch(hl.dsp.submap("reset"))
+    end)
+    hl.bind("Escape", function()
+        hl.dispatch(hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call accent cancel"))
+        hl.dispatch(hl.dsp.submap("reset"))
+    end)
+end)
+{ACCENT_PICKER_END}
+"""
+
 
 def _strip_block(lines, start_marker, end_marker):
     out = []
@@ -242,16 +291,52 @@ def set_window_switcher_binds(file_path, enabled):
 
     new_lines = _strip_block(lines, WINDOW_SWITCHER_START, WINDOW_SWITCHER_END)
     new_lines = _strip_block(new_lines, UTILITY_BINDS_START, UTILITY_BINDS_END)
+    new_lines = _strip_block(new_lines, LAYER_RULES_START, LAYER_RULES_END)
 
     if new_lines and not new_lines[-1].endswith("\n"):
         new_lines[-1] += "\n"
     if enabled:
         new_lines.append(WINDOW_SWITCHER_BLOCK)
-    # Keep utility binds (Advanced Paste, Screen Ruler, Find My Mouse) active regardless of Window Switcher toggle.
+    # Keep utility binds and layer rules active regardless of Window Switcher toggle.
     new_lines.append(UTILITY_BINDS_BLOCK)
+    new_lines.append(LAYER_RULES_BLOCK)
 
     write_atomic(file_path, "".join(new_lines))
     print(f"Window switcher binds {'enabled' if enabled else 'disabled'} -> {file_path}")
+
+
+def set_layer_rules(file_path, enabled):
+    try:
+        with open(file_path) as f:
+            lines = f.readlines()
+    except FileNotFoundError:
+        lines = []
+
+    new_lines = _strip_block(lines, LAYER_RULES_START, LAYER_RULES_END)
+    if new_lines and not new_lines[-1].endswith("\n"):
+        new_lines[-1] += "\n"
+    if enabled:
+        new_lines.append(LAYER_RULES_BLOCK)
+
+    write_atomic(file_path, "".join(new_lines))
+    print(f"Layer rules {'enabled' if enabled else 'disabled'} -> {file_path}")
+
+
+def set_accent_picker_binds(file_path, enabled):
+    try:
+        with open(file_path) as f:
+            lines = f.readlines()
+    except FileNotFoundError:
+        lines = []
+
+    new_lines = _strip_block(lines, ACCENT_PICKER_START, ACCENT_PICKER_END)
+    if new_lines and not new_lines[-1].endswith("\n"):
+        new_lines[-1] += "\n"
+    if enabled:
+        new_lines.append(ACCENT_PICKER_BLOCK)
+
+    write_atomic(file_path, "".join(new_lines))
+    print(f"Accent picker binds {'enabled' if enabled else 'disabled'} -> {file_path}")
 
 
 def save_preset(anim_file, preset_name):
@@ -271,6 +356,8 @@ if __name__ == "__main__":
     p.add_argument("--anim-preset", metavar="PRESET")
     p.add_argument("--anim-file", default="~/.config/hypr/hyprland/shellOverrides/animations.lua")
     p.add_argument("--window-switcher-binds", choices=["on", "off"])
+    p.add_argument("--layer-rules", choices=["on", "off"])
+    p.add_argument("--accent-picker-binds", choices=["on", "off"])
     args = p.parse_args()
 
     if args.anim_preset:
@@ -278,6 +365,12 @@ if __name__ == "__main__":
 
     if args.window_switcher_binds:
         set_window_switcher_binds(os.path.expanduser(args.file), args.window_switcher_binds == "on")
+
+    if args.layer_rules:
+        set_layer_rules(os.path.expanduser(args.file), args.layer_rules == "on")
+
+    if args.accent_picker_binds:
+        set_accent_picker_binds(os.path.expanduser(args.file), args.accent_picker_binds == "on")
 
     raw_sets   = args.set or []
     reset_keys = args.reset or []
@@ -290,5 +383,5 @@ if __name__ == "__main__":
 
     if set_pairs or reset_keys:
         edit_lua(os.path.expanduser(args.file), set_pairs, reset_keys)
-    elif not args.anim_preset and not args.window_switcher_binds:
-        print("Error: specify --set, --reset, --anim-preset, or --window-switcher-binds")
+    elif not args.anim_preset and not args.window_switcher_binds and not args.layer_rules and not args.accent_picker_binds:
+        print("Error: specify --set, --reset, --anim-preset, --window-switcher-binds, --layer-rules, or --accent-picker-binds")

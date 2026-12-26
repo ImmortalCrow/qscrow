@@ -115,8 +115,32 @@ Singleton {
         ])
     }
 
+    function applyAccentPickerBinds(shouldReload = false) {
+        if (WM.compositor !== "hyprland" || !Config.ready) return
+        const enabled = Config.options?.accentPicker?.enable ?? false
+        if (shouldReload) {
+            Quickshell.execDetached([
+                "bash", "-c",
+                'python3 "$1" --file "$2" --accent-picker-binds "$3" && hyprctl reload',
+                "qscrow-accent-binds",
+                root.configuratorScriptPath,
+                root.shellOverridesPath,
+                enabled ? "on" : "off"
+            ])
+        } else {
+            Quickshell.execDetached([
+                "python3", root.configuratorScriptPath,
+                "--file", root.shellOverridesPath,
+                "--accent-picker-binds", enabled ? "on" : "off"
+            ])
+        }
+    }
+
     Component.onCompleted: {
-        if (Config.ready) root.applyWindowSwitcherBinds()
+        if (Config.ready) {
+            root.applyWindowSwitcherBinds()
+            root.applyAccentPickerBinds()
+        }
     }
 
     // The palette can be loaded before the config, in which case the first
@@ -127,7 +151,15 @@ Singleton {
             if (Config.ready) {
                 root.applyBorderColors()
                 root.applyWindowSwitcherBinds()
+                root.applyAccentPickerBinds()
             }
+        }
+    }
+
+    Connections {
+        target: Config.options.accentPicker
+        function onEnableChanged() {
+            root.applyAccentPickerBinds(true)
         }
     }
 

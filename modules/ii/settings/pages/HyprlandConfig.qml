@@ -1085,6 +1085,18 @@ ContentPage {
                             { displayName: Translation.tr("Auto"), icon: "auto_mode", value: 2 }
                         ]
                     }
+                    ConfigSwitch {
+                        buttonIcon: "spellcheck"
+                        text: Translation.tr("Quick Accent Picker (Super+Ctrl+A)")
+                        checked: Config.options.accentPicker.enable
+                        onCheckedChanged: {
+                            if (checked === Config.options.accentPicker.enable) return
+                            Config.options.accentPicker.enable = checked
+                        }
+                        StyledToolTip {
+                            text: Translation.tr("Enable Hyprland submap for Quick Accent Picker (requires wtype). Press Super+Ctrl+A, tap a letter, pick with Left/Right, Enter to type, Esc to cancel.")
+                        }
+                    }
             }
         }
 

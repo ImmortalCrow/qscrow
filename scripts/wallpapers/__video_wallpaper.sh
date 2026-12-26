@@ -21,6 +21,9 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # cache between the quickshell config and this custom dir — a file built by
 # a preview would then be encoded again on the next apply.
 PROXY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/custom/scripts/mpvpaper_proxies"
+# Cap the proxy cache (in MiB) with LRU eviction so previewing/applying dozens
+# of 4K clips never grows unbounded over time. Override via MPVPAPER_PROXY_MAX_MB.
+PROXY_MAX_MB="${MPVPAPER_PROXY_MAX_MB:-3072}"
 # ONE set of pidfiles and ONE log for every copy of this script. There are
 # always two: the checkout's copy (shell previews start it) and the deployed
 # copy (switchwall starts it). Each used to keep its pidfiles beside itself, so
@@ -274,6 +277,40 @@ encode_proxy() {
     return 1
 }
 
+# Touch a proxy on use and evict the oldest unused proxy files whenever
+# PROXY_DIR exceeds PROXY_MAX_MB (0 disables eviction). Never deletes the
+# active file passed in $1.
+prune_proxy_cache() {
+    local keep="${1:-}" max_mb="${PROXY_MAX_MB:-3072}"
+    case "$max_mb" in ''|*[!0-9]*) return 0 ;; esac
+    [ "$max_mb" -gt 0 ] || return 0
+    [ -d "$PROXY_DIR" ] || return 0
+    local max_bytes=$(( max_mb * 1024 * 1024 ))
+    local total=0 f sz
+    local -a entries=()
+    while IFS= read -r line; do
+        [ -n "$line" ] && entries+=("$line")
+    done < <(find "$PROXY_DIR" -maxdepth 1 -type f -name '*.mp4' ! -name '*.part.mp4' -printf '%T@ %s %p\n' 2>/dev/null | sort -n)
+    for line in "${entries[@]}"; do
+        sz="${line#* }"
+        sz="${sz%% *}"
+        total=$(( total + sz ))
+    done
+    [ "$total" -le "$max_bytes" ] && return 0
+    for line in "${entries[@]}"; do
+        [ "$total" -le "$max_bytes" ] && break
+        sz="${line#* }"
+        sz="${sz%% *}"
+        f="${line#* }"
+        f="${f#* }"
+        [ -n "$keep" ] && [ "$f" = "$keep" ] && continue
+        if rm -f -- "$f" "${f}.lock" 2>/dev/null; then
+            total=$(( total - sz ))
+            log "evicted old proxy $(basename "$f") (LRU cap ${max_mb} MiB)"
+        fi
+    done
+}
+
 # Prints the file that should be handed to mpvpaper.
 #
 # $2 = "strict" turns a failed proxy build into an error instead of falling
@@ -294,12 +331,16 @@ resolve_playfile() {
     find "$PROXY_DIR" -maxdepth 1 -name '*.part.mp4' -mmin +1440 -delete 2>/dev/null || true
     proxy="$(proxy_path_for "$src")"
     if [ -s "$proxy" ]; then
+        touch "$proxy" 2>/dev/null || true
+        prune_proxy_cache "$proxy"
         log "using cached proxy $proxy"
         printf '%s\n' "$proxy"
         return 0
     fi
     log "encoding proxy $proxy ..."
     if encode_proxy "$src" "$proxy" && [ -s "$proxy" ]; then
+        touch "$proxy" 2>/dev/null || true
+        prune_proxy_cache "$proxy"
         printf '%s\n' "$proxy"
         return 0
     fi

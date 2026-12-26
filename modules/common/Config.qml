@@ -1199,6 +1199,10 @@ Singleton {
                 property bool enable: true
             }
 
+            property JsonObject accentPicker: JsonObject {
+                property bool enable: false
+            }
+
             property JsonObject regionSelector: JsonObject {
                 property JsonObject targetRegions: JsonObject {
                     property bool windows: true

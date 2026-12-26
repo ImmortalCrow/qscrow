@@ -640,12 +640,47 @@ class Net:
             fields = line.split()
             if len(fields) < 8 or fields[1] != "00000000":
                 continue
-            metric = int(fields[6])
+            try:
+                metric = int(fields[6])
+            except ValueError:
+                continue
             if best is None or metric < best[0]:
                 best = (metric, fields[0], fields[2])
-        if best is None:
+        if best is not None:
+            return best[1], socket.inet_ntoa(struct.pack("<L", int(best[2], 16)))
+
+        # IPv6-only fallback via /proc/net/ipv6_route
+        best6 = None
+        for line in (read("/proc/net/ipv6_route", "") or "").splitlines():
+            fields = line.split()
+            if len(fields) < 10:
+                continue
+            dest, prefix, next_hop, metric_hex, flags_hex, iface = (
+                fields[0], fields[1], fields[4], fields[5], fields[8], fields[9]
+            )
+            if dest != "0" * 32 or prefix != "00" or iface == "lo":
+                continue
+            try:
+                flags = int(flags_hex, 16)
+                metric = int(metric_hex, 16)
+            except ValueError:
+                continue
+            if (flags & 1) == 0:  # RTF_UP
+                continue
+            if best6 is None or metric < best6[0]:
+                best6 = (metric, iface, next_hop)
+        if best6 is None:
             return None, None
-        return best[1], socket.inet_ntoa(struct.pack("<L", int(best[2], 16)))
+        iface, next_hop = best6[1], best6[2]
+        if len(next_hop) == 32 and next_hop != "0" * 32:
+            try:
+                gw = socket.inet_ntop(socket.AF_INET6, bytes.fromhex(next_hop))
+                if gw.lower().startswith("fe80:"):
+                    gw = f"{gw}%{iface}"
+                return iface, gw
+            except ValueError:
+                pass
+        return iface, None
 
     def counters(self, iface):
         for line in (read("/proc/net/dev", "") or "").splitlines():
