@@ -213,6 +213,7 @@ bind = Super, Escape, global, quickshell:settingsToggle
 
 - **[@pctrade](https://github.com/pctrade)** — `qscrow` のベースとなった illogical-impulse フォーク [end4-pC](https://github.com/pctrade/end4-pC) を作成 🙌
 - **[@end-4](https://github.com/end-4)** — オリジナルの [dots-hyprland](https://github.com/end-4/dots-hyprland) / illogical-impulse シェルを作成。この dotfiles プロジェクトはまさに傑作です 🫡
+- **[@rusnakdima](https://github.com/rusnakdima)** — 多くの機能や改善の参考となった自身の [end4-pC](https://github.com/rusnakdima/end4-pC) フォークを公開 ✨
 - **[@P3DROVFX](https://github.com/P3DROVFX)** — スマートフォン連携機能の参考にした [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx) を公開 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — 天気ウィジェットの実現に必要な天気 API 連携を提供 🙌
 - **[@StarS2112](https://github.com/StarS2112)** — `end4-pC` を紹介 🙌

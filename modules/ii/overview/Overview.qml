@@ -62,7 +62,7 @@ Scope {
                     GlobalFocusGrab.dismiss();
                 } else {
                     if (!overviewScope.dontAutoCancelSearch) {
-                        searchWidget.cancelSearch();
+                        searchWidget.restoreSearch();
                     }
                     GlobalFocusGrab.addDismissable(panelWindow);
                 }
@@ -149,7 +149,7 @@ Scope {
                     id: defaultComponent
                     OverviewWidget {
                         screen: panelWindow.screen
-                        visible: (panelWindow.searchingText == "")
+                        visible: !searchWidget.showResults
                     }
                 }
 
@@ -158,7 +158,7 @@ Scope {
                     NiriOverview {
                         screen: panelWindow.screen
                         panelWindow: panelWindow
-                        visible: (panelWindow.searchingText == "")
+                        visible: !searchWidget.showResults
                     }
                 }
             }

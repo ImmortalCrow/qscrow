@@ -95,7 +95,20 @@ Singleton {
         return str.toLowerCase().replace(/_/g, "-");
     }
 
+    // Plain JS object: mutating it in place does not invalidate the
+    // overview/dock bindings that call guessIcon on every window event.
+    property var iconGuessCache: ({})
+
     function guessIcon(str) {
+        if (!str || str.length == 0) return "image-missing";
+        if (Object.prototype.hasOwnProperty.call(root.iconGuessCache, str))
+            return root.iconGuessCache[str];
+        const icon = root.guessIconUncached(str);
+        root.iconGuessCache[str] = icon;
+        return icon;
+    }
+
+    function guessIconUncached(str) {
         if (!str || str.length == 0) return "image-missing";
 
         // Quickshell's desktop entry lookup

@@ -20,12 +20,26 @@ Item { // Wrapper
     readonly property int typingResultLimit: 15 // Should be enough to cover the whole view
 
     property string searchingText: LauncherSearch.query
+    readonly property bool isEmojiMode: LauncherSearch.emojiTabActive
+        || LauncherSearch.hasPrefix(root.searchingText, Config.options.search.prefix.emojis)
     property bool showResults: searchingText != ""
+        || LauncherSearch.activeCategory === "media"
+        || LauncherSearch.settingsTabActive
+        || LauncherSearch.emojiTabActive
+        || LauncherSearch.clipboardTabActive
+    // The engine debounces the query and the list debounces the model, so the
+    // empty row waits for both: otherwise it flashes on every keystroke.
+    readonly property bool resultsSettled: LauncherSearch.resultQuery === LauncherSearch.query
+        && !debounceTimer.running
     implicitWidth: searchWidgetContent.implicitWidth + Appearance.sizes.elevationMargin * 2
     implicitHeight: searchWidgetContent.implicitHeight + searchBar.verticalPadding * 2 + Appearance.sizes.elevationMargin * 2
 
     property Item previewItem: null
-    property alias clipboardPopover: clipboardPopoverItem
+    property alias clipboardPopover: clipboardPopover
+    property alias searchBar: searchBar
+    property alias resultsView: appResults
+    property alias emptyState: emptyResults
+    property alias tabs: categoryTabs
     property real previewAnchorY: 0
     property real previewMinY: 8
     property real previewMaxBottom: 100000
@@ -33,7 +47,7 @@ Item { // Wrapper
         const winWidth = root.Window.width
         const rightEdge = searchWidgetContent.x + searchWidgetContent.width
         const sceneRight = root.mapToItem(null, rightEdge, 0).x
-        return sceneRight + clipboardPopoverItem.arrowSize + clipboardPopoverItem.maxContentWidth + 60 < winWidth
+        return sceneRight + clipboardPopover.arrowSize + clipboardPopover.maxContentWidth + 60 < winWidth
     }
 
     function updatePreviewAnchor() {
@@ -49,7 +63,7 @@ Item { // Wrapper
         interval: 120
         onTriggered: {
             root.updatePreviewAnchor()
-            clipboardPopoverItem.entry = root.previewItem?.entry ?? null
+            clipboardPopover.entry = root.previewItem?.entry ?? null
         }
     }
 
@@ -57,7 +71,7 @@ Item { // Wrapper
         const wantsPreview = selected && Config.options.search.clipboardPreviewPopup && (item.entry?.clipboard ?? false)
         if (wantsPreview) {
             root.previewItem = item
-            previewDelay.interval = clipboardPopoverItem.active ? 60 : 220
+            previewDelay.interval = clipboardPopover.active ? 60 : 220
             previewDelay.restart()
         } else if (root.previewItem === item) {
             previewDelay.stop()
@@ -70,13 +84,19 @@ Item { // Wrapper
         previewDelay.stop()
         previewCloseDelay.stop()
         root.previewItem = null
-        clipboardPopoverItem.reset()
+        clipboardPopover.reset()
     }
 
     Connections {
         target: GlobalStates
         function onOverviewOpenChanged() {
-            if (!GlobalStates.overviewOpen) root.resetPreview()
+            if (GlobalStates.overviewOpen) {
+                LauncherSearch.setTabbedSearchActive(true)
+            } else {
+                LauncherSearch.setTabbedSearchActive(false)
+                root.resetPreview()
+                LauncherSearch.resetCategory()
+            }
         }
     }
 
@@ -84,24 +104,39 @@ Item { // Wrapper
         id: previewCloseDelay
         interval: 220
         onTriggered: {
-            if (clipboardPopoverItem.hovered) return
+            if (clipboardPopover.hovered) return
             root.previewItem = null
-            clipboardPopoverItem.entry = null
+            clipboardPopover.entry = null
         }
     }
 
     Connections {
-        target: clipboardPopoverItem
+        target: clipboardPopover
         function onHoveredChanged() {
-            if (!clipboardPopoverItem.hovered && root.previewItem) previewCloseDelay.restart()
+            if (!clipboardPopover.hovered && root.previewItem) previewCloseDelay.restart()
         }
     }
 
     function focusFirstItem() {
-        appResults.currentIndex = 0;
+        root.focusField();
+    }
+
+    // The keyboard cursor moves through the result list; focus stays in the
+    // input so typing continues and Tab can keep applying highlighted rows.
+    function focusNextItem() {
+        if (appResults.count === 0)
+            return;
+        if (appResults.currentIndex < 0)
+            appResults.currentIndex = 0;
+        else
+            appResults.incrementCurrentIndex();
     }
 
     function focusSearchInput() {
+        root.focusField();
+    }
+
+    function focusField() {
         searchBar.forceFocus();
     }
 
@@ -109,10 +144,14 @@ Item { // Wrapper
         searchBar.animateWidth = false;
     }
 
-    function cancelSearch() {
-        searchBar.searchInput.text = ""; 
-        LauncherSearch.query = "";
+    // Reopening the launcher keeps the previous request in the field, fully
+    // selected: the next keystroke replaces it like in a text editor.
+    function restoreSearch() {
         searchBar.animateWidth = true;
+        searchBar.searchInput.text = LauncherSearch.query;
+        searchBar.forceFocus();
+        if (LauncherSearch.query.length > 0)
+            searchBar.searchInput.selectAll();
     }
 
     function setSearchingText(text) {
@@ -120,7 +159,82 @@ Item { // Wrapper
         LauncherSearch.query = text;
     }
 
+    // Tab fills the input with the option highlighted in the results list,
+    // like fish/kitty. Arrows move the highlight; Tab never cycles by itself.
+    function acceptHighlightedResult() {
+        const item = appResults.currentItem;
+        if (!root.showResults || !item || !item.itemName)
+            return false;
+        const nextText = LauncherSearch.acceptResultOption(item.itemName, item.itemIsDir);
+        searchBar.searchInput.text = nextText;
+        searchBar.searchInput.cursorPosition = nextText.length;
+        root.focusSearchInput();
+        return true;
+    }
+
+    // Enter activates the highlighted row rather than always the first one.
+    // The accepted() signal belongs to the TextField, not to the RowLayout
+    // wrapper -- connecting to the wrapper emitted the QML warning and the
+    // handler never ran.
+    Connections {
+        target: searchBar.searchInput
+        function onAccepted() {
+            if (!root.showResults) return;
+            if (root.isEmojiMode) {
+                const idx = emojiGrid.currentIndex >= 0 ? emojiGrid.currentIndex : 0;
+                const entry = resultModel.values[idx];
+                if (entry && entry.execute) {
+                    entry.execute();
+                    GlobalStates.overviewOpen = false;
+                }
+                return;
+            }
+            if (appResults.currentItem && appResults.currentItem.clicked)
+                appResults.currentItem.clicked();
+        }
+    }
+
+    function handleTab(shift, control) {
+        // Tab (and Shift+Tab / Ctrl+Tab) applies the highlighted option into
+        // the search field; it never cycles keyboard focus.
+        root.acceptHighlightedResult();
+    }
+
+    function handleArrowKey(key) {
+        if (key === Qt.Key_Left || key === Qt.Key_Right) {
+            categoryTabs.moveSelection(key === Qt.Key_Left ? -1 : 1);
+            return;
+        }
+        if (root.isEmojiMode) {
+            if (emojiGrid.count === 0) return;
+            if (key === Qt.Key_Down) emojiGrid.moveCurrentIndexDown();
+            else if (key === Qt.Key_Up) emojiGrid.moveCurrentIndexUp();
+            return;
+        }
+        if (appResults.count === 0)
+            return;
+        if (key === Qt.Key_Down) {
+            root.focusNextItem();
+        } else if (key === Qt.Key_Up && appResults.currentIndex > 0) {
+            appResults.decrementCurrentIndex();
+        }
+    }
+
     Keys.onPressed: event => {
+        if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+            root.handleTab(event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier),
+                           event.modifiers & Qt.ControlModifier);
+            event.accepted = true;
+            return;
+        }
+
+        if (event.key === Qt.Key_Left || event.key === Qt.Key_Right
+            || event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+            root.handleArrowKey(event.key);
+            event.accepted = true;
+            return;
+        }
+
         // Prevent Esc and Backspace from registering
         if (event.key === Qt.Key_Escape)
             return;
@@ -165,7 +279,6 @@ Item { // Wrapper
                 searchBar.searchInput.text = searchBar.searchInput.text.slice(0, searchBar.searchInput.cursorPosition) + event.text + searchBar.searchInput.text.slice(searchBar.searchInput.cursorPosition);
                 searchBar.searchInput.cursorPosition += 1;
                 event.accepted = true;
-                root.focusFirstItem();
             }
         }
     }
@@ -174,8 +287,14 @@ Item { // Wrapper
         target: searchWidgetContent
     }
 
+    DockContextMenu {
+        id: appContextMenu
+        anchorBelow: true
+        popupVertical: true
+    }
+
     ClipboardPopover {
-        id: clipboardPopoverItem
+        id: clipboardPopover
         z: 50
         pointLeft: root.previewOnRight
         anchorX: root.previewOnRight ? searchWidgetContent.x + searchWidgetContent.width + 2 : searchWidgetContent.x - 2
@@ -226,16 +345,42 @@ Item { // Wrapper
                 }
             }
 
-            SearchBar {
-                id: searchBar
-                property real verticalPadding: 4
+            Item {
+                id: searchBarWrapper
                 Layout.fillWidth: true
+                implicitWidth: searchBar.implicitWidth
                 Layout.leftMargin: 10
                 Layout.rightMargin: 4
-                Layout.topMargin: verticalPadding
-                Layout.bottomMargin: verticalPadding
-                Synchronizer on searchingText {
-                    property alias source: root.searchingText
+                implicitHeight: searchBar.implicitHeight + 8
+
+                SearchBar {
+                    id: searchBar
+                    property real verticalPadding: 4
+                    anchors.fill: parent
+                    onTabKey: (shift, control) => root.handleTab(shift, control)
+                    onArrowKey: key => root.handleArrowKey(key)
+                    Synchronizer on searchingText {
+                        property alias source: root.searchingText
+                    }
+                }
+            }
+
+            Item {
+                id: categoryTabsWrapper
+                Layout.fillWidth: true
+                Layout.leftMargin: 10
+                Layout.rightMargin: 10
+                implicitWidth: searchBar.implicitWidth - 20
+                Layout.topMargin: 2
+                Layout.bottomMargin: 4
+                visible: GlobalStates.overviewOpen
+                implicitHeight: categoryTabs.implicitHeight
+
+                CategoryTabs {
+                    id: categoryTabs
+                    anchors.centerIn: parent
+                    availableWidth: Math.max(260, searchBar.implicitWidth - 20)
+                    onActivated: root.focusSearchInput()
                 }
             }
 
@@ -247,21 +392,119 @@ Item { // Wrapper
                 color: Appearance.colors.colOutlineVariant
             }
 
-            ListView { // App results
-                id: appResults
-                visible: root.showResults
+            Item {
+                id: resultsWrapper
                 Layout.fillWidth: true
-                implicitHeight: Math.min(600, appResults.contentHeight + topMargin + bottomMargin)
+                implicitWidth: searchBar.implicitWidth
+                visible: root.showResults
+                implicitHeight: emptyResults.visible
+                    ? emptyResults.implicitHeight + appResults.topMargin + appResults.bottomMargin
+                    : root.isEmojiMode
+                        ? Math.min(228, Math.max(52, emojiGrid.contentHeight + 16))
+                        : Math.min(600, appResults.contentHeight + appResults.topMargin + appResults.bottomMargin)
+
+                ScriptModel {
+                    id: resultModel
+                    objectProp: "key"
+                }
+
+                Item {
+                    id: emptyResults
+                    anchors.fill: parent
+                    visible: root.showResults && resultModel.values.length === 0 && root.resultsSettled
+                    implicitHeight: emptyColumn.implicitHeight + 32
+
+                    Column {
+                        id: emptyColumn
+                        anchors.centerIn: parent
+                        spacing: 8
+                        MaterialSymbol {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            iconSize: 28
+                            text: "search_off"
+                            color: Appearance.colors.colOnSurfaceVariant
+                        }
+                        StyledText {
+                            text: Translation.tr("No results found")
+                            color: Appearance.colors.colOnSurfaceVariant
+                            font.pixelSize: Appearance.font.pixelSize.small
+                        }
+                    }
+                }
+
+                // Compact icon-only Emoji Grid (no text descriptions, dense rows)
+                GridView {
+                    id: emojiGrid
+                    anchors {
+                        fill: parent
+                        margins: 8
+                    }
+                    clip: true
+                    visible: root.isEmojiMode && resultModel.values.length > 0
+                    readonly property int cols: Math.max(8, Math.floor(width / 36))
+                    cellWidth: cols > 0 ? Math.floor(width / cols) : 36
+                    cellHeight: 36
+                    model: root.isEmojiMode ? resultModel : null
+
+                    TouchpadScrollArea { flickable: emojiGrid }
+
+                    delegate: Item {
+                        id: emojiTile
+                        required property var modelData
+                        required property int index
+                        width: emojiGrid.cellWidth
+                        height: emojiGrid.cellHeight
+                        readonly property bool selected: emojiGrid.currentIndex === index
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: Math.min(parent.width - 4, 32)
+                            height: 32
+                            radius: Appearance.rounding.small
+                            color: emojiTile.selected
+                                ? Appearance.colors.colPrimaryContainer
+                                : (emojiMouse.containsMouse ? Appearance.colors.colLayer2 : "transparent")
+
+                            StyledText {
+                                anchors.centerIn: parent
+                                text: emojiTile.modelData?.iconName ?? ""
+                                font.pixelSize: 20
+                            }
+                        }
+
+                        MouseArea {
+                            id: emojiMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onEntered: emojiGrid.currentIndex = emojiTile.index
+                            onClicked: {
+                                if (emojiTile.modelData?.execute)
+                                    emojiTile.modelData.execute();
+                                GlobalStates.overviewOpen = false;
+                            }
+                            StyledToolTip {
+                                visible: emojiMouse.containsMouse && (emojiTile.modelData?.name ?? "").length > 0
+                                text: emojiTile.modelData?.name ?? ""
+                            }
+                        }
+                    }
+                }
+
+                ListView { // App results
+                id: appResults
+                anchors.fill: parent
                 clip: true
+                visible: !root.isEmojiMode && appResults.count > 0
                 topMargin: 10
                 bottomMargin: 10
                 spacing: 2
-                KeyNavigation.up: searchBar
+                activeFocusOnTab: false
                 highlightMoveDuration: 100
 
                 onFocusChanged: {
-                    if (focus)
-                        appResults.currentIndex = 1;
+                    if (focus && appResults.currentIndex < 0)
+                        appResults.currentIndex = 0;
                 }
                 onContentYChanged: root.updatePreviewAnchor()
 
@@ -275,27 +518,34 @@ Item { // Wrapper
                     }
                 }
 
+                // A model replacement can leave currentIndex stale (or -1), so
+                // reselect the first row after every update to keep keyboard
+                // navigation anchored at the top of the fresh result list.
+                function resetSelection() {
+                    appResults.currentIndex = 0;
+                    emojiGrid.currentIndex = 0;
+                }
+
                 Timer {
                     id: debounceTimer
                     interval: root.typingDebounceInterval
                     onTriggered: {
-                        resultModel.values = LauncherSearch.results ?? [];
+                        resultModel.values = LauncherSearch.tabResults ?? [];
+                        appResults.resetSelection();
                     }
                 }
 
                 Connections {
                     target: LauncherSearch
-                    function onResultsChanged() {
-                        resultModel.values = LauncherSearch.results.slice(0, root.typingResultLimit);
-                        root.focusFirstItem();
+                    function onTabResultsChanged() {
+                        const list = LauncherSearch.tabResults ?? [];
+                        resultModel.values = root.isEmojiMode ? list : list.slice(0, root.typingResultLimit);
+                        appResults.resetSelection();
                         debounceTimer.restart();
                     }
                 }
 
-                model: ScriptModel {
-                    id: resultModel
-                    objectProp: "key"
-                }
+                model: root.isEmojiMode ? null : resultModel
 
                 delegate: SearchItem {
                     id: searchItem
@@ -304,22 +554,14 @@ Item { // Wrapper
                     anchors.left: parent?.left
                     anchors.right: parent?.right
                     entry: modelData
+                    contextMenu: appContextMenu
                     onSelectedChanged: root.setPreviewItem(searchItem, selected)
+                    onHoveredChanged: root.setPreviewItem(searchItem, searchItem.hovered)
                     Component.onDestruction: root.setPreviewItem(searchItem, false)
                     query: StringUtils.cleanOnePrefix(root.searchingText, [Config.options.search.prefix.action, Config.options.search.prefix.app, Config.options.search.prefix.clipboard, Config.options.search.prefix.emojis, Config.options.search.prefix.symbols, Config.options.search.prefix.math, Config.options.search.prefix.shellCommand, Config.options.search.prefix.webSearch])
 
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Tab) {
-                            if (LauncherSearch.results.length === 0)
-                                return;
-                            const tabbedText = searchItem.modelData.name;
-                            LauncherSearch.query = tabbedText;
-                            searchBar.searchInput.text = tabbedText;
-                            event.accepted = true;
-                            root.focusSearchInput();
-                        }
-                    }
                 }
+            }
             }
         }
     }

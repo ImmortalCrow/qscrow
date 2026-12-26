@@ -12,11 +12,27 @@ RowLayout {
     id: root
     spacing: 6
     property bool animateWidth: false
-    property alias searchInput: searchInputField
+    property alias searchInput: searchInput
     property string searchingText
 
+    signal tabKey(bool shift, bool control)
+    signal arrowKey(int key)
+
+    function hasPrefix(text, prefix) {
+        const value = String(prefix ?? "");
+        return value.length > 0 && String(text ?? "").startsWith(value);
+    }
+
     function forceFocus() {
-        searchInputField.forceActiveFocus();
+        searchInput.forceActiveFocus();
+    }
+
+    Connections {
+        target: LauncherSearch
+        function onPrefixConsumed(text) {
+            searchInput.text = text;
+            searchInput.cursorPosition = text.length;
+        }
     }
 
     enum SearchPrefixType { Action, App, Clipboard, Emojis, Symbols, Math, ShellCommand, WebSearch, Keybinds, SpotifyPlay, SpotifyQueue, AskAI, DefaultSearch }
@@ -25,15 +41,15 @@ RowLayout {
         if (Config.options.search.omni.enableAiShortcuts && /^(?:gpt|chatgpt|claude|ai)\b/i.test(root.searchingText.trim())) return SearchBar.SearchPrefixType.AskAI;
         if (Config.options.search.omni.enableSpotify && /^[pP]\s+/.test(root.searchingText)) return SearchBar.SearchPrefixType.SpotifyPlay;
         if (Config.options.search.omni.enableSpotify && /^[qQ]\s+/.test(root.searchingText)) return SearchBar.SearchPrefixType.SpotifyQueue;
-        if (root.searchingText.startsWith(Config.options.search.prefix.action)) return SearchBar.SearchPrefixType.Action;
-        if (root.searchingText.startsWith(Config.options.search.prefix.app)) return SearchBar.SearchPrefixType.App;
-        if (root.searchingText.startsWith(Config.options.search.prefix.clipboard)) return SearchBar.SearchPrefixType.Clipboard;
-        if (root.searchingText.startsWith(Config.options.search.prefix.emojis)) return SearchBar.SearchPrefixType.Emojis;
-        if (root.searchingText.startsWith(Config.options.search.prefix.symbols)) return SearchBar.SearchPrefixType.Symbols;
-        if (root.searchingText.startsWith(Config.options.search.prefix.math)) return SearchBar.SearchPrefixType.Math;
-        if (root.searchingText.startsWith(Config.options.search.prefix.shellCommand)) return SearchBar.SearchPrefixType.ShellCommand;
-        if (root.searchingText.startsWith(Config.options.search.prefix.webSearch)) return SearchBar.SearchPrefixType.WebSearch;
-        if (root.searchingText.startsWith(Config.options.search.prefix.keybinds ?? "<")) return SearchBar.SearchPrefixType.Keybinds;
+        if (root.hasPrefix(root.searchingText, Config.options.search.prefix.action)) return SearchBar.SearchPrefixType.Action;
+        if (root.hasPrefix(root.searchingText, Config.options.search.prefix.app)) return SearchBar.SearchPrefixType.App;
+        if (root.hasPrefix(root.searchingText, Config.options.search.prefix.clipboard)) return SearchBar.SearchPrefixType.Clipboard;
+        if (root.hasPrefix(root.searchingText, Config.options.search.prefix.emojis)) return SearchBar.SearchPrefixType.Emojis;
+        if (root.hasPrefix(root.searchingText, Config.options.search.prefix.symbols)) return SearchBar.SearchPrefixType.Symbols;
+        if (root.hasPrefix(root.searchingText, Config.options.search.prefix.math)) return SearchBar.SearchPrefixType.Math;
+        if (root.hasPrefix(root.searchingText, Config.options.search.prefix.shellCommand)) return SearchBar.SearchPrefixType.ShellCommand;
+        if (root.hasPrefix(root.searchingText, Config.options.search.prefix.webSearch)) return SearchBar.SearchPrefixType.WebSearch;
+        if (root.hasPrefix(root.searchingText, Config.options.search.prefix.keybinds ?? "<")) return SearchBar.SearchPrefixType.Keybinds;
         return SearchBar.SearchPrefixType.DefaultSearch;
     }
     
@@ -74,10 +90,11 @@ RowLayout {
         }
     }
     ToolbarTextField { // Search box
-        id: searchInputField
+        id: searchInput
         Layout.topMargin: 4
         Layout.bottomMargin: 4
         implicitHeight: 40
+        Layout.fillWidth: true
         focus: GlobalStates.overviewOpen
         font.pixelSize: Appearance.font.pixelSize.small
         placeholderText: Translation.tr("Search, calculate or run")
@@ -94,26 +111,26 @@ RowLayout {
         }
 
         onTextChanged: LauncherSearch.query = text
-
-        onAccepted: {
-            if (appResults.count > 0) {
-                // Get the first visible delegate and trigger its click
-                let firstItem = appResults.itemAtIndex(0);
-                if (firstItem && firstItem.clicked) {
-                    firstItem.clicked();
-                }
-            }
-        }
-
+        // The TextField consumes Tab and arrows before they can bubble to the
+        // widget's handler, so forward them explicitly: Tab applies the
+        // highlighted option, Up/Down move results, Alt+Left/Right change tabs.
+        // Plain Left/Right stay with the TextField to place the caret.
         Keys.onPressed: event => {
-            if (event.key === Qt.Key_Tab) {
-                if (LauncherSearch.results.length === 0) return;
-                const tabbedText = LauncherSearch.results[0].name;
-                LauncherSearch.query = tabbedText;
-                searchInputField.text = tabbedText;
+            if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+                // Qt delivers Shift+Tab as Key_Backtab, not Key_Tab + modifier.
+                root.tabKey(event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier),
+                            event.modifiers & Qt.ControlModifier);
+                event.accepted = true;
+            } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                root.arrowKey(event.key);
+                event.accepted = true;
+            } else if ((event.key === Qt.Key_Left || event.key === Qt.Key_Right)
+                       && (event.modifiers & Qt.AltModifier)) {
+                root.arrowKey(event.key);
                 event.accepted = true;
             }
         }
+        // Enter is handled by SearchWidget, which owns the highlighted row.
     }
 
     IconToolbarButton {

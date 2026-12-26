@@ -25,6 +25,7 @@ import qs.modules.ii.screenTranslator
 import qs.modules.ii.sessionScreen
 import qs.modules.ii.sidebarLeft
 import qs.modules.ii.sidebarRight
+import qs.modules.ii.utilities
 import qs.modules.ii.overlay
 import qs.modules.ii.verticalBar
 import qs.modules.ii.wallpaperSelector
@@ -52,6 +53,10 @@ Scope {
     PanelLoader { component: ScreenshotEditorOverlay {} }
     PanelLoader { component: ScreenCorners {} }
     PanelLoader { component: ScreenTranslator {} }
+    PanelLoader { component: FindMouseOverlay {} }
+    PanelLoader { component: MouseClickRipple {} }
+    PanelLoader { component: WinterSnow {} }
+    PanelLoader { component: ScreenRuler {} }
     PanelLoader { component: SessionScreen {} }
     PanelLoader { component: SidebarLeft {} }
     PanelLoader { component: SidebarRight {} }

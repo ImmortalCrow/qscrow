@@ -48,6 +48,42 @@ Singleton {
         return !!(/^\d+\t\[\[.*binary data.*\d+x\d+.*\]\]$/.test(entry))
     }
 
+    // Local file path carried by a text entry: "file:///a/b.mp4" and plain
+    // "/a/b.mp4" (what file managers and record.sh put in history) both
+    // resolve to the decoded path. Anything else is returned as-is after
+    // trimming, and simply fails the extension checks below.
+    function entryFilePath(entry) {
+        let text = root.entryText(entry ?? "").trim();
+        if (text.startsWith("file://")) {
+            try {
+                text = decodeURIComponent(text.slice("file://".length));
+            } catch (e) { /* keep the raw URI text */ }
+        }
+        return text;
+    }
+
+    function entryImagePath(entry) {
+        const path = root.entryFilePath(entry);
+        return Images.isValidImageByName(path) && !Images.isVideoPath(path) ? path : "";
+    }
+
+    function entryIsImageFile(entry) {
+        return root.entryImagePath(entry) !== "";
+    }
+
+    function entryVideoPath(entry) {
+        // Binary-data video entries (other clipboard backends) carry no
+        // local path; they are still videos, just not playable from disk.
+        if (/^\d+\t\[\[.*binary data.*video\//.test(entry ?? "")) return "";
+        const path = root.entryFilePath(entry);
+        return Images.isVideoPath(path) ? path : "";
+    }
+
+    function entryIsVideo(entry) {
+        if (/^\d+\t\[\[.*binary data.*video\//.test(entry ?? "")) return true;
+        return root.entryVideoPath(entry) !== "";
+    }
+
     function entryId(entry) {
         return entry.split("\t")[0]
     }
@@ -68,19 +104,14 @@ Singleton {
         return root.pinIndex(entry) !== -1
     }
 
-    function isValidId(id) {
-        return /^\d+$/.test(String(id ?? "").trim());
-    }
-
     function togglePin(entry) {
         const pins = (Config.options.search.clipboardPins ?? []).slice()
         const index = root.pinIndex(entry)
-        const id = root.entryId(entry)
         if (index !== -1) pins.splice(index, 1)
-        else pins.push({ id: id, text: root.entryIsImage(entry) ? "" : root.entryText(entry), content: "" })
+        else pins.push({ id: root.entryId(entry), text: root.entryIsImage(entry) ? "" : root.entryText(entry), content: "" })
         Config.options.search.clipboardPins = pins
-        if (index === -1 && !root.entryIsImage(entry) && root.isValidId(id)) {
-            pinContentProc.pinId = id;
+        if (index === -1 && !root.entryIsImage(entry)) {
+            pinContentProc.pinId = root.entryId(entry);
             pinContentProc.running = true;
         }
     }
@@ -102,13 +133,7 @@ Singleton {
     Process {
         id: pinContentProc
         property string pinId: ""
-        command: [
-            "bash", "-c",
-            '[[ "$2" =~ ^[0-9]+$ ]] && "$1" decode "$2" | head -c 20000',
-            "_",
-            root.cliphistBinary,
-            pinContentProc.pinId
-        ]
+        command: ["bash", "-c", `${root.cliphistBinary} decode ${pinContentProc.pinId} | head -c 20000`]
         stdout: StdioCollector {
             id: pinContentOut
         }
@@ -145,23 +170,46 @@ Singleton {
         readProc.running = true
     }
 
+    // Video file entries copy the file itself as text/uri-list, the type
+    // file managers copy and chat apps accept as a file paste; wl-copy
+    // offers a single type and nearly no target requests video/mp4 bytes.
+    // Binary entries without a local file fall back to copying the stored
+    // content, and a vanished file falls back to the stored text.
+    function fileUri(path) {
+        return "file://" + path.split("/").map(encodeURIComponent).join("/");
+    }
+
+    function copyVideoCommand(entry, videoPath, tail) {
+        const path = videoPath || root.entryVideoPath(entry);
+        const fallback = `printf '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | wl-copy`;
+        if (path)
+            return `if [ -f '${StringUtils.shellSingleQuoteEscape(path)}' ]; then printf '%s' '${StringUtils.shellSingleQuoteEscape(root.fileUri(path))}' | wl-copy --type text/uri-list; else ${fallback}; fi${tail}`;
+        return `printf '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | wl-copy --type video/mp4${tail}`;
+    }
+
     function copy(entry) {
+        if (root.entryIsVideo(entry)) {
+            Quickshell.execDetached(["bash", "-c", root.copyVideoCommand(entry, root.entryVideoPath(entry), "")]);
+            return;
+        }
         if (root.cliphistBinary.includes("cliphist")) // Classic cliphist
-            Quickshell.execDetached(["bash", "-c", 'printf "%s" "$2" | "$1" decode | wl-copy', "_", root.cliphistBinary, entry]);
+            Quickshell.execDetached(["bash", "-c", `printf '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | wl-copy`]);
         else { // Stash
             const entryNumber = entry.split("\t")[0];
-            if (!root.isValidId(entryNumber)) return;
-            Quickshell.execDetached(["bash", "-c", '"$1" decode "$2" | wl-copy', "_", root.cliphistBinary, entryNumber]);
+            Quickshell.execDetached(["bash", "-c", `${root.cliphistBinary} decode ${entryNumber} | wl-copy`]);
         }
     }
 
     function paste(entry) {
+        if (root.entryIsVideo(entry)) {
+            Quickshell.execDetached(["bash", "-c", root.copyVideoCommand(entry, root.entryVideoPath(entry), `; ${root.pressPasteCommand}`)]);
+            return;
+        }
         if (root.cliphistBinary.includes("cliphist")) // Classic cliphist
-            Quickshell.execDetached(["bash", "-c", 'printf "%s" "$2" | "$1" decode | wl-copy && wl-paste', "_", root.cliphistBinary, entry]);
+            Quickshell.execDetached(["bash", "-c", `printf '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | wl-copy && wl-paste`]);
         else { // Stash
             const entryNumber = entry.split("\t")[0];
-            if (!root.isValidId(entryNumber)) return;
-            Quickshell.execDetached(["bash", "-c", '"$1" decode "$2" | wl-copy; ' + root.pressPasteCommand, "_", root.cliphistBinary, entryNumber]);
+            Quickshell.execDetached(["bash", "-c", `${root.cliphistBinary} decode ${entryNumber} | wl-copy; ${root.pressPasteCommand}`]);
         }
     }
 

@@ -142,6 +142,7 @@ def search_browser_history(query: str, limit: int = 6) -> list[dict]:
         return []
 
     patterns = [
+        os.path.expanduser("~/.zen/*/places.sqlite"),
         os.path.expanduser("~/.config/zen/*/places.sqlite"),
         os.path.expanduser("~/.mozilla/firefox/*/places.sqlite"),
         os.path.expanduser("~/.config/mozilla/firefox/*/places.sqlite"),
@@ -470,6 +471,277 @@ def search_files(raw_query: str) -> list[dict]:
             pass
 
     return results[:12]
+
+
+MEDIA_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "tif", "tiff", "ico", "heic"}
+MEDIA_VIDEO_EXTENSIONS = {"mp4", "mkv", "webm", "avi", "mov", "m4v", "3gp", "ogv"}
+MEDIA_AUDIO_EXTENSIONS = {"mp3", "flac", "ogg", "opus", "wav", "aac", "m4a", "wma"}
+
+
+def _media_kind(path_str: str) -> str | None:
+    ext = Path(path_str).suffix.lower().lstrip(".")
+    if ext in MEDIA_IMAGE_EXTENSIONS:
+        return "image"
+    if ext in MEDIA_VIDEO_EXTENSIONS:
+        return "video"
+    if ext in MEDIA_AUDIO_EXTENSIONS:
+        return "audio"
+    return None
+
+
+def xdg_media_folders() -> list[str]:
+    """Pictures/Videos/Music from user-dirs.dirs, with conventional fallbacks."""
+    values: dict[str, str] = {}
+    try:
+        lines = (Path(HOME) / ".config" / "user-dirs.dirs").read_text(encoding="utf-8").splitlines()
+        for line in lines:
+            match = re.match(r'^\s*XDG_(PICTURES|VIDEOS|MUSIC)_DIR="?([^"\n]+)"?', line)
+            if not match:
+                continue
+            value = match.group(2).strip().replace("$HOME", HOME)
+            if not os.path.isabs(value):
+                value = os.path.join(HOME, value)
+            values[match.group(1)] = os.path.expanduser(value)
+    except Exception:
+        pass
+
+    folders: list[str] = []
+    for key, fallback in (("PICTURES", "Pictures"), ("VIDEOS", "Videos"), ("MUSIC", "Music")):
+        folder = values.get(key) or os.path.join(HOME, fallback)
+        if folder not in folders:
+            folders.append(folder)
+    downloads = os.path.join(HOME, "Downloads")
+    if downloads not in folders:
+        folders.append(downloads)
+    return folders
+
+
+def media_search(query: str, folders: list[str] | None = None, limit: int = 12) -> list[dict]:
+    """Find local image/video/audio files by basename in the given folders."""
+    q = (query or "").strip()
+    try:
+        limit = max(1, int(limit))
+    except (TypeError, ValueError):
+        limit = 12
+
+    search_dirs = [folder for folder in (folders or xdg_media_folders()) if folder and os.path.isdir(folder)]
+    if not search_dirs:
+        return []
+
+    extensions = sorted(MEDIA_IMAGE_EXTENSIONS | MEDIA_VIDEO_EXTENSIONS | MEDIA_AUDIO_EXTENSIONS)
+    paths: list[str] = []
+    seen: set[str] = set()
+
+    def add(path: str) -> None:
+        norm = os.path.normpath(path)
+        if norm not in seen:
+            seen.add(norm)
+            paths.append(norm)
+
+    fd = shutil.which("fd")
+    if fd:
+        try:
+            command = [fd, "--follow", "--type", "f", "--max-depth", "4", "--max-results", str(limit),
+                       "--color", "never", "-i", q if q else "."]
+            for ext in extensions:
+                command += ["--extension", ext]
+            command += search_dirs
+            output = subprocess.check_output(command, text=True, stderr=subprocess.DEVNULL, timeout=1.5)
+            for line in output.splitlines():
+                if line.strip() and _media_kind(line.strip()):
+                    add(line.strip())
+        except Exception:
+            pass
+
+    if not paths:
+        for folder in search_dirs:
+            for root, dirs, files in os.walk(folder):
+                depth = root[len(folder):].count(os.sep)
+                if depth >= 4:
+                    dirs[:] = []
+                    continue
+                dirs[:] = [d for d in dirs if not d.startswith(".")]
+                for name in files:
+                    if name.startswith(".") or not _media_kind(name) or q.lower() not in name.lower():
+                        continue
+                    add(os.path.join(root, name))
+                    if len(paths) >= limit:
+                        break
+                if len(paths) >= limit:
+                    break
+            if len(paths) >= limit:
+                break
+
+    results: list[dict] = []
+    for path in paths[:limit]:
+        entry = make_file_entry(path)
+        if not entry:
+            continue
+        entry["comment"] = f"{path} — Open with default app"
+        entry["verb"] = "Open"
+        entry["is_dir"] = False
+        entry["kind"] = _media_kind(path)
+        results.append(entry)
+    return results
+
+
+# Executable names keyed by the PATH string they were scanned from. Launcher
+# completions fire on every keystroke, so rescanning PATH each time is wasteful.
+_COMPLETION_PATH_CACHE: dict[str, list[str]] = {}
+
+
+def _path_executables() -> list[str]:
+    path_value = os.environ.get("PATH", "")
+    cached = _COMPLETION_PATH_CACHE.get(path_value)
+    if cached is not None:
+        return cached
+
+    names: set[str] = set()
+    for directory in path_value.split(os.pathsep):
+        if not directory:
+            continue
+        try:
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    try:
+                        if entry.is_file() and os.access(entry.path, os.X_OK):
+                            names.add(entry.name)
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+
+    result = sorted(names)
+    _COMPLETION_PATH_CACHE[path_value] = result
+    return result
+
+
+def _complete_commands(token: str) -> list[dict]:
+    low = token.lower()
+    matches = [name for name in _path_executables() if name.lower().startswith(low)]
+    # Shortest (often exact) names rank first: "nvi" should offer "nvim"
+    # before the much longer nvidia-* binaries that also share the prefix.
+    matches.sort(key=lambda name: (len(name), name.lower()))
+    return [{"text": name, "display": name, "kind": "command"} for name in matches]
+
+
+def _complete_paths(token: str) -> list[dict]:
+    if token.startswith("~/"):
+        expanded = os.path.join(HOME, token[2:])
+    elif token.startswith("~"):
+        expanded = os.path.join(HOME, token[1:])
+    elif token.startswith("./"):
+        expanded = os.path.join(os.getcwd(), token[2:])
+    elif token.startswith("."):
+        expanded = os.path.join(os.getcwd(), token[1:])
+    else:
+        expanded = token
+
+    if token in ("~", "~/", ".", "./") or token.endswith("/"):
+        parent, partial = expanded, ""
+    else:
+        parent, partial = os.path.dirname(expanded) or "/", os.path.basename(expanded)
+    low = partial.lower()
+
+    def label(abs_path: str) -> str:
+        if token.startswith("~"):
+            rel = os.path.relpath(abs_path, HOME)
+            return "~/" + rel if rel != "." else "~"
+        if token.startswith("."):
+            rel = os.path.relpath(abs_path, os.getcwd())
+            return "./" + rel if rel != "." else "."
+        return abs_path
+
+    suggestions: list[dict] = []
+    try:
+        children = sorted(os.listdir(parent))
+    except OSError:
+        return suggestions
+
+    for child in children:
+        if child.startswith(".") and not low.startswith("."):
+            continue
+        if not child.lower().startswith(low):
+            continue
+        abs_path = os.path.join(parent, child)
+        is_dir = os.path.isdir(abs_path)
+        text = label(abs_path) + ("/" if is_dir else "")
+        suggestions.append({"text": text, "display": text, "kind": "path"})
+
+    suggestions.sort(key=lambda item: (not item["text"].endswith("/"), item["text"].lower()))
+    return suggestions
+
+
+def complete(query: str, limit: int = 5) -> dict:
+    """Return up to `limit` command/path completions for the current input token."""
+    text = str(query)
+    if not text:
+        return {"token": "", "start": 0, "end": 0, "prefix": "", "suggestions": []}
+
+    whitespace = re.search(r"\s+(\S*)$", text)
+    if whitespace is not None:
+        start = whitespace.start(1)
+        token = whitespace.group(1)
+    else:
+        start = 0
+        token = text
+
+    prefix = ""
+    if token.startswith("$"):
+        prefix = "$"
+        start += 1
+        token = token[1:]
+
+    if token == "":
+        suggestions = []
+    elif token.startswith(("/", "~", ".")) or "/" in token:
+        suggestions = _complete_paths(token)
+    else:
+        suggestions = _complete_commands(token)
+
+    end = len(text)
+    # Each suggestion carries its own offsets because replaceToken() works on
+    # one entry at a time while the user cycles through the list.
+    decorated = [
+        {**suggestion, "start": start, "end": end, "prefix": prefix}
+        for suggestion in suggestions[:limit]
+    ]
+    return {
+        "token": token,
+        "start": start,
+        "end": end,
+        "prefix": prefix,
+        "suggestions": decorated,
+    }
+
+
+
+def classify_clipboard_texts(texts: list[str]) -> dict[str, dict]:
+    """Classify copied text as an existing path or an installed command.
+
+    Syntax alone is not enough: "hello world" looks command-like but is not
+    runnable, and "/maybe/a/path" may not exist. A path must exist on disk and
+    a command's first word must resolve on PATH, so plain text gets no action.
+    """
+    result: dict[str, dict] = {}
+    for raw in texts:
+        text = str(raw).strip()
+        if not text or len(text) > 300 or "\n" in text or "\r" in text:
+            result[raw] = {"kind": ""}
+            continue
+
+        path_syntax = text.startswith(("/", "~", "./", "../")) or (
+            "/" in text and not any(char.isspace() for char in text)
+        )
+        expanded = os.path.expanduser(text)
+        if path_syntax and os.path.exists(expanded):
+            result[raw] = {"kind": "path", "isDir": os.path.isdir(expanded)}
+            continue
+
+        words = text.split(maxsplit=1)
+        head = words[0] if words else ""
+        result[raw] = {"kind": "command" if head and shutil.which(head) else ""}
+    return result
 
 
 def open_in_file_manager(target: str) -> None:
@@ -831,6 +1103,26 @@ def main() -> None:
         print(json.dumps(search_suggestions(arg, include_browser=include_browser, include_spotify=include_spotify), ensure_ascii=False))
     elif cmd == "record":
         record_history(arg, arg2, arg3)
+    elif cmd == "complete":
+        print(json.dumps(complete(arg), ensure_ascii=False))
+    elif cmd == "media-search":
+        try:
+            folders = json.loads(arg2) if arg2 else []
+        except (TypeError, ValueError):
+            folders = []
+        if not isinstance(folders, list):
+            folders = []
+        try:
+            limit = int(arg3) if arg3 else 12
+        except (TypeError, ValueError):
+            limit = 12
+        print(json.dumps(media_search(arg, folders, limit), ensure_ascii=False))
+    elif cmd == "clipboard-classify":
+        try:
+            texts = json.loads(arg)
+        except (TypeError, ValueError):
+            texts = []
+        print(json.dumps(classify_clipboard_texts(texts if isinstance(texts, list) else []), ensure_ascii=False))
     elif cmd == "open-url":
         open_browser_url(arg)
     elif cmd == "open-search":
