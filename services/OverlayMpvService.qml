@@ -1017,6 +1017,11 @@ Singleton {
         id: pinToggleCooldownTimer
         interval: 180
         repeat: false
+        onTriggered: {
+            if (root.running && root._windowReady && !root._windowHidden) {
+                root._setHyprPinned(root.widgetPinned);
+            }
+        }
     }
 
     Timer {

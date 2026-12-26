@@ -166,6 +166,7 @@ MouseArea {
                 Layout.fillWidth: true
                 Layout.maximumWidth: Math.max(80, root.maxWidth - 110)
                 text: root.displayHeadline
+                textFormat: Text.PlainText
                 font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.Medium
                 color: root.baseTextColor
@@ -241,6 +242,7 @@ MouseArea {
             StyledText {
                 Layout.fillWidth: true
                 text: root.displayHeadline
+                textFormat: Text.PlainText
                 font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.Medium
                 color: Appearance.colors.colOnSurface

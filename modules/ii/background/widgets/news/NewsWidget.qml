@@ -579,6 +579,7 @@ AbstractBackgroundWidget {
                                     StyledText {
                                         Layout.fillWidth: true
                                         text: articleTile.modelData.title ?? ""
+                                        textFormat: Text.PlainText
                                         font.pixelSize: root.isTall ? Appearance.font.pixelSize.smallie : Appearance.font.pixelSize.smaller
                                         font.weight: Font.Medium
                                         color: root.tileFg
@@ -591,6 +592,7 @@ AbstractBackgroundWidget {
                                         visible: articleTile.showSummary
                                         Layout.fillWidth: true
                                         text: articleTile.modelData.summary ?? ""
+                                        textFormat: Text.PlainText
                                         font.pixelSize: 11
                                         color: root.tileFgMuted
                                         wrapMode: Text.Wrap

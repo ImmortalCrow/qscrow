@@ -1046,6 +1046,7 @@ Item {
                             StyledText {
                                 Layout.fillWidth: true
                                 text: card.modelData.title ?? ""
+                                textFormat: Text.PlainText
                                 font.pixelSize: Appearance.font.pixelSize.small
                                 font.weight: Font.Medium
                                 color: root.textOnCard
@@ -1058,6 +1059,7 @@ Item {
                                 Layout.fillWidth: true
                                 visible: (card.modelData.summary ?? "").length > 0
                                 text: card.modelData.summary ?? ""
+                                textFormat: Text.PlainText
                                 font.pixelSize: Appearance.font.pixelSize.smaller
                                 color: root.textSecondary
                                 wrapMode: Text.Wrap

@@ -412,6 +412,7 @@ PopupWindow {
                                             StyledText {
                                                 Layout.fillWidth: true
                                                 text: modelData.title ?? ""
+                                                textFormat: Text.PlainText
                                                 font.pixelSize: Appearance.font.pixelSize.smaller
                                                 font.weight: Font.Medium
                                                 color: Appearance.colors.colOnSurface
@@ -459,6 +460,7 @@ PopupWindow {
                                     StyledText {
                                         Layout.fillWidth: true
                                         text: modelData.title ?? ""
+                                        textFormat: Text.PlainText
                                         font.pixelSize: Appearance.font.pixelSize.smaller
                                         font.weight: Font.Medium
                                         color: Appearance.colors.colOnSurface

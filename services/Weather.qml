@@ -245,7 +245,13 @@ Singleton {
     }
 
     function parseIpProviderResponse(providerName, rawText) {
-        const parsed = JSON.parse(rawText)
+        let parsed = null
+        try {
+            parsed = JSON.parse(rawText)
+        } catch (e) {
+            return null
+        }
+        if (!parsed || typeof parsed !== "object") return null
         let lat = NaN
         let lon = NaN
         let city = ""
