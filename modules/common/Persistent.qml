@@ -73,6 +73,10 @@ Singleton {
                 property int tabIndex: 1
             }
 
+            property JsonObject winter: JsonObject {
+                property bool enable: false
+            }
+
             property JsonObject sidebar: JsonObject {
                 property JsonObject policies: JsonObject {
                     property int tab: 0

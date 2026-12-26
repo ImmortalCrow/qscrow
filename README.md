@@ -213,6 +213,7 @@ Huge thanks to the people who made this possible:
 
 - **[@pctrade](https://github.com/pctrade)** — for creating [end4-pC](https://github.com/pctrade/end4-pC), the base fork of illogical-impulse that `qscrow` is built upon 🙌
 - **[@end-4](https://github.com/end-4)** — for creating the original [dots-hyprland](https://github.com/end-4/dots-hyprland) / illogical-impulse shell. An absolute masterpiece of a dotfiles project 🫡
+- **[@rusnakdima](https://github.com/rusnakdima)** — for sharing his [end4-pC](https://github.com/rusnakdima/end4-pC) fork, which inspired and contributed several features and improvements ✨
 - **[@P3DROVFX](https://github.com/P3DROVFX)** — for [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx), used as the reference for the phone integration feature 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — for providing the weather API integration that made the weather widget possible 🙌
 - **[@StarS2112](https://github.com/StarS2112)** — for showcasing `end4-pC` 🙌

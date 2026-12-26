@@ -859,6 +859,12 @@ Singleton {
             property JsonObject overlay: JsonObject {
                 property bool openingZoomAnimation: true
                 property bool darkenScreen: true
+                property bool mouseClickRipple: false
+                property string mouseClickRipplePrimaryColor: "#A6BFFF00"
+                property string mouseClickRippleSecondaryColor: "#A600BFFF"
+                property string mouseClickRippleFinger3Color: "#A6FFD600"
+                property string mouseClickRippleFinger4Color: "#A6FF6BD5"
+                property string mouseClickRippleFinger5Color: "#A6B388FF"
                 property real clickthroughOpacity: 0.8
                 property JsonObject floatingImage: JsonObject {
                     property string imageSource: "https://media.tenor.com/H5U5bJzj3oAAAAAi/kukuru.gif"
@@ -972,11 +978,12 @@ Singleton {
             }
 
             property JsonObject search: JsonObject {
+                property bool enableCompletions: true
                 property int nonAppResultDelay: 30 // This prevents lagging when typing
                 property string engineBaseUrl: "https://www.google.com/search?q="
                 property list<string> excludedSites: ["quora.com", "facebook.com"]
                 property list<var> clipboardPins: []
-                property bool clipboardPreviewPopup: false
+                property bool clipboardPreviewPopup: true
                 property bool sloppy: false // Uses levenshtein distance based scoring instead of fuzzy sort. Very weird.
                 property JsonObject prefix: JsonObject {
                     property bool showDefaultActionsWithoutPrefix: true
@@ -990,9 +997,25 @@ Singleton {
                     property string shellCommand: "$"
                     property string webSearch: "?"
                 }
+                property JsonObject openWith: JsonObject {
+                    property string folders: ""
+                    property string files: ""
+                    property string images: ""
+                    property string video: ""
+                    property string audio: ""
+                }
                 property JsonObject imageSearch: JsonObject {
                     property string imageSearchEngineBaseUrl: "https://lens.google.com/uploadbyurl?url="
+                    property string openCommand: ""
                     property bool useCircleSelection: false
+                }
+                property JsonObject tabs: JsonObject {
+                    property string defaultCategory: "all"
+                    property list<string> enabledCategories: ["apps", "links", "commands", "settings", "emojis", "clipboard", "media"]
+                    property bool linksInAll: false
+                    property JsonObject media: JsonObject {
+                        property list<string> folders: []
+                    }
                 }
                 property JsonObject omni: JsonObject {
                     property bool enableFileSearch: false // Opt-in: "/" path & file search

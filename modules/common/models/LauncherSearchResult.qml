@@ -6,6 +6,7 @@ QtObject {
     enum FontType { Normal, Monospace }
 
     // General stuff
+    property string key: ""
     property string type: ""
     property var fontType: LauncherSearchResult.FontType.Normal
     property string name: ""
@@ -21,6 +22,7 @@ QtObject {
     property var control: null
     property bool clipboard: false
     property bool pinned: false
+    property bool isDir: false
     
     // Stuff needed for DesktopEntry 
     property string id: ""
@@ -32,4 +34,7 @@ QtObject {
 
     // Extra stuff to allow for more flexibility
     property string category: type
+    // Set on results produced by an explicit operator (;, >, ? ...). Used by
+    // the All tab to keep those results even when the category cap is zero.
+    property bool explicitPrefix: false
 }

@@ -21,6 +21,13 @@ Item {
 
     readonly property bool active: entry !== null
     readonly property bool isImage: entry ? Cliphist.entryIsImage(entry.rawValue) : false
+    readonly property bool isVideo: entry ? Cliphist.entryIsVideo(entry.rawValue) : false
+    readonly property bool isImageFile: entry ? Cliphist.entryIsImageFile(entry.rawValue) : false
+    readonly property string mediaName: {
+        if (!entry) return "";
+        const path = root.isVideo ? Cliphist.entryVideoPath(entry.rawValue) : Cliphist.entryImagePath(entry.rawValue);
+        return path ? path.split("/").pop() : "";
+    }
     readonly property real arrowSize: 10
     readonly property real maxContentWidth: 340
     readonly property real maxContentHeight: 280
@@ -60,7 +67,7 @@ Item {
         root.imageGate = false
         root.imageGate = true
         textDecoder.active = false
-        textDecoder.active = root.entry !== null && !Cliphist.entryIsImage(root.entry.rawValue)
+        textDecoder.active = root.entry !== null && !root.isImage && !root.isVideo && !root.isImageFile
     }
 
     Loader {
@@ -110,7 +117,7 @@ Item {
             RowLayout {
                 spacing: 6
                 MaterialSymbol {
-                    text: root.isImage ? "image" : "notes"
+                    text: root.isVideo ? "movie" : (root.isImage || root.isImageFile ? "image" : "notes")
                     iconSize: Appearance.font.pixelSize.larger
                     color: Appearance.colors.colPrimary
                 }
@@ -120,6 +127,12 @@ Item {
                     color: Appearance.colors.colSubtext
                     text: {
                         if (!root.entry) return ""
+                        if (root.isVideo) {
+                            return Translation.tr("Video • %1").arg(root.mediaName || Translation.tr("Video"))
+                        }
+                        if (root.isImageFile) {
+                            return Translation.tr("Image • %1").arg(root.mediaName || Translation.tr("Image"))
+                        }
                         if (root.isImage) {
                             const dims = root.entry.rawValue.match(/(\d+)x(\d+)/)
                             return dims ? Translation.tr("Image • %1×%2").arg(dims[1]).arg(dims[2]) : Translation.tr("Image")
@@ -147,9 +160,21 @@ Item {
                 }
             }
 
+            Loader {
+                Layout.alignment: Qt.AlignHCenter
+                active: root.active && (root.isVideo || root.isImageFile) && root.imageGate
+                visible: active
+                sourceComponent: CliphistMedia {
+                    entry: root.entry?.rawValue ?? ""
+                    maxWidth: root.maxContentWidth
+                    maxHeight: root.maxContentHeight
+                    blur: root.entry?.blurImage ?? false
+                }
+            }
+
             Flickable {
                 id: textFlick
-                visible: root.active && !root.isImage
+                visible: root.active && !root.isImage && !root.isVideo && !root.isImageFile
                 Layout.preferredWidth: root.maxContentWidth
                 Layout.preferredHeight: Math.min(textBody.implicitHeight, root.maxContentHeight)
                 contentWidth: width

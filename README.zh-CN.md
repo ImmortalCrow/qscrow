@@ -213,6 +213,7 @@ bind = Super, Escape, global, quickshell:settingsToggle
 
 - **[@pctrade](https://github.com/pctrade)** — 创建了 [end4-pC](https://github.com/pctrade/end4-pC)，`qscrow` 正是基于此 illogical-impulse 分支构建 🙌
 - **[@end-4](https://github.com/end-4)** — 创建了原始的 [dots-hyprland](https://github.com/end-4/dots-hyprland) / illogical-impulse shell。这个 dotfiles 项目堪称杰作 🫡
+- **[@rusnakdima](https://github.com/rusnakdima)** — 分享了他的 [end4-pC](https://github.com/rusnakdima/end4-pC) 分支，为多项功能与改进提供了重要参考 ✨
 - **[@P3DROVFX](https://github.com/P3DROVFX)** — 提供了 [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx)，作为手机互联功能的重要参考 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — 提供了天气 API 集成，让天气小组件得以实现 🙌
 - **[@StarS2112](https://github.com/StarS2112)** — 展示了 `end4-pC` 🙌

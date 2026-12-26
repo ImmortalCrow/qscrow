@@ -192,6 +192,8 @@ hl.bind("ALT + Alt_L", hl.dsp.global("quickshell:windowSwitcherCommit"), {{ rele
 hl.bind("ALT + Alt_R", hl.dsp.global("quickshell:windowSwitcherCommit"), {{ release = true, transparent = true }}) -- [hidden]
 --##! Utilities
 hl.bind("SUPER + SHIFT + V", hl.dsp.global("quickshell:advancedPaste"), {{ description = "Utilities: Advanced Paste" }})
+hl.bind("SUPER + SHIFT + U", hl.dsp.global("quickshell:screenRuler"), {{ description = "Utilities: Screen Ruler" }})
+hl.bind("SUPER + ALT + U", hl.dsp.global("quickshell:findMouse"), {{ description = "Utilities: Find My Mouse" }})
 {WINDOW_SWITCHER_END}
 """
 

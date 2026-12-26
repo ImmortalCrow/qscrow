@@ -7,12 +7,19 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import "../functions/DefaultAppsStore.js" as DefaultAppsStore
 
 Item {
     id: root
 
     // Screen the dock lives on, used to pick the workspace group to offer.
     property var screen
+
+    // The same menu is hosted by the dock and by the overview search. The
+    // overview opens it below the result row instead of beside a dock button.
+    property int anchorSide: -1
+    property bool anchorBelow: false
+    property bool popupVertical: DockStyle.vertical
 
     property string appId: ""
     property alias isOpen: menuLoader.active
@@ -70,6 +77,25 @@ Item {
         }
     }
 
+    function buildOpenInWorkspaceDispatcher(workspaceId) {
+        const command = DefaultAppsStore.commandFromExec(
+            String(root.desktopEntry?.execString ?? "")
+        );
+        // The dispatcher is a Lua string; escape backslashes and quotes.
+        const escaped = command.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        return `hl.dsp.exec_cmd("${escaped}", { workspace = "${workspaceId} silent" })`;
+    }
+
+    function openInWorkspace(workspaceId) {
+        if (root.desktopEntry === null) return;
+        const command = DefaultAppsStore.commandFromExec(
+            String(root.desktopEntry.execString ?? "")
+        );
+        if (command.length === 0) return;
+        Hyprland.dispatch(buildOpenInWorkspaceDispatcher(workspaceId));
+        root.close();
+    }
+
     Loader {
         id: menuLoader
         active: false
@@ -78,7 +104,9 @@ Item {
             visible: true
 
             // Open away from the screen edge the dock is attached to.
-            readonly property int side: DockStyle.position === "left" ? Edges.Right
+            readonly property int side: root.anchorSide >= 0 ? root.anchorSide
+                : root.anchorBelow ? Edges.Bottom
+                : DockStyle.position === "left" ? Edges.Right
                 : DockStyle.position === "right" ? Edges.Left
                 : Edges.Top
 
@@ -93,7 +121,7 @@ Item {
                 rect: root.anchorRect
                 gravity: contextPopup.side
                 edges: contextPopup.side
-                adjustment: DockStyle.vertical ? PopupAdjustment.SlideY : PopupAdjustment.SlideX
+                adjustment: root.popupVertical ? PopupAdjustment.SlideY : PopupAdjustment.SlideX
             }
 
             HyprlandFocusGrab {
@@ -142,8 +170,8 @@ Item {
                     id: menuScale
                     origin.x: contextPopup.side === Edges.Right ? 0 : contextPopup.side === Edges.Left ? menuBackground.width : menuBackground.width / 2
                     origin.y: contextPopup.side === Edges.Top ? menuBackground.height : menuBackground.height / 2
-                    xScale: DockStyle.vertical ? 0.01 : 0.8
-                    yScale: DockStyle.vertical ? 0.8 : 0.01
+                    xScale: root.popupVertical ? 0.01 : 0.8
+                    yScale: root.popupVertical ? 0.8 : 0.01
                 }
 
                 Component.onCompleted: openAnim.start()
@@ -152,7 +180,7 @@ Item {
                     id: openAnim
                     NumberAnimation {
                         target: menuScale
-                        property: DockStyle.vertical ? "xScale" : "yScale"
+                        property: root.popupVertical ? "xScale" : "yScale"
                         to: 1
                         duration: 500
                         easing.type: Easing.BezierSpline
@@ -160,7 +188,7 @@ Item {
                     }
                     NumberAnimation {
                         target: menuScale
-                        property: DockStyle.vertical ? "yScale" : "xScale"
+                        property: root.popupVertical ? "yScale" : "xScale"
                         to: 1
                         duration: Appearance.animationCurves.expressiveDefaultSpatialDuration
                         easing.type: Easing.BezierSpline
@@ -213,7 +241,47 @@ Item {
                         }
                     }
 
-                    ContextMenuSeparator {}
+                    ContextMenuSeparator {
+                        visible: root.desktopEntry !== null
+                    }
+
+                    ContextMenuItem {
+                        iconName: "open_in_new"
+                        label: Translation.tr("Open in workspace")
+                        enabled: root.desktopEntry !== null
+                        pointingHandCursor: false
+                    }
+
+                    RowLayout {
+                        visible: root.desktopEntry !== null
+                        Layout.leftMargin: 8
+                        Layout.rightMargin: 8
+                        Layout.bottomMargin: 4
+                        spacing: 2
+
+                        Repeater {
+                            model: contextPopup.workspacesShown
+                            delegate: RippleButton {
+                                id: launchWsButton
+                                required property int index
+                                implicitWidth: 28
+                                implicitHeight: 28
+                                buttonRadius: Appearance.rounding.small
+                                contentItem: StyledText {
+                                    anchors.centerIn: parent
+                                    text: String(launchWsButton.index + 1)
+                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    horizontalAlignment: Text.AlignHCenter
+                                    color: Appearance.m3colors.m3onSurface
+                                }
+                                onClicked: root.openInWorkspace(launchWsButton.index + 1)
+                            }
+                        }
+                    }
+
+                    ContextMenuSeparator {
+                        visible: root.hasWindows
+                    }
 
                     ContextMenuItem {
                         visible: root.hasWindows
