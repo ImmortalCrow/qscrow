@@ -105,12 +105,36 @@ Singleton {
         ])
     }
 
+    function applyWindowSwitcherBinds() {
+        if (WM.compositor !== "hyprland" || !Config.ready) return
+        const enabled = Config.options?.windowSwitcher?.enable ?? true
+        Quickshell.execDetached([
+            "python3", root.configuratorScriptPath,
+            "--file", root.shellOverridesPath,
+            "--window-switcher-binds", enabled ? "on" : "off"
+        ])
+    }
+
+    Component.onCompleted: {
+        if (Config.ready) root.applyWindowSwitcherBinds()
+    }
+
     // The palette can be loaded before the config, in which case the first
     // apply from MaterialThemeLoader was skipped.
     Connections {
         target: Config
         function onReadyChanged() {
-            if (Config.ready) root.applyBorderColors()
+            if (Config.ready) {
+                root.applyBorderColors()
+                root.applyWindowSwitcherBinds()
+            }
+        }
+    }
+
+    Connections {
+        target: Config.options.windowSwitcher
+        function onEnableChanged() {
+            root.applyWindowSwitcherBinds()
         }
     }
 

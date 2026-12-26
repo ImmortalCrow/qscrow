@@ -16,20 +16,30 @@ Scope {
 
     property var action: RegionSelection.SnipAction.Copy
     property var selectionMode: RegionSelection.SelectionMode.RectCorners
-    
-    Variants {
-        model: Quickshell.screens
-        delegate: Loader {
-            id: regionSelectorLoader
-            required property var modelData
-            active: GlobalStates.regionSelectorOpen
+    property var targetScreen: null
 
-            sourceComponent: RegionSelection {
-                screen: regionSelectorLoader.modelData
-                onDismiss: root.dismiss()
-                action: root.action
-                selectionMode: root.selectionMode
-            }
+    function focusedScreen() {
+        const name = Hyprland.focusedMonitor?.name ?? "";
+        const screens = Quickshell.screens;
+        for (let i = 0; i < screens.length; ++i) {
+            if (screens[i].name === name) return screens[i];
+        }
+        return screens[0];
+    }
+
+    function openSelector() {
+        root.targetScreen = root.focusedScreen();
+        GlobalStates.regionSelectorOpen = true;
+    }
+
+    Loader {
+        id: regionSelectorLoader
+        active: GlobalStates.regionSelectorOpen
+        sourceComponent: RegionSelection {
+            screen: root.targetScreen
+            onDismiss: root.dismiss()
+            action: root.action
+            selectionMode: root.selectionMode
         }
     }
 
@@ -47,7 +57,7 @@ Scope {
         }
         root.action = RegionSelection.SnipAction.Copy
         root.selectionMode = RegionSelection.SelectionMode.RectCorners
-        GlobalStates.regionSelectorOpen = true
+        root.openSelector()
     }
 
     function search() {
@@ -57,19 +67,19 @@ Scope {
         } else {
             root.selectionMode = RegionSelection.SelectionMode.RectCorners
         }
-        GlobalStates.regionSelectorOpen = true
+        root.openSelector()
     }
 
     function ocr() {
         root.action = RegionSelection.SnipAction.CharRecognition
         root.selectionMode = RegionSelection.SelectionMode.RectCorners
-        GlobalStates.regionSelectorOpen = true
+        root.openSelector()
     }
 
     function qr() {
         root.action = RegionSelection.SnipAction.QrCode
         root.selectionMode = RegionSelection.SelectionMode.RectCorners
-        GlobalStates.regionSelectorOpen = true
+        root.openSelector()
     }
 
     function record() {
@@ -79,7 +89,7 @@ Scope {
         }
         root.action = RegionSelection.SnipAction.Record
         root.selectionMode = RegionSelection.SelectionMode.RectCorners
-        GlobalStates.regionSelectorOpen = true
+        root.openSelector()
     }
 
     function recordWithSound() {
@@ -90,7 +100,7 @@ Scope {
         Config.options.screenRecord.systemAudio = true
         root.action = RegionSelection.SnipAction.Record
         root.selectionMode = RegionSelection.SelectionMode.RectCorners
-        GlobalStates.regionSelectorOpen = true
+        root.openSelector()
     }
 
     IpcHandler {

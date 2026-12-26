@@ -70,7 +70,7 @@ Singleton {
             }
 
             property JsonObject cheatsheet: JsonObject {
-                property int tabIndex: 0
+                property int tabIndex: 1
             }
 
             property JsonObject sidebar: JsonObject {

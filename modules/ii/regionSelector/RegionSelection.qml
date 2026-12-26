@@ -245,10 +245,13 @@ PanelWindow {
         stdout: StdioCollector {
             id: imageDimensionCollector
             onStreamFinished: {
-                imageRegions = RegionFunctions.filterImageRegions(
-                    JSON.parse(imageDimensionCollector.text),
-                    root.windowRegions
-                );
+                let parsed = [];
+                try {
+                    parsed = JSON.parse(imageDimensionCollector.text);
+                } catch (e) {
+                    console.warn("[RegionSelection] region detection returned invalid JSON:", e);
+                }
+                imageRegions = RegionFunctions.filterImageRegions(parsed, root.windowRegions);
             }
         }
     }
@@ -282,6 +285,7 @@ PanelWindow {
         if (root.regionWidth <= 0 || root.regionHeight <= 0) {
             console.warn("[Region Selector] Invalid region size, skipping snip.");
             root.dismiss();
+            return;
         }
 
         // Clamp region to screen bounds
@@ -298,6 +302,22 @@ PanelWindow {
         const screenshotDir = Config.options.screenSnip.savePath !== "" ? //
             Config.options.screenSnip.savePath : "";
         var screenshotAction = root.getScreenshotAction();
+        if (ScreenshotAction.usesNativeEditor(screenshotAction, ScreenshotAction.currentAnnotationBackend())) {
+            const crop = ScreenshotEditor.cropRect(root.regionX, root.regionY,
+                root.regionWidth, root.regionHeight, root.monitorScale);
+            ScreenshotEditor.openFromSnip(root.screenshotPath,
+                crop.x, crop.y, crop.width, crop.height, root.screen);
+            root.dismiss();
+            return;
+        }
+        const recordingRegion = ScreenshotAction.recordingRegionFor(
+            root.regionX, //
+            root.regionY, //
+            root.regionWidth, //
+            root.regionHeight, //
+            root.monitorOffsetX, //
+            root.monitorOffsetY
+        );
         const command = ScreenshotAction.getCommand(
             root.regionX * root.monitorScale, //
             root.regionY * root.monitorScale, //
@@ -307,7 +327,8 @@ PanelWindow {
             screenshotAction, //
             screenshotDir, //
             Config.options.screenRecord.systemAudio, //
-            Config.options.screenRecord.microphone
+            Config.options.screenRecord.microphone, //
+            recordingRegion
         )
         Quickshell.execDetached(command);
         if (root.action == RegionSelection.SnipAction.Record || root.action == RegionSelection.SnipAction.RecordWithSound) {
