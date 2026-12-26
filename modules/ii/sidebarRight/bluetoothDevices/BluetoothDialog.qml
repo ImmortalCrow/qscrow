@@ -14,23 +14,37 @@ import Quickshell.Wayland
 
 WindowDialog {
     id: root
+    // The list the user sees: the service list narrowed by the search
+    // field, in the service's own order (connected devices first).
+    readonly property var visibleNetworks: StringUtils.filterByQuery(BluetoothStatus.friendlyDeviceList, searchField.text, ["name"])
     backgroundHeight: 600
 
     WindowDialogTitle {
         text: Translation.tr("Bluetooth devices")
     }
+
+    DialogSearchField {
+        id: searchField
+        Layout.fillWidth: true
+        placeholderText: Translation.tr("Search devices")
+    }
+
     WindowDialogSeparator {
-        visible: !(Bluetooth.defaultAdapter?.discovering ?? false)
+        visible: !BluetoothStatus.discovering
     }
     StyledIndeterminateProgressBar {
-        visible: Bluetooth.defaultAdapter?.discovering ?? false
+        visible: BluetoothStatus.discovering
         Layout.fillWidth: true
         Layout.topMargin: -8
         Layout.bottomMargin: -8
         Layout.leftMargin: -Appearance.rounding.large
         Layout.rightMargin: -Appearance.rounding.large
     }
-    StyledListView {
+    // The list viewport. The dialog keeps a fixed height, so this zone always
+    // reserves the same space between the search bar and the footer: an empty
+    // result draws its message inside the zone instead of collapsing the
+    // content and leaving the search block alone in the panel.
+    Item {
         Layout.fillHeight: true
         Layout.fillWidth: true
         Layout.topMargin: -15
@@ -38,20 +52,35 @@ WindowDialog {
         Layout.leftMargin: -Appearance.rounding.large
         Layout.rightMargin: -Appearance.rounding.large
 
-        clip: true
-        spacing: 0
-        animateAppearance: false
+        ListView {
+            id: devicesView
+            anchors.fill: parent
 
-        model: ScriptModel {
-            values: BluetoothStatus.friendlyDeviceList
-        }
-        delegate: BluetoothDeviceItem {
-            required property BluetoothDevice modelData
-            device: modelData
-            anchors {
-                left: parent?.left
-                right: parent?.right
+            clip: true
+            spacing: 0
+
+            model: ScriptModel {
+                values: root.visibleNetworks
             }
+
+            TouchpadScrollArea { flickable: devicesView }
+
+            delegate: BluetoothDeviceItem {
+                required property var modelData
+                device: modelData
+                width: ListView.view.width
+            }
+        }
+
+        StyledText {
+            // Without a query an empty list leaves the zone blank, as before;
+            // a query always gets an explanation in the same zone.
+            visible: searchField.text.length > 0 && root.visibleNetworks.length === 0
+            anchors.centerIn: parent
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            color: Appearance.colors.colSubtext
+            text: Translation.tr("No devices match your search")
         }
     }
     WindowDialogSeparator {}

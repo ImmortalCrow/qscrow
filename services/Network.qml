@@ -30,7 +30,12 @@ Singleton {
             return 1;
         return b.strength - a.strength;
     })
+    property var savedWifiSsids: []
     property string wifiStatus: "disconnected"
+
+    function isWifiSaved(ssid: string): bool {
+        return !!ssid && root.savedWifiSsids.includes(ssid);
+    }
 
     property string networkName: ""
     property int networkStrength
@@ -81,8 +86,13 @@ Singleton {
 
     }
 
-    function disconnectWifiNetwork(): void {
-        if (active) disconnectProc.exec(["nmcli", "connection", "down", active.ssid]);
+    function disconnectWifiNetwork(ssid = active?.ssid ?? ""): void {
+        if (ssid) disconnectProc.exec(["nmcli", "connection", "down", ssid]);
+    }
+
+    function forgetWifiNetwork(ssid: string): void {
+        if (!ssid) return;
+        forgetProc.exec(["nmcli", "connection", "delete", ssid]);
     }
 
     function openPublicWifiPortal() {
@@ -115,6 +125,7 @@ Singleton {
             onRead: line => {
                 // print(line)
                 getNetworks.running = true
+                getSavedWifiProfiles.running = true
             }
         }
         stderr: SplitParser {
@@ -135,6 +146,14 @@ Singleton {
         id: disconnectProc
         stdout: SplitParser {
             onRead: getNetworks.running = true
+        }
+    }
+
+    Process {
+        id: forgetProc
+        onExited: {
+            getSavedWifiProfiles.running = true
+            getNetworks.running = true
         }
     }
 
@@ -176,6 +195,7 @@ Singleton {
         if (!updateNetworkName.running) updateNetworkName.running = true;
         if (!updateNetworkStrength.running) updateNetworkStrength.running = true;
         if (!updateNetworkDetails.running) updateNetworkDetails.running = true;
+        if (!getSavedWifiProfiles.running) getSavedWifiProfiles.running = true;
         if (refreshPublicIp && (root.ethernet || root.wifi) && !updatePublicIp.running) {
             updatePublicIp.running = true;
         }
@@ -433,6 +453,21 @@ Singleton {
                         }));
                     }
                 }
+            }
+        }
+    }
+
+    Process {
+        id: getSavedWifiProfiles
+        running: true
+        command: ["sh", "-c", "nmcli -t -f NAME,TYPE c show | awk -F: '$2 == \"802-11-wireless\" {print $1}'"]
+        environment: ({
+            LANG: "C",
+            LC_ALL: "C"
+        })
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.savedWifiSsids = text.trim().split("\n").filter(name => name.length > 0);
             }
         }
     }

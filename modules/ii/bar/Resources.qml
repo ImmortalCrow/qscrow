@@ -41,6 +41,16 @@ BarWidgetSwitcherArea {
             Resource {
                 contentColor: root.contentColor
                 contentColorOverridden: root.contentColorOverridden
+                iconName: "developer_board"
+                label: "GPU"
+                shown: Config.options.bar.resources.alwaysShowGpu && ResourceUsage.hasGpu
+                percentage: ResourceUsage.gpuUsage
+                Layout.leftMargin: shown ? 6 : 0
+                warningThreshold: Config.options.bar.resources.gpuWarningThreshold
+            }
+            Resource {
+                contentColor: root.contentColor
+                contentColorOverridden: root.contentColorOverridden
                 iconName: "thermostat"
                 label: "TMP"
                 shown: Config.options.bar.resources.alwaysShowCpuTemp
@@ -61,10 +71,20 @@ BarWidgetSwitcherArea {
                 contentColorOverridden: root.contentColorOverridden
                 iconName: "swap_horiz"
                 label: "SWP"
-                shown: Config.options.bar.resources.alwaysShowSwap
+                shown: Config.options.bar.resources.alwaysShowSwap && ResourceUsage.hasSwap
                 percentage: ResourceUsage.swapUsedPercentage
                 Layout.leftMargin: shown ? 6 : 0
                 warningThreshold: Config.options.bar.resources.swapWarningThreshold
+            }
+            Resource {
+                contentColor: root.contentColor
+                contentColorOverridden: root.contentColorOverridden
+                iconName: "compress"
+                label: "ZRAM"
+                shown: Config.options.bar.resources.alwaysShowZram && ResourceUsage.hasZram
+                percentage: ResourceUsage.zramUsedPercentage
+                Layout.leftMargin: shown ? 6 : 0
+                warningThreshold: Config.options.bar.resources.zramWarningThreshold
             }
         }
     }
@@ -94,6 +114,16 @@ BarWidgetSwitcherArea {
             Resource {
                 contentColor: root.contentColor
                 contentColorOverridden: root.contentColorOverridden
+                iconName: "developer_board"
+                label: "GPU"
+                shown: Config.options.bar.resources.alwaysShowGpu && ResourceUsage.hasGpu
+                percentage: ResourceUsage.gpuUsage
+                Layout.leftMargin: shown ? 6 : 0
+                warningThreshold: Config.options.bar.resources.gpuWarningThreshold
+            }
+            Resource {
+                contentColor: root.contentColor
+                contentColorOverridden: root.contentColorOverridden
                 iconName: "thermostat"
                 label: "TMP"
                 shown: Config.options.bar.resources.alwaysShowCpuTemp
@@ -114,10 +144,20 @@ BarWidgetSwitcherArea {
                 contentColorOverridden: root.contentColorOverridden
                 iconName: "swap_horiz"
                 label: "SWP"
-                shown: Config.options.bar.resources.alwaysShowSwap
+                shown: Config.options.bar.resources.alwaysShowSwap && ResourceUsage.hasSwap
                 percentage: ResourceUsage.swapUsedPercentage
                 Layout.leftMargin: shown ? 6 : 0
                 warningThreshold: Config.options.bar.resources.swapWarningThreshold
+            }
+            Resource {
+                contentColor: root.contentColor
+                contentColorOverridden: root.contentColorOverridden
+                iconName: "compress"
+                label: "ZRAM"
+                shown: Config.options.bar.resources.alwaysShowZram && ResourceUsage.hasZram
+                percentage: ResourceUsage.zramUsedPercentage
+                Layout.leftMargin: shown ? 6 : 0
+                warningThreshold: Config.options.bar.resources.zramWarningThreshold
             }
         }
     }
@@ -151,6 +191,17 @@ BarWidgetSwitcherArea {
                 contentColor: root.contentColor
                 contentColorOverridden: root.contentColorOverridden
                 Layout.alignment: Qt.AlignHCenter
+                iconName: "developer_board"
+                label: "GPU"
+                vertical: true
+                visible: Config.options.bar.resources.alwaysShowGpu && ResourceUsage.hasGpu
+                percentage: ResourceUsage.gpuUsage
+                warningThreshold: Config.options.bar.resources.gpuWarningThreshold
+            }
+            Resource {
+                contentColor: root.contentColor
+                contentColorOverridden: root.contentColorOverridden
+                Layout.alignment: Qt.AlignHCenter
                 iconName: "thermostat"
                 label: "TMP"
                 vertical: true
@@ -174,9 +225,20 @@ BarWidgetSwitcherArea {
                 iconName: "swap_horiz"
                 label: "SWP"
                 vertical: true
-                visible: Config.options.bar.resources.alwaysShowSwap
+                visible: Config.options.bar.resources.alwaysShowSwap && ResourceUsage.hasSwap
                 percentage: ResourceUsage.swapUsedPercentage
                 warningThreshold: Config.options.bar.resources.swapWarningThreshold
+            }
+            Resource {
+                contentColor: root.contentColor
+                contentColorOverridden: root.contentColorOverridden
+                Layout.alignment: Qt.AlignHCenter
+                iconName: "compress"
+                label: "ZRAM"
+                vertical: true
+                visible: Config.options.bar.resources.alwaysShowZram && ResourceUsage.hasZram
+                percentage: ResourceUsage.zramUsedPercentage
+                warningThreshold: Config.options.bar.resources.zramWarningThreshold
             }
         }
     }
@@ -210,6 +272,17 @@ BarWidgetSwitcherArea {
                 contentColor: root.contentColor
                 contentColorOverridden: root.contentColorOverridden
                 Layout.alignment: Qt.AlignHCenter
+                iconName: "developer_board"
+                label: "GPU"
+                vertical: true
+                visible: Config.options.bar.resources.alwaysShowGpu && ResourceUsage.hasGpu
+                percentage: ResourceUsage.gpuUsage
+                warningThreshold: Config.options.bar.resources.gpuWarningThreshold
+            }
+            Resource {
+                contentColor: root.contentColor
+                contentColorOverridden: root.contentColorOverridden
+                Layout.alignment: Qt.AlignHCenter
                 iconName: "thermostat"
                 label: "TMP"
                 vertical: true
@@ -233,9 +306,20 @@ BarWidgetSwitcherArea {
                 iconName: "swap_horiz"
                 label: "SWP"
                 vertical: true
-                visible: Config.options.bar.resources.alwaysShowSwap
+                visible: Config.options.bar.resources.alwaysShowSwap && ResourceUsage.hasSwap
                 percentage: ResourceUsage.swapUsedPercentage
                 warningThreshold: Config.options.bar.resources.swapWarningThreshold
+            }
+            Resource {
+                contentColor: root.contentColor
+                contentColorOverridden: root.contentColorOverridden
+                Layout.alignment: Qt.AlignHCenter
+                iconName: "compress"
+                label: "ZRAM"
+                vertical: true
+                visible: Config.options.bar.resources.alwaysShowZram && ResourceUsage.hasZram
+                percentage: ResourceUsage.zramUsedPercentage
+                warningThreshold: Config.options.bar.resources.zramWarningThreshold
             }
         }
     }

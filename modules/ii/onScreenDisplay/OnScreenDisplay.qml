@@ -67,15 +67,15 @@ Scope {
     }
 
     Connections {
-        // Listen to volume changes
-        target: Audio.sink?.audio ?? null
-        function onVolumeChanged() {
+        // Listen to pactl-backed volume & mute changes (preserves DynamicIsland OSD guard)
+        target: Audio
+        function onValueChanged() {
             if (!Audio.ready)
                 return;
             root.currentIndicator = "volume";
             root.triggerOsd();
         }
-        function onMutedChanged() {
+        function onOutputMutedChanged() {
             if (!Audio.ready)
                 return;
             root.currentIndicator = "volume";

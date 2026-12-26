@@ -34,6 +34,7 @@ Singleton {
     property bool overlayOpen: false
     property bool overviewOpen: false
     property bool windowSwitcherOpen: false
+    property bool advancedPasteOpen: false
     property bool regionSelectorOpen: false
     property bool screenshotEditorOpen: false
     property bool searchOpen: false

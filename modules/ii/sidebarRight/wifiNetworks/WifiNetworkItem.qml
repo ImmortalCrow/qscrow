@@ -9,12 +9,19 @@ import QtQuick.Layouts
 DialogListItem {
     id: root
     required property WifiAccessPoint wifiNetwork
+    property bool expanded: false
+    // The Settings → Wi-Fi pane turns this on so every row carries a
+    // 4th-level detail entry point; the right-pane dialog leaves it off.
+    property bool showSettingsButton: false
     enabled: !(Network.wifiConnectTarget === root.wifiNetwork && !wifiNetwork?.active)
+    pointingHandCursor: !expanded
 
     active: (wifiNetwork?.askingPassword || wifiNetwork?.active) ?? false
-    onClicked: {
-        Network.connectToWifiNetwork(wifiNetwork);
-    }
+    onClicked: expanded = !expanded
+
+    // Keep the row in sync with its expanded controls; DialogListItem's
+    // implicitHeight binding can stay stale when a hidden child appears.
+    height: contentItem.implicitHeight + verticalPadding * 2
 
     contentItem: ColumnLayout {
         anchors {
@@ -25,8 +32,16 @@ DialogListItem {
             rightMargin: root.horizontalPadding
         }
         spacing: 0
+        // An anchored ColumnLayout does not refresh its implicitHeight when a
+        // child becomes visible, so the dialog row would clip expanded
+        // controls. Sum the visible children explicitly instead.
+        implicitHeight: nameRow.implicitHeight
+            + (actionRow.visible ? actionRow.implicitHeight + actionRow.Layout.topMargin : 0)
+            + (passwordPrompt.visible ? passwordPrompt.implicitHeight : 0)
+            + (publicWifiPortal.visible ? publicWifiPortal.implicitHeight : 0)
 
         RowLayout {
+            id: nameRow
             // Name
             spacing: 10
             MaterialSymbol {
@@ -48,6 +63,55 @@ DialogListItem {
                 iconSize: Appearance.font.pixelSize.larger
                 color: Appearance.colors.colOnSurfaceVariant
             }
+            MaterialSymbol {
+                text: "keyboard_arrow_down"
+                iconSize: Appearance.font.pixelSize.larger
+                color: Appearance.colors.colOnLayer3
+                rotation: root.expanded ? 180 : 0
+                Behavior on rotation {
+                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+                }
+            }
+        }
+
+        RowLayout {
+            id: actionRow
+            visible: root.expanded
+            Layout.topMargin: 8
+            Item {
+                Layout.fillWidth: true
+            }
+            DialogButton {
+                visible: Network.isWifiSaved(root.wifiNetwork?.ssid ?? "")
+                colBackground: Appearance.colors.colError
+                colBackgroundHover: Appearance.colors.colErrorHover
+                colRipple: Appearance.colors.colErrorActive
+                colText: Appearance.colors.colOnError
+                buttonText: Translation.tr("Forget")
+                onClicked: {
+                    const ssid = root.wifiNetwork?.ssid;
+                    if (!ssid) return;
+                    root.expanded = false;
+                    Network.forgetWifiNetwork(ssid);
+                }
+            }
+            DialogButton {
+                colBackground: Appearance.colors.colPrimary
+                colBackgroundHover: Appearance.colors.colPrimaryHover
+                colRipple: Appearance.colors.colPrimaryActive
+                colText: Appearance.colors.colOnPrimary
+                buttonText: (root.wifiNetwork?.active ?? false) ? Translation.tr("Disconnect") : Translation.tr("Connect")
+                onClicked: {
+                    const wifiNetwork = root.wifiNetwork;
+                    if (!wifiNetwork) return;
+                    root.expanded = false;
+                    if (wifiNetwork.active) {
+                        Network.disconnectWifiNetwork(wifiNetwork.ssid);
+                    } else {
+                        Network.connectToWifiNetwork(wifiNetwork);
+                    }
+                }
+            }
         }
 
         ColumnLayout { // Password
@@ -55,13 +119,10 @@ DialogListItem {
             Layout.topMargin: 8
             visible: root.wifiNetwork?.askingPassword ?? false
 
-            MaterialTextField {
+            PasswordField {
                 id: passwordField
                 Layout.fillWidth: true
                 placeholderText: Translation.tr("Password")
-
-                // Password
-                echoMode: TextInput.Password
                 inputMethodHints: Qt.ImhSensitiveData
 
                 onAccepted: {

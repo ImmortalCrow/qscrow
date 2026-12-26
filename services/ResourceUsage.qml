@@ -7,7 +7,12 @@ import Quickshell
 import Quickshell.Io
 
 /**
- * Simple polled resource usage service with RAM, Swap, CPU and Disk usage.
+ * Simple polled resource usage service with RAM, Swap, Zram, CPU, Disk and
+ * GPU usage. Swap figures exclude zram devices so the two are reported
+ * separately. GPUs are listed individually (see scripts/diagnostics/gpu-usage.sh)
+ * with the bar-facing aggregates taking the busiest card. Disks are listed
+ * individually too, one entry per mounted block device, with the bar-facing
+ * aggregate taken from the root filesystem.
  */
 Singleton {
     id: root
@@ -15,21 +20,29 @@ Singleton {
     property real memoryFree: 0
     property real memoryUsed: memoryTotal - memoryFree
     property real memoryUsedPercentage: memoryUsed / memoryTotal
-    property real swapTotal: 1
+    property real swapTotal: 0
     property real swapFree: 0
     property real swapUsed: swapTotal - swapFree
     property real swapUsedPercentage: swapTotal > 0 ? (swapUsed / swapTotal) : 0
+    property real zramTotal: 0
+    property real zramFree: 0
+    property real zramUsed: zramTotal - zramFree
+    property real zramUsedPercentage: zramTotal > 0 ? (zramUsed / zramTotal) : 0
+    readonly property bool hasSwap: swapTotal > 0
+    readonly property bool hasZram: zramTotal > 0
     property real cpuUsage: 0
     property var previousCpuStats
 
     property string maxAvailableMemoryString: kbToGbString(ResourceUsage.memoryTotal)
     property string maxAvailableSwapString: kbToGbString(ResourceUsage.swapTotal)
+    property string maxAvailableZramString: kbToGbString(ResourceUsage.zramTotal)
     property string maxAvailableCpuString: "--"
 
     readonly property int historyLength: Config?.options.resources.historyLength ?? 60
     property list<real> cpuUsageHistory: []
     property list<real> memoryUsageHistory: []
     property list<real> swapUsageHistory: []
+    property list<real> zramUsageHistory: []
 
     property real cpuTemp: 0
 
@@ -42,7 +55,29 @@ Singleton {
     property list<real> diskUsageHistory: []
     property string maxAvailableDiskString: kbToGbString(diskTotal)
 
+    // One entry per mounted block-device filesystem:
+    // { source, mount, total, used, free }, sizes in KiB. Network and
+    // pseudo filesystems are left out.
+    property var disks: []
+
+    // One entry per physical drive: { name, size, used }, sizes in KiB.
+    // size is the raw device size; used sums the drive's mounted
+    // filesystems, minus /boot.
+    property var drives: []
+    property var driveInfo: []
+
     property string thermalPath: ""
+
+    // One entry per GPU: { vendor, name, usage, memoryUsed, memoryTotal, temperature }.
+    // memory values are KiB; usage is 0..1.
+    property var gpus: []
+    readonly property bool hasGpu: gpus.length > 0
+    readonly property real gpuUsage: maxGpuValue("usage")
+    readonly property real gpuTemperature: maxGpuValue("temperature")
+    readonly property real gpuMemoryUsed: sumGpuValue("memoryUsed")
+    readonly property real gpuMemoryTotal: sumGpuValue("memoryTotal")
+    readonly property string maxAvailableGpuString: gpuMemoryTotal > 0 ? kbToGbString(gpuMemoryTotal) : "--"
+    property list<real> gpuUsageHistory: []
 
     Process {
         id: findThermalPathProc
@@ -86,20 +121,150 @@ Singleton {
 
     Process {
         id: diskProc
-        command: ["df", "-k", "/"]
+        // -P keeps one filesystem per line even for long device names; the
+        // excluded types are pseudo or read-only images, not disks.
+        command: ["df", "-kP", "-x", "tmpfs", "-x", "devtmpfs", "-x", "squashfs", "-x", "overlay", "-x", "efivarfs"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const lines = text.trim().split("\n");
-                if (lines.length >= 2) {
-                    const parts = lines[1].trim().split(/\s+/).map(Number);
-                    if (parts.length >= 4) {
-                        root.diskTotal = parts[1];
-                        root.diskUsed  = parts[2];
-                        root.diskFree  = parts[3];
+                const bySource = new Map()
+                const lines = text.trim().split("\n").slice(1)
+                for (const line of lines) {
+                    const fields = line.trim().split(/\s+/)
+                    if (fields.length < 6) continue
+                    const source = fields[0]
+                    const mount = fields.slice(5).join(" ")
+                    if (!source.startsWith("/dev/") || source.startsWith("/dev/loop") || source.startsWith("/dev/zram")) continue
+                    if (mount === "/boot" || mount === "/boot/efi" || mount === "/efi") continue
+                    const entry = {
+                        source,
+                        mount,
+                        total: Number(fields[1]) || 0,
+                        used: Number(fields[2]) || 0,
+                        free: Number(fields[3]) || 0
+                    }
+                    // Deduplicate multi-mounted filesystems (e.g., Btrfs subvolumes on the same partition),
+                    // preferring "/" and otherwise the shortest mount path.
+                    const prev = bySource.get(source)
+                    if (!prev || (entry.mount === "/" && prev.mount !== "/")
+                        || (prev.mount !== "/" && entry.mount.length < prev.mount.length)) {
+                        bySource.set(source, entry)
                     }
                 }
+                const parsed = Array.from(bySource.values())
+                root.disks = parsed
+                const rootDisk = parsed.find(disk => disk.mount === "/") ?? parsed[0]
+                if (rootDisk) {
+                    root.diskTotal = rootDisk.total
+                    root.diskUsed  = rootDisk.used
+                    root.diskFree  = rootDisk.free
+                }
+                root.updateDrives()
             }
         }
+    }
+
+    Process {
+        id: lsblkProc
+        command: ["lsblk", "-b", "-J", "-o", "NAME,SIZE,TYPE,MOUNTPOINTS"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.driveInfo = root.parseLsblkOutput(text)
+                root.updateDrives()
+            }
+        }
+    }
+
+    function collectMounts(node) {
+        const mounts = []
+        for (const mount of node.mountpoints ?? [])
+            if (mount) mounts.push(mount)
+        for (const child of node.children ?? [])
+            for (const mount of collectMounts(child)) mounts.push(mount)
+        return mounts
+    }
+
+    function parseLsblkOutput(stream) {
+        const parsed = []
+        let tree = []
+        try {
+            tree = JSON.parse(stream ?? "{}").blockdevices ?? []
+        } catch (error) {
+            return parsed
+        }
+        for (const disk of tree) {
+            if (disk.type !== "disk") continue
+            if (/^(zram|loop|ram|sr|fd)/.test(String(disk.name ?? ""))) continue
+            parsed.push({
+                name: disk.name,
+                size: (Number(disk.size) || 0) / 1024,
+                mounts: collectMounts(disk)
+            })
+        }
+        return parsed
+    }
+
+    function updateDrives() {
+        drives = driveInfo.map(drive => {
+            const seenSources = new Set()
+            let used = 0
+            for (const mount of drive.mounts) {
+                if (mount === "/boot" || mount === "/boot/efi" || mount === "/efi") continue
+                const filesystem = disks.find(disk => disk.mount === mount)
+                if (!filesystem || seenSources.has(filesystem.source)) continue
+                seenSources.add(filesystem.source)
+                used += filesystem.used ?? 0
+            }
+            return {
+                name: drive.name,
+                size: drive.size,
+                used: drive.size > 0 ? Math.min(used, drive.size) : used
+            }
+        })
+    }
+
+    Process {
+        id: gpuProc
+        environment: ({ LANG: "C", LC_ALL: "C" })
+        command: ["bash", Quickshell.shellPath("scripts/diagnostics/gpu-usage.sh")]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.gpus = root.parseGpuOutput(text)
+            }
+        }
+    }
+
+    function maxGpuValue(key) {
+        let max = 0
+        for (let i = 0; i < gpus.length; i++)
+            max = Math.max(max, gpus[i][key] ?? 0)
+        return max
+    }
+
+    function sumGpuValue(key) {
+        let sum = 0
+        for (let i = 0; i < gpus.length; i++)
+            sum += gpus[i][key] ?? 0
+        return sum
+    }
+
+    function parseGpuOutput(stream) {
+        const parsed = []
+        const lines = (stream ?? "").trim().split("\n")
+        for (let i = 0; i < lines.length; i++) {
+            if (!lines[i]) continue
+            const fields = lines[i].split("|")
+            if (fields.length < 6) continue
+            parsed.push({
+                vendor: fields[0],
+                name: fields[1],
+                usage: Math.max(0, Math.min(1, (Number(fields[2]) || 0) / 100)),
+                memoryUsed: Number(fields[3]) || 0,
+                memoryTotal: Number(fields[4]) || 0,
+                temperature: Number(fields[5]) || 0
+            })
+        }
+        return parsed
     }
 
     function kbToGbString(kb) {
@@ -114,6 +279,10 @@ Singleton {
         swapUsageHistory = [...swapUsageHistory, swapUsedPercentage]
         if (swapUsageHistory.length > historyLength) swapUsageHistory.shift()
     }
+    function updateZramUsageHistory() {
+        zramUsageHistory = [...zramUsageHistory, zramUsedPercentage]
+        if (zramUsageHistory.length > historyLength) zramUsageHistory.shift()
+    }
     function updateCpuUsageHistory() {
         cpuUsageHistory = [...cpuUsageHistory, cpuUsage]
         if (cpuUsageHistory.length > historyLength) cpuUsageHistory.shift()
@@ -122,20 +291,30 @@ Singleton {
         diskUsageHistory = [...diskUsageHistory, diskUsedPercentage]
         if (diskUsageHistory.length > historyLength) diskUsageHistory.shift()
     }
+    function updateGpuUsageHistory() {
+        gpuUsageHistory = [...gpuUsageHistory, gpuUsage]
+        if (gpuUsageHistory.length > historyLength) gpuUsageHistory.shift()
+    }
     function updateHistories() {
         updateMemoryUsageHistory()
         updateSwapUsageHistory()
+        updateZramUsageHistory()
         updateCpuUsageHistory()
         updateDiskUsageHistory()
+        updateGpuUsageHistory()
     }
 
     Timer {
-        interval: 1
+        // Sample once per second: historyLength entries are meant to cover
+        // historyLength seconds, and a 1 ms tick re-read proc files, spawned
+        // helper processes and rebuilt every history array 1000x per second.
+        interval: 1000
         running: root.consumers > 0
         repeat: true
         onTriggered: {
             fileMeminfo.reload()
             fileStat.reload()
+            fileSwaps.reload()
 
             if (root.thermalPath.length > 0) {
                 fileTemp.reload()
@@ -151,14 +330,36 @@ Singleton {
             if (root.diskTick % 10 === 0) {
                 diskProc.running = false
                 diskProc.running = true
+                lsblkProc.running = false
+                lsblkProc.running = true
             }
             root.diskTick++
 
+            if (!gpuProc.running) gpuProc.running = true
+
             const textMeminfo = fileMeminfo.text()
+            const textSwaps = fileSwaps.text()
             memoryTotal = Number(textMeminfo.match(/MemTotal: *(\d+)/)?.[1] ?? 1)
             memoryFree  = Number(textMeminfo.match(/MemAvailable: *(\d+)/)?.[1] ?? 0)
-            swapTotal   = Number(textMeminfo.match(/SwapTotal: *(\d+)/)?.[1] ?? 1)
-            swapFree    = Number(textMeminfo.match(/SwapFree: *(\d+)/)?.[1] ?? 0)
+
+            // zram devices are backed by RAM but reported by the kernel as swap.
+            // Count them separately and subtract them so Swap means disk swap only.
+            let zramTotalKb = 0
+            let zramUsedKb = 0
+            for (const swapLine of textSwaps.trim().split("\n").slice(1)) {
+                const parts = swapLine.trim().split(/\s+/)
+                if (parts.length < 4 || !parts[0].startsWith("/dev/zram")) continue
+                zramTotalKb += Number(parts[2]) || 0
+                zramUsedKb  += Number(parts[3]) || 0
+            }
+            zramTotal = zramTotalKb
+            zramFree  = zramTotalKb - Math.min(zramTotalKb, zramUsedKb)
+
+            const memSwapTotal = Number(textMeminfo.match(/SwapTotal: *(\d+)/)?.[1] ?? 0)
+            const memSwapFree  = Number(textMeminfo.match(/SwapFree: *(\d+)/)?.[1] ?? 0)
+            swapTotal = Math.max(0, memSwapTotal - zramTotal)
+            const nonZramUsed = Math.max(0, (memSwapTotal - memSwapFree) - zramUsed)
+            swapFree  = swapTotal - Math.min(swapTotal, nonZramUsed)
 
             const textStat = fileStat.text()
             const cpuLine  = textStat.match(/^cpu\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)/)
@@ -181,6 +382,7 @@ Singleton {
 
     FileView { id: fileMeminfo; path: "/proc/meminfo" }
     FileView { id: fileStat;    path: "/proc/stat" }
+    FileView { id: fileSwaps;   path: "/proc/swaps" }
 
     Process {
         id: findCpuMaxFreqProc

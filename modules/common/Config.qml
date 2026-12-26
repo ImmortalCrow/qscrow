@@ -579,13 +579,17 @@ Singleton {
                     property string style: "filled"
                     property bool showValue: false
                     property bool alwaysShowSwap: false
+                    property bool alwaysShowZram: false
                     property bool alwaysShowCpu: true
                     property bool alwaysShowCpuTemp: false
+                    property bool alwaysShowGpu: false
                     property bool alwaysShowDisk: false
                     property bool alwaysShowRam: true
                     property int memoryWarningThreshold: 95
                     property int swapWarningThreshold: 85
+                    property int zramWarningThreshold: 85
                     property int cpuWarningThreshold: 90
+                    property int gpuWarningThreshold: 90
                 }
 
                 property JsonObject aiUsage: JsonObject {
@@ -754,6 +758,7 @@ Singleton {
             }
 
             property JsonObject interactions: JsonObject {
+                property int valueScrollStep: 5
                 property JsonObject scrolling: JsonObject {
                     property bool fasterTouchpadScroll: true // Apply shared touchpad sensitivity to scrollable views
 
@@ -953,6 +958,17 @@ Singleton {
             property JsonObject musicRecognition: JsonObject {
                 property int timeout: 16
                 property int interval: 4
+            }
+
+            property JsonObject advancedPaste: JsonObject {
+                property bool showAi: true
+                property string defaultTransform: "plain"
+                property string aiPrompt: "Rewrite this text clearly and concisely."
+                property string pasteCommand: "ydotool key -d 1 29:1 47:1 47:0 29:0"
+                property real pasteDelay: 0.08
+                property bool ocrOpensPopup: false
+                property string ocrLanguages: "auto"
+                property bool colorPickerOpensPopup: false
             }
 
             property JsonObject search: JsonObject {

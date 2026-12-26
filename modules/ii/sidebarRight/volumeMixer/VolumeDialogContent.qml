@@ -11,7 +11,9 @@ ColumnLayout {
     id: root
     required property bool isSink
     readonly property list<var> appPwNodes: isSink ? Audio.outputAppNodes : Audio.inputAppNodes
-    readonly property list<var> devices: isSink ? Audio.outputDevices : Audio.inputDevices
+    // pactl is the device registry: using PwNodes here dropped any device
+    // quickshell had not negotiated yet even though pactl knew it.
+    readonly property var devices: isSink ? AudioDevices.outputNames : AudioDevices.inputNames
     readonly property bool hasApps: appPwNodes.length > 0
     spacing: 16
 
@@ -29,6 +31,7 @@ ColumnLayout {
             }
             required property var modelData
             node: modelData
+            clampItem: root
         }
         PagePlaceholder {
             icon: "widgets"
@@ -43,21 +46,23 @@ ColumnLayout {
         Layout.fillHeight: false
         Layout.fillWidth: true
         Layout.bottomMargin: 6
-        model: root.devices.map(node => Audio.friendlyDeviceName(node))
-        currentIndex: root.devices.findIndex(item => {
-            if (root.isSink) {
-                return item.id === Pipewire.defaultAudioSink?.id
-            } else {
-                return item.id === Pipewire.defaultAudioSource?.id
-            }
+        model: root.devices.map(name => {
+            const device = root.isSink ? AudioDevices.sink(name) : AudioDevices.source(name);
+            return device?.description || name;
+        })
+        // pactl default names are authoritative; the PipeWire default node can
+        // be null after a device is recreated, which used to clear the choice.
+        currentIndex: root.devices.findIndex(name => {
+            return root.isSink
+                ? name === AudioDevices.defaultSinkName
+                : name === AudioDevices.defaultSourceName;
         })
         onActivated: (index) => {
-            print(index)
-            const item = root.devices[index]
+            const name = root.devices[index]
             if (root.isSink) {
-                Audio.setDefaultSink(item)
+                AudioDevices.setDefaultSink(name)
             } else {
-                Audio.setDefaultSource(item)
+                AudioDevices.setDefaultSource(name)
             }
         }
     }
