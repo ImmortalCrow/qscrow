@@ -428,6 +428,15 @@ ContentPage {
             title: Translation.tr("Notifications")
             
             GroupedList {
+                ConfigSelectionArray {
+                    Layout.fillWidth: true
+                    currentValue: Config.options.notifications.style
+                    onSelected: newValue => { Config.options.notifications.style = newValue; }
+                    options: [
+                        { displayName: Translation.tr("Standard"), icon: "notifications", value: "standard" },
+                        { displayName: Translation.tr("Bubble"), icon: "water_drop", value: "bubble" }
+                    ]
+                }
                 ConfigComboBox { // too much items for configselectionarray - I know it's not the best place to put this but I can change it later
                     text: Translation.tr("Popup position")
                     buttonIcon: "my_location" 

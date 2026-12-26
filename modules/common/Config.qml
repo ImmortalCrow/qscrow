@@ -523,6 +523,24 @@ Singleton {
                         property string sizeMode: "2x2"
                         property bool expanded: false
                     }
+
+                    property JsonObject devices: JsonObject {
+                        property bool enable: false
+                        property string sizeMode: "2x2"
+                        property string placementStrategy: "free"
+                        property real x: 800
+                        property real y: 100
+                        property real z: 0
+                    }
+
+                    property JsonObject screentime: JsonObject {
+                        property bool enable: false
+                        property string sizeMode: "2x2"
+                        property string placementStrategy: "free"
+                        property real x: 200
+                        property real y: 200
+                        property real z: 0
+                    }
                 }
                 property JsonObject liveWallpaper: JsonObject {
                     property bool pauseOnBattery: false // Pause as soon as the charger is out
@@ -845,6 +863,7 @@ Singleton {
             property JsonObject notifications: JsonObject {
                 property int timeout: 7000
                 property string position: "top_right"
+                property string style: "standard" // "standard" | "bubble"
             }
 
             property JsonObject osd: JsonObject {
@@ -857,6 +876,75 @@ Singleton {
             }
 
             property JsonObject overlay: JsonObject {
+                property JsonObject perfMonitor: JsonObject {
+                    property bool gamesAutoWired: false
+                    property bool autoPin: false
+                    property string style: "bars" // bars | graph | text
+                    property string palette: "accent" // accent | container | mono
+                    property bool fpsOnly: false
+                    property string title: ""
+                    property string footerText: ""
+                    property string cpuName: ""
+                    property string gpuName: ""
+                    property string gpuDevice: "auto"
+                    property bool uppercase: true
+                    property bool showIcons: false
+                    property real scale: 1.0
+                    property int width: 280
+                    property real backgroundOpacity: 0.55
+                    property bool blur: false
+                    property string anchor: "topLeft"
+                    property int snapMargin: 16
+                    property int updateInterval: 1000
+                    property int statsWindow: 30
+                    property int fpsTarget: 60
+                    property bool colorCodeFps: true
+                    property int hotTemp: 85
+                    property bool showFps: true
+                    property bool showFpsAverage: true
+                    property bool showFpsLow1: true
+                    property bool showFpsLow01: false
+                    property bool showFrametime: true
+                    property bool showFrametimeGraph: true
+                    property bool showCpu: true
+                    property bool showCpuUsage: true
+                    property bool showCpuTemp: true
+                    property bool showCpuClock: true
+                    property bool showCpuPower: true
+                    property bool showRam: true
+                    property bool showSwap: false
+                    property bool showGpu: true
+                    property bool showGpuUsage: true
+                    property bool showGpuTemp: true
+                    property bool showGpuClock: true
+                    property bool showGpuMemClock: false
+                    property bool showGpuPower: true
+                    property bool showGpuFan: false
+                    property bool showVram: true
+                    property bool showBattery: true
+                    property bool showBatteryEnergy: true
+                    property bool showBatteryPower: false
+                    property bool showBatteryTime: false
+                    property bool showDetails: true
+                    property bool showProcess: true
+                    property bool showResolution: true
+                    property bool showDriver: true
+                    property bool showSessionTime: true
+                    property bool showClock: false
+                    property bool showStutter: true
+                    property bool showFpsCap: true
+                    property bool showPowerProfile: true
+                    property bool showGameMode: true
+                    property bool showNetwork: false
+                    property bool showNetJitter: false
+                    property bool showNetLoss: false
+                    property bool showNetDown: true
+                    property bool showNetUp: true
+                    property string pingTarget: ""
+                    property bool monoNumbers: true
+                    property int mangohudLogInterval: 100
+                    property bool mangohudHideHud: true
+                }
                 property bool openingZoomAnimation: true
                 property bool darkenScreen: true
                 property bool mouseClickRipple: false

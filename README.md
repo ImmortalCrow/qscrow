@@ -19,7 +19,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 
 <sub>
   <a href="#-showcase">Showcase</a> ·
-  <a href="#-whats-new-in-qscrow-vs-pctradeend4-pc">18 Extra Features</a> ·
+  <a href="#-whats-new-in-qscrow-vs-pctradeend4-pc">21 Extra Features</a> ·
   <a href="#%EF%B8%8F-shortcuts-at-a-glance">Shortcuts</a> ·
   <a href="#-dependencies-beyond-end-4dots-hyprland">Dependencies</a> ·
   <a href="#-installation">Install</a> ·
@@ -57,7 +57,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 
 ## 🚀 What's New in `qscrow` vs `pctrade/end4-pC`
 
-`qscrow` keeps full compatibility with upstream presets while adding **18 integrated features & shell overhauls** on top of [pctrade/end4-pC](https://github.com/pctrade/end4-pC):
+`qscrow` keeps full compatibility with upstream presets while adding **21 integrated features & shell overhauls** on top of [pctrade/end4-pC](https://github.com/pctrade/end4-pC):
 
 | Category | Feature | Highlight |
 |---|---|---|
@@ -78,6 +78,9 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | ⚡ **Launcher & Capture** | **Compact Floating Advanced Paste** | `Super + Shift + V` neat glass menu with `1–9` text/JSON/code/case/AI transforms + MIME guard |
 | 🛠️ **Utilities & QoL** | **Desktop Utilities Overlays** | Pixel-snapping Screen Ruler, Find My Mouse rings, Click & Touchpad Tap Ripples, Winter Snow |
 | 🛠️ **Utilities & QoL** | **GPU, ZRAM & Deduplicated Disk Monitor** | Multi-GPU (NVIDIA + AMD/Intel) utilization/VRAM/temp, ZRAM & Btrfs-deduplicated disks |
+| 🛠️ **Utilities & QoL** | **RivaTuner-Style Performance HUD** | `Super + G` corner-snapping overlay with CPU/GPU/RAM/VRAM/network & optional MangoHud FPS |
+| 🛠️ **Utilities & QoL** | **Connected Devices & Screen Time Widgets** | Native M3 desktop cards for `upower` peripheral batteries & 24h per-app screen time |
+| 🛠️ **Utilities & QoL** | **Liquid-Drop Notification Bubbles** | Optional Material You liquid-drop notifications melting out of the center bar island or corners |
 | 🛠️ **Utilities & QoL** | **Wi-Fi Actions, BlueZ Fallback & XKB Menu** | Wi-Fi search/reveal/Disconnect/Forget, BlueZ D-Bus recovery & click-to-switch XKB bar menu |
 
 ---
@@ -234,6 +237,28 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 </details>
 
 <details>
+<summary><strong>🏎️ RivaTuner-Style Performance HUD Overlay (<code>Super + G</code>)</strong></summary>
+
+- Adds a corner-snapping **Performance** HUD (`bars`, `graph`, `text`, or `fpsOnly` styles) showing CPU/GPU usage, temps, clocks, power, RAM/VRAM, network rates + ping, GameMode status, and optional **MangoHud** live FPS & stutter tracking — respecting laptop dGPU runtime PM so pinned HUDs never wake a sleeping dGPU.
+
+</details>
+
+<details>
+<summary><strong>📱 Connected Devices & ⏳ Screen Time Desktop Widgets</strong></summary>
+
+- **Connected Devices:** Native Material 3 glass desktop card (`2x2` / `1x4`) displaying live battery rings & charging status for wireless mice, keyboards, headphones, and controllers via `upower`.
+- **Screen Time:** Native Material 3 desktop card (`2x2` / `1x4`) with a 24-hour activity timeline and top-apps breakdown tracked cleanly via Hyprland (auto-pausing when locked).
+
+</details>
+
+<details>
+<summary><strong>💧 Liquid-Drop Notification Bubbles</strong></summary>
+
+- Optional **Bubble** notification style (**Settings → Bar → Notifications → Bubble**) using Drip spring physics and a custom liquid shader re-themed to your Material You palette — oozing smoothly out of the center bar island (or floating in any corner) with hover-pause countdown rings, queue overflow counter, and click-to-focus.
+
+</details>
+
+<details>
 <summary><strong>📶 Wi-Fi Actions, BlueZ Resilience & Click-to-Switch XKB Menu</strong></summary>
 
 - **Wi-Fi:** Search filter, password reveal toggle, and one-click **Disconnect** / **Forget** actions inside the Wi-Fi dialog.
@@ -253,7 +278,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | `Alt + Tab` / `Alt + Shift + Tab` | Searchable Window Switcher (`Ctrl + Alt + Tab` pins it open) |
 | `Super + Shift + S` | Region Screenshot (Direct Copy or Edit in Annotation Canvas) |
 | `Super + Shift + V` | Compact Floating Advanced Paste (`1–9` transforms) |
-| `Super + G` | Overlay Widgets (**Live Captions**, **MPV Video Player**, etc.) |
+| `Super + G` | Overlay Widgets (**Performance HUD**, **Live Captions**, **MPV Video Player**, etc.) |
 | `Super + Ctrl + T` | Wallpaper Selector (Local, **Live walls**, **MoeWalls**, Wallhaven, Unsplash, Pexels) |
 | `Super + Shift + U` | Screen Ruler overlay |
 | `Super + Alt + U` | Find My Mouse highlight rings |
@@ -296,7 +321,8 @@ Every extra feature degrades gracefully if its tool is missing — pick only the
 | **Advanced Paste (`Super+Shift+V`)** | `wl-clipboard` `ydotool` | — | `systemctl --user enable --now ydotool` (or configure `pressPasteCommand`) |
 | **Screenshot Editor & Recording** | `grim` `slurp` `wl-clipboard` `imagemagick` `wf-recorder` | — | Mostly already in `illogical-impulse`; `wf-recorder` for screen recording |
 | **Desktop Utilities** | `grim` `python-pillow` `python-numpy` `python-evdev` | — | `pillow`+`numpy` for Screen Ruler edge snapping; `evdev` + `input` group only for touchpad tap ripples |
-| **GPU, ZRAM & Disk Monitor** | `pciutils` `util-linux` `nvidia-utils` *(NVIDIA only)* | — | `nvidia-smi` for NVIDIA GPUs; AMD/Intel read sysfs automatically |
+| **GPU, ZRAM, Disk & Performance HUD** | `pciutils` `util-linux` `nvidia-utils` *(NVIDIA only)* `mangohud` *(optional FPS)* | — | `nvidia-smi`/NVML for NVIDIA GPUs; AMD/Intel read sysfs automatically |
+| **Connected Devices & Screen Time Widgets** | `upower` `python` | — | `upower` for wireless peripheral batteries; Screen Time uses stdlib Python + Hyprland |
 | **PipeWire Audio & Bluetooth** | `pipewire-pulse` `wireplumber` `bluez` `bluez-utils` | — | `pactl` powers the Devices tab & peak meter; `bluez` powers fallback |
 
 <details>
@@ -420,6 +446,7 @@ Huge thanks to the people whose work made `qscrow` possible:
 - **[@pctrade](https://github.com/pctrade)** — for creating [end4-pC](https://github.com/pctrade/end4-pC), the base fork of `illogical-impulse` that `qscrow` is built upon 🙌
 - **[@end-4](https://github.com/end-4)** — for creating the original [dots-hyprland](https://github.com/end-4/dots-hyprland) / `illogical-impulse` shell — an absolute masterpiece of a dotfiles project 🫡
 - **[@rusnakdima](https://github.com/rusnakdima)** — for sharing his [end4-pC](https://github.com/rusnakdima/end4-pC) fork, which inspired and contributed several features and improvements ✨
+- **[@rubberpirate](https://github.com/rubberpirate)** — for [end4-enhanced](https://github.com/rubberpirate/end4-enhanced), the source of the Performance HUD overlay, Connected Devices & Screen Time desktop widgets, and Liquid Notification Bubbles 💧
 - **[@P3DROVFX](https://github.com/P3DROVFX)** — for [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx), used as the reference for the phone integration feature 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — for providing the weather API integration that made the weather widget possible 🙌
 - **[@StarS2112](https://github.com/StarS2112)** — for showcasing `end4-pC` 🙌

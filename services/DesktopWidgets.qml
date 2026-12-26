@@ -24,7 +24,9 @@ Singleton {
         { key: "imageCard",   icon: "photo_size_select_large", name: Translation.tr("Image Card") },
         { key: "sticker",     icon: "sticker",           name: Translation.tr("Sticker") },
         { key: "stocks",      icon: "candlestick_chart", name: Translation.tr("Stocks") },
-        { key: "news",        icon: "newspaper",         name: Translation.tr("News") }
+        { key: "news",        icon: "newspaper",         name: Translation.tr("News") },
+        { key: "devices",     icon: "devices",           name: Translation.tr("Connected Devices") },
+        { key: "screentime",  icon: "hourglass_empty",   name: Translation.tr("Screen Time") }
     ]
 
     readonly property var hidden: Array.from(Config.options.background.widgets.menuHidden)

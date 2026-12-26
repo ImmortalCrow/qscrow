@@ -45,9 +45,9 @@
 
 ---
 
-## 🚀 相比 `pctrade/end4-pC` 新增的全部功能（共 18 项）
+## 🚀 相比 `pctrade/end4-pC` 新增的全部功能（共 21 项）
 
-`qscrow` 在完整兼容上游预设的同时，在 [pctrade/end4-pC](https://github.com/pctrade/end4-pC) 基础上集成了 **18 项增强功能**：
+`qscrow` 在完整兼容上游预设的同时，在 [pctrade/end4-pC](https://github.com/pctrade/end4-pC) 基础上集成了 **21 项增强功能**：
 
 | 分类 | 功能 | 亮点 |
 |---|---|---|
@@ -68,6 +68,9 @@
 | ⚡ **启动器与效率** | **紧凑浮动高级粘贴 (`Super + Shift + V`)** | 光标旁玻璃菜单，数字键 `1–9` 一键格式化文本/JSON/代码块/大小写/AI 转换 |
 | 🛠️ **实用工具与硬件** | **桌面实用浮层** | 像素吸附屏幕标尺 (`Super+Shift+U`)、查找鼠标光环 (`Super+Alt+U`)、点击波纹、冬雪 |
 | 🛠️ **实用工具与硬件** | **GPU、ZRAM 与去重磁盘监控** | 多 GPU (NVIDIA + AMD/Intel) 占用/显存/温度、ZRAM、Btrfs 子卷去重磁盘统计 |
+| 🛠️ **实用工具与硬件** | **RivaTuner 风格性能监控浮层** | `Super + G` 四角吸附 HUD（CPU/GPU/显存/网络与可选 MangoHud 帧率统计） |
+| 🛠️ **实用工具与硬件** | **外设电量 & 屏幕使用时间组件** | 原生 Material 3 玻璃卡片，展示 `upower` 外设电量与 24 小时应用使用时长 |
+| 🛠️ **实用工具与硬件** | **液滴流体通知气泡** | 可选 Material You 主题液滴通知（从顶部栏中心岛或屏幕角落弹出，悬停暂停倒计时） |
 | 🛠️ **实用工具与硬件** | **Wi-Fi 操作、BlueZ 容错与 XKB 菜单** | Wi-Fi 搜索/查看密码/断开/忘记、BlueZ D-Bus 自动恢复、点击式 XKB 键盘布局菜单 |
 
 ---
@@ -150,6 +153,7 @@ killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
 - **[@pctrade](https://github.com/pctrade)** — 创建了 [end4-pC](https://github.com/pctrade/end4-pC)，`qscrow` 正是基于此 `illogical-impulse` 分支构建 🙌
 - **[@end-4](https://github.com/end-4)** — 创建了原始的 [dots-hyprland](https://github.com/end-4/dots-hyprland) / `illogical-impulse` Shell 🫡
 - **[@rusnakdima](https://github.com/rusnakdima)** — 分享了他的 [end4-pC](https://github.com/rusnakdima/end4-pC) 分支，为多项功能与改进提供了重要参考 ✨
+- **[@rubberpirate](https://github.com/rubberpirate)** — 提供了性能监控 HUD、外设电量与屏幕使用时间组件及液滴通知气泡的来源 [end4-enhanced](https://github.com/rubberpirate/end4-enhanced) 💧
 - **[@P3DROVFX](https://github.com/P3DROVFX)** — 提供了 [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx)，作为手机互联功能的重要参考 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — 提供了天气 API 集成 🙌
 - **[@StarS2112](https://github.com/StarS2112)** — 展示了 `end4-pC` 🙌

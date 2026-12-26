@@ -45,9 +45,9 @@
 
 ---
 
-## 🚀 `pctrade/end4-pC` に対する `qscrow` の追加機能（全 18 項目）
+## 🚀 `pctrade/end4-pC` に対する `qscrow` の追加機能（全 21 項目）
 
-`qscrow` は上流プリセット互換を維持しながら、[pctrade/end4-pC](https://github.com/pctrade/end4-pC) に **18 の独自機能・強化**を追加しています：
+`qscrow` は上流プリセット互換を維持しながら、[pctrade/end4-pC](https://github.com/pctrade/end4-pC) に **21 の独自機能・強化**を追加しています：
 
 | 分類 | 機能 | 概要 |
 |---|---|---|
@@ -68,6 +68,9 @@
 | ⚡ **ランチャー・撮影** | **コンパクト Advanced Paste (`Super + Shift + V`)** | カーソル付近の小型グラスメニュー、`1–9` キーでテキスト/JSON/コード/大文字小文字変換 |
 | 🛠️ **ツール・QoL** | **デスクトップユーティリティ** | ピクセル吸着スクリーン定規 (`Super+Shift+U`)、マウス位置強調 (`Super+Alt+U`)、クリック波紋、雪 |
 | 🛠️ **ツール・QoL** | **GPU・ZRAM・ディスク監視** | マルチ GPU (NVIDIA + AMD/Intel) 使用率/VRAM/温度、ZRAM、Btrfs 重複排除ディスク表示 |
+| 🛠️ **ツール・QoL** | **RivaTuner 風パフォーマンス HUD** | `Super + G` 四隅スナップ対応 HUD（CPU/GPU/VRAM/通信・MangoHud FPS 対応） |
+| 🛠️ **ツール・QoL** | **接続デバイス & スクリーンタイムウィジェット** | Material 3 統一デザインの `upower` 周辺機器バッテリー & 24 時間アプリ使用統計 |
+| 🛠️ **ツール・QoL** | **リキッドドロップ通知バブル** | 設定で切替可能な Material You テーマの流体ドロップ通知（バー中央／四隅対応） |
 | 🛠️ **ツール・QoL** | **Wi-Fi 操作・BlueZ 復旧・XKB メニュー** | Wi-Fi 検索/パスワード表示/切断/削除、BlueZ D-Bus フォールバック、クリック式 XKB 配列切替 |
 
 ---
@@ -150,6 +153,7 @@ killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
 - **[@pctrade](https://github.com/pctrade)** — `qscrow` のベースとなった `illogical-impulse` フォーク [end4-pC](https://github.com/pctrade/end4-pC) を作成 🙌
 - **[@end-4](https://github.com/end-4)** — オリジナルの [dots-hyprland](https://github.com/end-4/dots-hyprland) / `illogical-impulse` シェルを作成 🫡
 - **[@rusnakdima](https://github.com/rusnakdima)** — 多くの機能や改善の参考となった自身の [end4-pC](https://github.com/rusnakdima/end4-pC) フォークを公開 ✨
+- **[@rubberpirate](https://github.com/rubberpirate)** — パフォーマンス HUD、接続デバイス & スクリーンタイムウィジェット、リキッド通知バブルの元となった [end4-enhanced](https://github.com/rubberpirate/end4-enhanced) を公開 💧
 - **[@P3DROVFX](https://github.com/P3DROVFX)** — スマートフォン連携機能の参考にした [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx) を公開 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — 天気 API 連携を提供 🙌
 - **[@StarS2112](https://github.com/StarS2112)** — `end4-pC` を紹介 🙌

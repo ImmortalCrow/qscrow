@@ -22,6 +22,8 @@ import qs.modules.ii.background.widgets.timers
 import qs.modules.ii.background.widgets.customtext
 import qs.modules.ii.background.widgets.stocks
 import qs.modules.ii.background.widgets.news
+import qs.modules.ii.background.widgets.devices
+import qs.modules.ii.background.widgets.screentime
 
 Item {
     id: root
@@ -53,6 +55,8 @@ Item {
             { key: "customText" },
             { key: "stocks" },
             { key: "news" },
+            { key: "devices" },
+            { key: "screentime" },
         ]
 
         delegate: FadeLoader {
@@ -87,6 +91,8 @@ Item {
                     case "customText":  return customTextComp
                     case "stocks":      return stocksComp
                     case "news":        return newsComp
+                    case "devices":     return devicesComp
+                    case "screentime":  return screentimeComp
                 }
                 return null
             }
@@ -300,6 +306,28 @@ Item {
     Component {
         id: newsComp
         NewsWidget {
+            screenWidth: root.screen.width
+            screenHeight: root.screen.height
+            scaledScreenWidth: root.screen.width
+            scaledScreenHeight: root.screen.height
+            wallpaperScale: 1
+            wallpaperItem: root.wallpaperItem
+        }
+    }
+    Component {
+        id: devicesComp
+        DevicesWidget {
+            screenWidth: root.screen.width
+            screenHeight: root.screen.height
+            scaledScreenWidth: root.screen.width
+            scaledScreenHeight: root.screen.height
+            wallpaperScale: 1
+            wallpaperItem: root.wallpaperItem
+        }
+    }
+    Component {
+        id: screentimeComp
+        ScreenTimeWidget {
             screenWidth: root.screen.width
             screenHeight: root.screen.height
             scaledScreenWidth: root.screen.width

@@ -17,9 +17,11 @@ Singleton {
         { identifier: "volumeMixer", materialSymbol: "volume_up" },
         { identifier: "liveCaptions", materialSymbol: "closed_caption" },
         { identifier: "videoPlayer", materialSymbol: "movie" },
+        { identifier: "perfMonitor", materialSymbol: "speed" },
     ]
     
     readonly property bool hasPinnedWidgets: root.pinnedWidgetIdentifiers.length > 0
+    property var perfSampler: null
 
     property list<string> pinnedWidgetIdentifiers: []
     property list<var> clickableWidgets: []

@@ -1482,6 +1482,18 @@ ContentPage {
                             name: Translation.tr("News"),
                             enabled: Config.options.background.widgets.news.enable
                         },
+                        {
+                            icon: "devices",
+                            key: "devices",
+                            name: Translation.tr("Connected Devices"),
+                            enabled: Config.options.background.widgets.devices.enable
+                        },
+                        {
+                            icon: "hourglass_empty",
+                            key: "screentime",
+                            name: Translation.tr("Screen Time"),
+                            enabled: Config.options.background.widgets.screentime.enable
+                        },
                         
                     ]
                     delegate: Rectangle {
@@ -1537,6 +1549,10 @@ ContentPage {
                                             Config.options.background.widgets.stocks.enable = checked
                                         else if (modelData.icon === "newspaper")
                                             Config.options.background.widgets.news.enable = checked
+                                        else if (modelData.icon === "devices")
+                                            Config.options.background.widgets.devices.enable = checked
+                                        else if (modelData.icon === "hourglass_empty")
+                                            Config.options.background.widgets.screentime.enable = checked
                                     }
                                 }
                             }

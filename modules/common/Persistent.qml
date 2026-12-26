@@ -210,6 +210,14 @@ Singleton {
                     property real height: 360
                     property real opacity: 1.0
                 }
+                property JsonObject perfMonitor: JsonObject {
+                    property bool pinned: false
+                    property bool clickthrough: true
+                    property real x: 24
+                    property real y: 24
+                    property real width: 0
+                    property real height: 0
+                }
             }
 
             property JsonObject timer: JsonObject {

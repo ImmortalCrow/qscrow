@@ -27,6 +27,7 @@ AbstractOverlayWidget {
     property bool allowCompactWidth: false
     property bool showCenterButton: false
     property bool showClickabilityButton: true
+    property Component titleExtraComponent: null
 
     // Defaults n stuff
     required property var modelData
@@ -270,6 +271,12 @@ AbstractOverlayWidget {
 
                         HoverHandler {
                             id: titleBarButtonsHover
+                        }
+
+                        Loader {
+                            active: root.titleExtraComponent !== null
+                            visible: active
+                            sourceComponent: root.titleExtraComponent
                         }
 
                         TitlebarButton {
