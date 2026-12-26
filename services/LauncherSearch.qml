@@ -153,7 +153,10 @@ Singleton {
         id: completionProc
         function search(q) {
             completionProc.running = false;
-            completionProc.command = ["python3", root.helperScriptPath, "complete", q];
+            completionProc.command = CoreBinary.command(
+                ["menu", "complete", q],
+                ["python3", root.helperScriptPath, "complete", q]
+            );
             completionProc.running = true;
         }
         stdout: SplitParser {
@@ -177,7 +180,11 @@ Singleton {
                 return;
             clipboardClassifyProc.running = false;
             clipboardClassifyProc.seq = ++root.clipboardClassifyState.seq;
-            clipboardClassifyProc.command = ["python3", root.helperScriptPath, "clipboard-classify", JSON.stringify(texts)];
+            const payload = JSON.stringify(texts);
+            clipboardClassifyProc.command = CoreBinary.command(
+                ["menu", "clipboard-classify", payload],
+                ["python3", root.helperScriptPath, "clipboard-classify", payload]
+            );
             clipboardClassifyProc.running = true;
         }
         stdout: SplitParser {
@@ -686,7 +693,10 @@ Singleton {
         function search(q) {
             fileSearchProc.running = false;
             fileSearchProc.targetQuery = q;
-            fileSearchProc.command = [...root.helperCommand, "file-search", q];
+            fileSearchProc.command = CoreBinary.command(
+                ["menu", "file-search", q],
+                [...root.helperCommand, "file-search", q]
+            );
             fileSearchProc.running = true;
         }
         stdout: SplitParser {
@@ -720,10 +730,11 @@ Singleton {
         function search(q) {
             mediaSearchProc.running = false;
             mediaSearchProc.targetQuery = q;
-            mediaSearchProc.command = [
-                "python3", root.helperScriptPath, "media-search", q,
-                JSON.stringify(Config.options.search.tabs.media.folders), "12"
-            ];
+            const foldersJson = JSON.stringify(Config.options.search.tabs.media.folders);
+            mediaSearchProc.command = CoreBinary.command(
+                ["menu", "media-search", q, foldersJson, "12"],
+                ["python3", root.helperScriptPath, "media-search", q, foldersJson, "12"]
+            );
             mediaSearchProc.running = true;
         }
         stdout: SplitParser {

@@ -85,6 +85,7 @@ RSYNC_EXCLUDES=(
     --exclude='.env.*'
     --exclude='*.local'
     --exclude='.cache/'
+    --exclude='rust/qscrow-core/target/'
 )
 
 RSYNC_EXTRA=()

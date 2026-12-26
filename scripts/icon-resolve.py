@@ -12,7 +12,15 @@ def data_dirs():
     home = os.path.expanduser("~")
     data_home = os.environ.get("XDG_DATA_HOME", os.path.join(home, ".local/share"))
     extra = os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":")
-    return [os.path.join(home, ".icons"), os.path.join(data_home, "icons")] + [os.path.join(d, "icons") for d in extra if d]
+    raw = [os.path.join(home, ".icons"), os.path.join(data_home, "icons")] + [os.path.join(d, "icons") for d in extra if d]
+    seen = set()
+    out = []
+    for p in raw:
+        norm = os.path.normpath(p)
+        if norm not in seen:
+            seen.add(norm)
+            out.append(norm)
+    return out
 
 
 def find_theme_roots(theme):

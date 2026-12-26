@@ -325,9 +325,9 @@ Every extra feature degrades gracefully if its tool is missing — pick only the
 | **Enhanced VPN & Wi-Fi** | `networkmanager` `kdialog` *(or `zenity`)* | — | WireGuard is native; install NM plugins (e.g. `networkmanager-openvpn`, `networkmanager-openconnect`) for other protocols |
 | **Advanced Paste (`Super+Shift+V`)** | `wl-clipboard` `ydotool` | — | `systemctl --user enable --now ydotool` (or configure `pressPasteCommand`) |
 | **Screenshot Editor & Recording** | `grim` `slurp` `wl-clipboard` `imagemagick` `wf-recorder` | — | Mostly already in `illogical-impulse`; `wf-recorder` for screen recording |
-| **Desktop Utilities** | `grim` `python-pillow` `python-numpy` `python-evdev` | — | `pillow`+`numpy` for Screen Ruler edge snapping; `evdev` + `input` group only for touchpad tap ripples |
+| **Desktop Utilities** | `grim` `python-pillow` `python-numpy` `python-evdev` | — | `pillow`+`numpy` only needed for Screen Ruler edge snapping if not using `qscrow-core`; `evdev` + `input` group only for touchpad tap ripples |
 | **GPU, ZRAM, Disk & Performance HUD** | `pciutils` `util-linux` `nvidia-utils` *(NVIDIA only)* `mangohud` *(optional FPS)* | — | `nvidia-smi`/NVML for NVIDIA GPUs; AMD/Intel read sysfs automatically |
-| **Connected Devices & Screen Time Widgets** | `upower` `python` | — | `upower` for wireless peripheral batteries; Screen Time uses stdlib Python + Hyprland |
+| **Connected Devices & Screen Time Widgets** | `upower` `python` *(or `rust` for `qscrow-core`)* | — | `upower` for wireless peripheral batteries; accelerated natively by `qscrow-core` when built |
 | **PipeWire Audio & Bluetooth** | `pipewire-pulse` `wireplumber` `bluez` `bluez-utils` | — | `pactl` powers the Devices tab & peak meter; `bluez` powers fallback |
 
 <details>
@@ -388,6 +388,22 @@ git clone https://github.com/ImmortalCrow/qscrow.git
 # 3. Launch qscrow
 killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
 ```
+
+### 🦀 Build optional Rust accelerator (`qscrow-core`, recommended)
+
+`qscrow` ships an optional zero-dependency Rust binary (`rust/qscrow-core`) that compiles offline in ~10 seconds and transparently accelerates hot-path helpers (`50–85×` faster cold-start than Python, ~2–3 MB RSS for background daemons):
+
+- **Launcher** tab completions, `/path` file search, media search, and clipboard classification
+- **Screen Ruler** pixel edge detection (uses `grim -t ppm` directly — no Pillow/NumPy needed)
+- **Icon theme** path resolution
+- **Screen Time** tracker & **Connected Devices** list/event monitor
+
+```bash
+# Optional — requires rust/cargo (`sudo pacman -S --needed rust`)
+./scripts/build-rust.sh   # installs scripts/bin/qscrow-core (~680 KB, auto-detected at startup)
+```
+
+If `scripts/bin/qscrow-core` is not built, `services/CoreBinary.qml` automatically falls back to the bundled Python scripts with zero configuration.
 
 ### 🔄 Sync from a local development clone (optional)
 

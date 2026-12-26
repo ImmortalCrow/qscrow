@@ -60,7 +60,10 @@ Singleton {
         if (resolveProc.running || root.iconQueue.names.length === 0) return
         resolveProc.theme = root.iconTheme
         resolveProc.names = root.iconQueue.names.splice(0)
-        resolveProc.command = ["python3", root.iconResolverPath, resolveProc.theme].concat(resolveProc.names)
+        resolveProc.command = CoreBinary.command(
+            ["icon-resolve", resolveProc.theme].concat(resolveProc.names),
+            ["python3", root.iconResolverPath, resolveProc.theme].concat(resolveProc.names)
+        )
         resolveProc.running = true
     }
 

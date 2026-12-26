@@ -15,7 +15,7 @@ Singleton {
     id: root
 
     property int consumers: 0
-    readonly property bool active: consumers > 0 && !GlobalStates.screenLocked
+    readonly property bool active: CoreBinary.ready && consumers > 0 && !GlobalStates.screenLocked
 
     property var parsedData: null
     readonly property int totalScreentime: parsedData?.total_screentime ?? 0
@@ -25,7 +25,10 @@ Singleton {
 
     Process {
         id: trackerProc
-        command: ["python3", Quickshell.shellPath("scripts/screentime/screentime_tracker.py")]
+        command: CoreBinary.command(
+            ["screentime"],
+            ["python3", Quickshell.shellPath("scripts/screentime/screentime_tracker.py")]
+        )
         running: root.active
     }
 

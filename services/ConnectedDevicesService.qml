@@ -15,7 +15,7 @@ Singleton {
     id: root
 
     property int consumers: 0
-    readonly property bool active: consumers > 0 && !GlobalStates.screenLocked
+    readonly property bool active: CoreBinary.ready && consumers > 0 && !GlobalStates.screenLocked
 
     property var devicesList: []
     property bool loading: true
@@ -37,7 +37,10 @@ Singleton {
 
     Process {
         id: devicesProc
-        command: ["python3", Quickshell.shellPath("scripts/devices/get_devices.py")]
+        command: CoreBinary.command(
+            ["devices-list"],
+            ["python3", Quickshell.shellPath("scripts/devices/get_devices.py")]
+        )
         running: false
         stdout: StdioCollector {
             id: devicesOutputCollector
@@ -57,7 +60,10 @@ Singleton {
 
     Process {
         id: triggerProc
-        command: ["python3", Quickshell.shellPath("scripts/devices/monitor_trigger.py")]
+        command: CoreBinary.command(
+            ["devices-monitor"],
+            ["python3", Quickshell.shellPath("scripts/devices/monitor_trigger.py")]
+        )
         running: root.active
         stdout: StdioCollector {
             onStreamFinished: {

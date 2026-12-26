@@ -163,14 +163,16 @@ Scope {
                     return;
                 }
                 edgeProc.running = false;
-                const command = [
-                    "python3", `${Directories.scriptPath}/screen_ruler_edges.py`,
+                const args = [
                     "--ratio", String(window.ratio),
                     "--tolerance", String(DesktopUtilities.rulerTolerance)
                 ];
                 const outputName = window.screen?.name ?? "";
-                if (outputName.length > 0) command.push("--output", outputName);
-                edgeProc.command = command;
+                if (outputName.length > 0) args.push("--output", outputName);
+                edgeProc.command = CoreBinary.command(
+                    ["ruler-edges"].concat(args),
+                    ["python3", `${Directories.scriptPath}/screen_ruler_edges.py`].concat(args)
+                );
                 edgeProc.running = true;
             }
 
