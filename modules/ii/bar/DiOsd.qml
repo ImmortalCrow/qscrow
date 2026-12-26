@@ -41,7 +41,7 @@ RowLayout {
             switch (GlobalStates.osdIndicatorType) {
                 case "brightness": return `${Math.round((brightnessMonitor?.brightness ?? 0.5) * 100)}`
                 case "gamma":      return `${Math.round((Hyprsunset.gamma ?? 50))}`
-                default:           return `${Math.round((Audio.sink?.audio?.volume ?? 0) * 100)}`
+                default:           return `${Math.round(Audio.value * 100)}`
             }
         }
         font.pixelSize: root.isMaterial ? Appearance.font.pixelSize.normal : Appearance.font.pixelSize.small

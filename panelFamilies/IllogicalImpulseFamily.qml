@@ -3,6 +3,7 @@ import Quickshell
 
 import qs
 import qs.modules.common
+import qs.modules.ii.advancedPaste
 import qs.modules.ii.background
 import qs.modules.ii.bar
 import qs.modules.ii.cheatsheet
@@ -33,6 +34,7 @@ import qs.modules.ii.frame
 
 Scope {
     PanelLoader { extraCondition: !Config.options.bar.vertical; component: Bar {} }
+    PanelLoader { component: AdvancedPaste {} }
     PanelLoader { component: Background {} }
     PanelLoader { component: Cheatsheet {} }
     PanelLoader { extraCondition: Config.options.dock.enable; component: Dock {} }

@@ -295,4 +295,18 @@ Singleton {
             }
         );
     }
+
+    function filterByQuery(items, query, keys) {
+        if (items === null || items === undefined)
+            return [];
+        const text = String(query ?? "").trim().toLowerCase();
+        if (text === "")
+            return items;
+        const tokens = text.split(/\s+/);
+        return Array.from(items).filter(item => {
+            if (item === null || item === undefined)
+                return false;
+            return tokens.every(token => keys.some(key => String(item[key] ?? "").toLowerCase().includes(token)));
+        });
+    }
 }

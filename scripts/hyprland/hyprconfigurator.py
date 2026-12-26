@@ -190,6 +190,8 @@ hl.bind("ALT + SHIFT + Tab", hl.dsp.global("quickshell:windowSwitcherPrev"), {{ 
 hl.bind("CTRL + ALT + Tab", hl.dsp.global("quickshell:windowSwitcherLock"), {{ description = "Window: Pin window switcher" }})
 hl.bind("ALT + Alt_L", hl.dsp.global("quickshell:windowSwitcherCommit"), {{ release = true, transparent = true }}) -- [hidden]
 hl.bind("ALT + Alt_R", hl.dsp.global("quickshell:windowSwitcherCommit"), {{ release = true, transparent = true }}) -- [hidden]
+--##! Utilities
+hl.bind("SUPER + SHIFT + V", hl.dsp.global("quickshell:advancedPaste"), {{ description = "Utilities: Advanced Paste" }})
 {WINDOW_SWITCHER_END}
 """
 
