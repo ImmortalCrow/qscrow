@@ -303,9 +303,13 @@ Item {
                             `magick ${StringUtils.shellSingleQuoteEscape(root.screenshotPath)} +repage -crop ${StringUtils.shellSingleQuoteEscape(ti.unscaledWidth)}x${StringUtils.shellSingleQuoteEscape(ti.unscaledHeight)}+${StringUtils.shellSingleQuoteEscape(ti.unscaledX)}+${StringUtils.shellSingleQuoteEscape(ti.unscaledY)} png:- | ${root.textColorDetectionScriptPath}`
                         ],
                         (out => {
-                            var colorData = JSON.parse(out);
-                            ti.color = ColorUtils.transparentize(colorData.background, 0.4);
-                            tiText.color = colorData.text;
+                            try {
+                                var colorData = JSON.parse(out);
+                                ti.color = ColorUtils.transparentize(colorData.background, 0.4);
+                                tiText.color = colorData.text;
+                            } catch (e) {
+                                console.warn("[ScreenTextOverlay] Failed to parse color JSON:", e);
+                            }
                         })
                     ]);
                 }

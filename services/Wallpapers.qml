@@ -46,11 +46,11 @@ Singleton {
         return `${Directories.genericCache}/thumbnails/large/${hash}.png`;
     }
 
-    property alias directory: folderModel.folder
-    readonly property string effectiveDirectory: getCleanDirPath(folderModel.folder)
+    property alias directory: folderModelObj.folder
+    readonly property string effectiveDirectory: getCleanDirPath(folderModelObj.folder)
     property url defaultFolder: Qt.resolvedUrl(`${Directories.pictures}/Wallpapers`)
-    property alias folderModel: folderModel // Expose for direct binding when needed
-    property alias wallpaperModel: wallpaperModel
+    property alias folderModel: folderModelObj // Expose for direct binding when needed
+    property alias wallpaperModel: wallpaperModelObj
     property string sortMode: Config.options.wallpaperSelector?.sortMode || "custom"
     onSortModeChanged: debounceFilterTimer.restart()
     property var orderMap: ({})
@@ -263,7 +263,7 @@ Singleton {
 
     // Folder model
     FolderListModelWithHistory {
-        id: folderModel
+        id: folderModelObj
         folder: Qt.resolvedUrl(root.defaultFolder)
         caseSensitive: false
         nameFilters: root.extensions.map(ext => `*.${ext}`)
@@ -282,7 +282,7 @@ Singleton {
     onSearchQueryChanged: debounceFilterTimer.restart()
 
     ListModel {
-        id: wallpaperModel
+        id: wallpaperModelObj
     }
 
     FileView {

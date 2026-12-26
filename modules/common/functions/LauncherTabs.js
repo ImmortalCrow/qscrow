@@ -1,3 +1,5 @@
+.pragma library
+
 // Pure helpers for the global search tab strip. No QML dependencies.
 
 var categoryOrder = ["apps", "commands", "settings", "emojis", "clipboard", "folders", "media", "math", "links"];

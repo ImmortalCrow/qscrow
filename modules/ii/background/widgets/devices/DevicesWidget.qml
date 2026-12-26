@@ -27,15 +27,11 @@ AbstractBackgroundWidget {
         NumberAnimation { duration: 250; easing.type: Easing.InOutQuad }
     }
 
-    property var devicesList: []
-    property bool loading: true
+    property var devicesList: ConnectedDevicesService.devicesList
+    property bool loading: ConnectedDevicesService.loading
 
-    function refreshDevices() {
-        if (devicesProc.running) {
-            devicesProc.running = false;
-        }
-        devicesProc.running = true;
-    }
+    Component.onCompleted: ConnectedDevicesService.consumers += 1
+    Component.onDestruction: ConnectedDevicesService.consumers = Math.max(0, ConnectedDevicesService.consumers - 1)
 
     function getDeviceIcon(type) {
         switch (type) {
@@ -77,63 +73,6 @@ AbstractBackgroundWidget {
         return Appearance.colors.colPrimary;
     }
 
-    Process {
-        id: devicesProc
-        command: ["python3", Quickshell.shellPath("scripts/devices/get_devices.py")]
-        running: false
-        stdout: StdioCollector {
-            id: devicesOutputCollector
-            onStreamFinished: {
-                const output = devicesOutputCollector.text.trim();
-                if (output) {
-                    try {
-                        root.devicesList = JSON.parse(output);
-                    } catch (e) {
-                        console.log("[DevicesWidget] Error parsing JSON:", e);
-                    }
-                }
-                root.loading = false;
-            }
-        }
-    }
-
-    // Instant update trigger using dbus-monitor/udevadm background listener
-    Process {
-        id: triggerProc
-        command: ["python3", Quickshell.shellPath("scripts/devices/monitor_trigger.py")]
-        running: !GlobalStates.screenLocked
-        stdout: StdioCollector {
-            onStreamFinished: {
-                triggerProc.running = false;
-                if (!GlobalStates.screenLocked)
-                    refreshDelayTimer.start();
-            }
-        }
-    }
-
-    Timer {
-        id: refreshDelayTimer
-        interval: 350
-        repeat: false
-        onTriggered: {
-            if (GlobalStates.screenLocked) return;
-            root.refreshDevices();
-            triggerProc.running = true;
-        }
-    }
-
-    Timer {
-        id: refreshTimer
-        interval: 30000
-        running: !GlobalStates.screenLocked
-        repeat: true
-        onTriggered: refreshDevices()
-    }
-
-    Component.onCompleted: {
-        refreshDevices();
-    }
-
     WidgetCard {
         id: card
         widget: root
@@ -168,8 +107,8 @@ AbstractBackgroundWidget {
                 }
 
                 Rectangle {
-                    width: 8
-                    height: 3
+                    Layout.preferredWidth: 8
+                    Layout.preferredHeight: 3
                     radius: 1.5
                     color: Appearance.colors.colPrimary
                 }
@@ -208,8 +147,8 @@ AbstractBackgroundWidget {
 
                             // Battery Progress Ring with Center Icon
                             Item {
-                                width: 42
-                                height: 42
+                                Layout.preferredWidth: 42
+                                Layout.preferredHeight: 42
 
                                 CircularProgress {
                                     id: progress
@@ -284,7 +223,7 @@ AbstractBackgroundWidget {
 
             // Divider Line
             Rectangle {
-                width: 1
+                Layout.preferredWidth: 1
                 Layout.fillHeight: true
                 Layout.topMargin: 4
                 Layout.bottomMargin: 4
@@ -306,8 +245,8 @@ AbstractBackgroundWidget {
 
                         // Circular Progress Ring
                         Item {
-                            width: 38
-                            height: 38
+                            Layout.preferredWidth: 38
+                            Layout.preferredHeight: 38
 
                             CircularProgress {
                                 anchors.centerIn: parent

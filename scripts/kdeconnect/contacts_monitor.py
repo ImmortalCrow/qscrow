@@ -9,8 +9,19 @@ import base64
 import quopri
 import time
 import argparse
+import ctypes
+import signal
 from pathlib import Path
 from datetime import date
+
+PR_SET_PDEATHSIG = 1
+
+def set_pdeathsig():
+    try:
+        libc = ctypes.CDLL("libc.so.6")
+        libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM)
+    except Exception:
+        pass
 
 # Try importing Gio for efficient file watching
 try:
@@ -23,7 +34,8 @@ except Exception:
     HAS_GIO = False
 
 
-CACHE_DIR = Path.home() / ".cache" / "illogical-impulse" / "phone" / "contacts"
+_XDG_CACHE = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache"))
+CACHE_DIR = _XDG_CACHE / "quickshell" / "phone" / "contacts"
 
 def get_kpeoplevcard_root():
     xdg_data = os.environ.get("XDG_DATA_HOME")
@@ -338,17 +350,25 @@ class ContactMonitor:
         return True
 
     def run_gio(self):
-        if not self.update_and_emit():
-            return
-
-        gfile = Gio.File.new_for_path(str(self.current_dir))
-        monitor = gfile.monitor_directory(Gio.FileMonitorFlags.NONE, None)
-
+        loop = GLib.MainLoop()
+        monitors = []
+        watched_dir = [None]
         timer_id = [None]
+
+        def handle_stop(signum, frame):
+            try:
+                loop.quit()
+            except Exception:
+                pass
+
+        signal.signal(signal.SIGTERM, handle_stop)
+        signal.signal(signal.SIGINT, handle_stop)
 
         def on_debounced_update():
             timer_id[0] = None
             self.update_and_emit()
+            if self.current_dir and str(self.current_dir) != watched_dir[0]:
+                attach_device_monitor(self.current_dir)
             return False  # GLib.SOURCE_REMOVE (one-shot)
 
         def on_change(file_monitor, file, other_file, event_type):
@@ -358,20 +378,55 @@ class ContactMonitor:
             # Debounce 250ms
             timer_id[0] = GLib.timeout_add(250, on_debounced_update)
 
-        monitor.connect("changed", on_change)
+        def attach_device_monitor(path):
+            try:
+                gfile = Gio.File.new_for_path(str(path))
+                mon = gfile.monitor_directory(Gio.FileMonitorFlags.NONE, None)
+                mon.connect("changed", on_change)
+                monitors.append(mon)
+                watched_dir[0] = str(path)
+            except Exception:
+                pass
 
-        loop = GLib.MainLoop()
+        # Always watch parent kpeoplevcard directory so newly paired devices
+        # are picked up automatically even if no kdeconnect-* dir exists at startup.
+        parent_root = get_kpeoplevcard_root()
+        try:
+            parent_root.mkdir(parents=True, exist_ok=True)
+            parent_gfile = Gio.File.new_for_path(str(parent_root))
+            parent_mon = parent_gfile.monitor_directory(Gio.FileMonitorFlags.NONE, None)
+            parent_mon.connect("changed", on_change)
+            monitors.append(parent_mon)
+        except Exception:
+            pass
+
+        self.update_and_emit()
+        if self.current_dir:
+            attach_device_monitor(self.current_dir)
+
         try:
             loop.run()
         except KeyboardInterrupt:
             pass
 
     def run_fallback(self):
-        while True:
+        stop_requested = [False]
+
+        def handle_stop(signum, frame):
+            stop_requested[0] = True
+
+        signal.signal(signal.SIGTERM, handle_stop)
+        signal.signal(signal.SIGINT, handle_stop)
+
+        while not stop_requested[0]:
             self.update_and_emit()
-            time.sleep(3.0)
+            for _ in range(30):
+                if stop_requested[0]:
+                    break
+                time.sleep(0.1)
 
 def main():
+    set_pdeathsig()
     parser = argparse.ArgumentParser(description="KDE Connect Contacts Monitor for II")
     parser.add_argument("--device", help="Target KDE Connect device ID")
     parser.add_argument("--once", action="store_true", help="Print contacts once and exit")

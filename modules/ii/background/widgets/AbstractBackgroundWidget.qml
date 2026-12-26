@@ -109,11 +109,15 @@ AbstractWidget {
             onStreamFinished: {
                 const output = leastBusyRegionOutputCollector.text;
                 if (output.length === 0) return;
-                const parsedContent = JSON.parse(output);
-                root.dominantColor = parsedContent.dominant_color || Appearance.colors.colPrimary;
-                if (root.placementStrategy === "free") return;
-                root.targetX = parsedContent.center_x * root.wallpaperScale - root.width / 2;
-                root.targetY  = parsedContent.center_y * root.wallpaperScale - root.height / 2;
+                try {
+                    const parsedContent = JSON.parse(output);
+                    root.dominantColor = parsedContent.dominant_color || Appearance.colors.colPrimary;
+                    if (root.placementStrategy === "free") return;
+                    root.targetX = parsedContent.center_x * root.wallpaperScale - root.width / 2;
+                    root.targetY  = parsedContent.center_y * root.wallpaperScale - root.height / 2;
+                } catch (e) {
+                    console.warn("[AbstractBackgroundWidget] Failed to parse region JSON:", e);
+                }
             }
         }
     }

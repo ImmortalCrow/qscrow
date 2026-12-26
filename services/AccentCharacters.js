@@ -1,3 +1,5 @@
+.pragma library
+
 // Generated from microsoft/PowerToys (MIT).
 // Source: src/modules/poweraccent/PowerAccent.Common/CharacterMappings.cs
 // Do not edit by hand. Regenerate with scripts/accent/generate_powertoys_accents.py

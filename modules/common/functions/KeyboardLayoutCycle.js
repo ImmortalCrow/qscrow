@@ -1,3 +1,5 @@
+.pragma library
+
 // Pure helper for cycling XKB layout codes. No QML dependencies.
 
 function nextCode(codes, activeCode, direction) {

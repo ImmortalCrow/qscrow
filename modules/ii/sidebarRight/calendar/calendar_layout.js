@@ -1,3 +1,5 @@
+.pragma library
+
 const weekDays = [ // MONDAY IS THE FIRST DAY OF THE WEEK :HESRIGHTYOUKNOW:
     { day: 'Mo', today: 0 },
     { day: 'Tu', today: 0 },

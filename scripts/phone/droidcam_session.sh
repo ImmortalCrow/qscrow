@@ -25,8 +25,12 @@
 set -u
 IFS=$'\n\t'
 
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/imi/phone"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/phone"
+LEGACY_STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/imi/phone"
 mkdir -p "$STATE_DIR"
+if [ -d "$LEGACY_STATE_DIR" ] && [ -z "$(ls -A "$STATE_DIR" 2>/dev/null)" ]; then
+    cp -a "$LEGACY_STATE_DIR"/. "$STATE_DIR"/ 2>/dev/null || true
+fi
 
 logfile_for()   { printf '%s/%s.log'   "$STATE_DIR" "$1"; }
 statefile_for() { printf '%s/%s.json'  "$STATE_DIR" "$1"; }

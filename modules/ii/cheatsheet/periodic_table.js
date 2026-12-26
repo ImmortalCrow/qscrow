@@ -1,3 +1,5 @@
+.pragma library
+
 // List of rows
 const elements = [
     [

@@ -35,8 +35,8 @@ Item { // Wrapper
     implicitHeight: searchWidgetContent.implicitHeight + searchBar.verticalPadding * 2 + Appearance.sizes.elevationMargin * 2
 
     property Item previewItem: null
-    property alias clipboardPopover: clipboardPopover
-    property alias searchBar: searchBar
+    property alias clipboardPopover: clipboardPopoverItem
+    property alias searchBar: searchBarItem
     property alias resultsView: appResults
     property alias emptyState: emptyResults
     property alias tabs: categoryTabs
@@ -294,7 +294,7 @@ Item { // Wrapper
     }
 
     ClipboardPopover {
-        id: clipboardPopover
+        id: clipboardPopoverItem
         z: 50
         pointLeft: root.previewOnRight
         anchorX: root.previewOnRight ? searchWidgetContent.x + searchWidgetContent.width + 2 : searchWidgetContent.x - 2
@@ -354,7 +354,7 @@ Item { // Wrapper
                 implicitHeight: searchBar.implicitHeight + 8
 
                 SearchBar {
-                    id: searchBar
+                    id: searchBarItem
                     property real verticalPadding: 4
                     anchors.fill: parent
                     onTabKey: (shift, control) => root.handleTab(shift, control)

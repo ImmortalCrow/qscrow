@@ -28,11 +28,13 @@ AbstractBackgroundWidget {
         NumberAnimation { duration: 250; easing.type: Easing.InOutQuad }
     }
 
-    property var parsedData: null
-    property int totalScreentime: parsedData?.total_screentime ?? 0
-    property int totalUptime: parsedData?.total_uptime ?? 0
-    property var appsData: parsedData?.apps ?? {}
-    property var hourlyUsage: parsedData?.hourly_usage ?? {}
+    property int totalScreentime: ScreenTimeService.totalScreentime
+    property int totalUptime: ScreenTimeService.totalUptime
+    property var appsData: ScreenTimeService.appsData
+    property var hourlyUsage: ScreenTimeService.hourlyUsage
+
+    Component.onCompleted: ScreenTimeService.consumers += 1
+    Component.onDestruction: ScreenTimeService.consumers = Math.max(0, ScreenTimeService.consumers - 1)
 
     readonly property color colText: Appearance.colors.colOnPrimaryContainer
     readonly property color colSubtle: ColorUtils.transparentize(Appearance.colors.colOnPrimaryContainer, 0.3)
@@ -72,29 +74,6 @@ AbstractBackgroundWidget {
         if (seconds <= 0) return "0h/hr";
         const h = (seconds / 3600).toFixed(1);
         return h + "h/hr";
-    }
-
-    Process {
-        id: trackerProc
-        command: ["python3", Quickshell.shellPath("scripts/screentime/screentime_tracker.py")]
-        running: !GlobalStates.screenLocked
-    }
-
-    FileView {
-        id: screentimeFileView
-        path: (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")) + "/screentime.json"
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: {
-            try {
-                const textData = screentimeFileView.text().trim();
-                if (textData) {
-                    root.parsedData = JSON.parse(textData);
-                }
-            } catch (e) {
-                console.log("[ScreenTimeWidget] Error parsing JSON:", e);
-            }
-        }
     }
 
     WidgetCard {
@@ -252,8 +231,8 @@ AbstractBackgroundWidget {
 
                         // Squircle Icon Box
                         Rectangle {
-                            width: 26
-                            height: 26
+                            Layout.preferredWidth: 26
+                            Layout.preferredHeight: 26
                             radius: 8
                             color: root.colBadgeBg
 
@@ -391,7 +370,7 @@ AbstractBackgroundWidget {
 
             // Divider
             Rectangle {
-                width: 1
+                Layout.preferredWidth: 1
                 Layout.fillHeight: true
                 color: root.colTrack
             }
@@ -410,8 +389,8 @@ AbstractBackgroundWidget {
                         spacing: 8
 
                         Rectangle {
-                            width: 22
-                            height: 22
+                            Layout.preferredWidth: 22
+                            Layout.preferredHeight: 22
                             radius: 6
                             color: root.colBadgeBg
 

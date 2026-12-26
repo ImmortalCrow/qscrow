@@ -1,3 +1,5 @@
+.pragma library
+
 // Aturan pemilihan Quick Accent, dipisah dari UI supaya bisa dites.
 //
 // Karakter paling kiri langsung terpilih saat daftar terbuka, lalu panah

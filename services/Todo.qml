@@ -70,7 +70,13 @@ Singleton {
         path: Qt.resolvedUrl(root.filePath)
         onLoaded: {
             const fileContents = todoFileView.text()
-            root.list = JSON.parse(fileContents)
+            try {
+                const parsed = JSON.parse(fileContents)
+                root.list = Array.isArray(parsed) ? parsed : []
+            } catch (e) {
+                console.warn("[To Do] Failed to parse todo JSON:", e)
+                root.list = []
+            }
         }
         onLoadFailed: (error) => {
             if(error == FileViewError.FileNotFound) {

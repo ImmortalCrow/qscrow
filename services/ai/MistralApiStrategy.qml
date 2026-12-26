@@ -76,7 +76,12 @@ ApiStrategy {
             if (dataJson.choices[0]?.delta?.tool_calls) {
                 const functionCall = dataJson.choices[0].delta.tool_calls[0];
                 const functionName = functionCall.function.name;
-                const functionArgs = JSON.parse(functionCall.function.arguments) || {}; // Args are given as string???
+                let functionArgs = {};
+                try {
+                    functionArgs = JSON.parse(functionCall.function.arguments) || {};
+                } catch (e) {
+                    console.warn("[MistralApiStrategy] Failed to parse tool arguments:", e);
+                }
                 const functionId = functionCall.id;
                 const newContent = `\n\n[[ Function: ${functionName}(${JSON.stringify(functionArgs, null, 2)}) ]]\n`;
                 message.rawContent += newContent;

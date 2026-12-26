@@ -42,5 +42,6 @@ AbstractQuickPanel {
         EasyEffectsToggle {}
         CloudflareWarp {}
         WinterSnowToggle {}
+        MouseClickRippleToggle {}
     }
 }

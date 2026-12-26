@@ -380,7 +380,13 @@ Singleton {
 
         function openPath(path: string): void { root.openPath(path, null) }
         function close(): void { root.close() }
-        function addStroke(json: string): void { root.addStroke(JSON.parse(json)) }
+        function addStroke(json: string): void {
+            try {
+                root.addStroke(JSON.parse(json));
+            } catch (e) {
+                console.warn("[ScreenshotEditor] Invalid stroke JSON:", e);
+            }
+        }
         function exportTo(path: string): void { root.exportTo(path) }
     }
 

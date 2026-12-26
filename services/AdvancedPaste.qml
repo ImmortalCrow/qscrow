@@ -58,7 +58,6 @@ Singleton {
         if (root.jobRunning || root.jobQueue.length === 0) return;
         const job = root.jobQueue.shift();
         root.jobRunning = true;
-        runner.resultText = "";
         runner.callback = job.callback;
         runner.command = ["bash", "-c", job.command];
         runner.running = true;
@@ -66,16 +65,13 @@ Singleton {
 
     Process {
         id: runner
-        property string resultText: ""
         property var callback: null
-        stdout: SplitParser {
-            onRead: (line) => {
-                runner.resultText += line + "\n";
-            }
+        stdout: StdioCollector {
+            id: runnerStdout
         }
         onExited: (exitCode) => {
             const cb = runner.callback;
-            const result = runner.resultText.replace(/\n$/, "");
+            const result = runnerStdout.text;
             runner.callback = null;
             root.jobRunning = false;
             if (cb) cb(result, exitCode);
@@ -122,12 +118,11 @@ Singleton {
                 }
                 const mimeArg = `'${StringUtils.shellSingleQuoteEscape(textMime)}'`;
                 root._run(`wl-paste -n --type ${mimeArg} 2>/dev/null || true`, (clipboardText) => {
-                    const text = clipboardText.replace(/\n$/, "");
-                    if (text.trim().length === 0) {
+                    if (clipboardText.trim().length === 0) {
                         root.close();
                         return;
                     }
-                    root._openWithText(text);
+                    root._openWithText(clipboardText);
                 });
             });
         });
@@ -233,9 +228,32 @@ Singleton {
             root.close();
             return;
         }
-        const command = `printf '%s' '${StringUtils.shellSingleQuoteEscape(text)}' | wl-copy && sleep ${root.pasteDelay} && ${root.pressPasteCommand}`;
+        const escapedText = StringUtils.shellSingleQuoteEscape(text);
+        const customPasteCmd = StringUtils.shellSingleQuoteEscape(root.pressPasteCommand);
+        const hasCustomCmd = Boolean(Config.options?.advancedPaste?.pasteCommand);
+        // Copy exact text (preserving multiline/trailing newlines), wait for focus handback,
+        // detect terminal windows (Ctrl+Shift+V) vs normal apps (Ctrl+V), with wtype fallback.
+        const pasteScript = [
+            `printf '%s' '${escapedText}' | wl-copy`,
+            `sleep ${root.pasteDelay}`,
+            `win_class=$(hyprctl activewindow -j 2>/dev/null | python3 -c "import json,sys; d=json.load(sys.stdin); print((d.get('class') or '').lower())" 2>/dev/null || true)`,
+            `case "$win_class" in`,
+            `  kitty|foot|footclient|alacritty|wezterm|org.wezfurlong.wezterm|konsole|org.kde.konsole|ghostty|com.mitchellh.ghostty|gnome-terminal*|xterm|urxvt|st|tilix|rio)`,
+            `    is_term=1 ;;`,
+            `  *)`,
+            `    is_term=0 ;;`,
+            `esac`,
+            `if [ "${hasCustomCmd ? "1" : "0"}" = "1" ] && [ "$is_term" = "0" ]; then`,
+            `  bash -c '${customPasteCmd}' && exit 0`,
+            `fi`,
+            `if [ "$is_term" = "1" ]; then`,
+            `  ydotool key -d 1 29:1 42:1 47:1 47:0 42:0 29:0 2>/dev/null || wtype -M ctrl -M shift v -m shift -m ctrl 2>/dev/null || true`,
+            `else`,
+            `  ydotool key -d 1 29:1 47:1 47:0 29:0 2>/dev/null || wtype -M ctrl v -m ctrl 2>/dev/null || true`,
+            `fi`
+        ].join("\n");
         root.close();
-        Quickshell.execDetached(["bash", "-c", command]);
+        Quickshell.execDetached(["bash", "-c", pasteScript]);
     }
 
     // ----- AI (optional, with offline fallback) ------------------------------------

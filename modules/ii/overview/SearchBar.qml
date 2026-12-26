@@ -12,7 +12,7 @@ RowLayout {
     id: root
     spacing: 6
     property bool animateWidth: false
-    property alias searchInput: searchInput
+    property alias searchInput: searchInputField
     property string searchingText
 
     signal tabKey(bool shift, bool control)
@@ -90,7 +90,7 @@ RowLayout {
         }
     }
     ToolbarTextField { // Search box
-        id: searchInput
+        id: searchInputField
         Layout.topMargin: 4
         Layout.bottomMargin: 4
         implicitHeight: 40

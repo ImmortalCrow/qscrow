@@ -408,7 +408,13 @@ Singleton {
         ),
         "bar:Numbers style": root.select(
             () => JSON.stringify(Config.options.bar.workspaces.numberMap),
-            value => { Config.options.bar.workspaces.numberMap = JSON.parse(value); },
+            value => {
+                try {
+                    Config.options.bar.workspaces.numberMap = JSON.parse(value);
+                } catch (e) {
+                    console.warn("[SettingsQuickControls] Invalid numberMap JSON:", e);
+                }
+            },
             [
                 { displayName: Translation.tr("Normal"),    icon: "timer_10",        value: '[]' },
                 { displayName: Translation.tr("Han chars"), icon: "glyphs",          value: '["一","二","三","四","五","六","七","八","九","十","十一","十二","十三","十四","十五","十六","十七","十八","十九","二十"]' },

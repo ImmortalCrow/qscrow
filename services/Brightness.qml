@@ -119,7 +119,7 @@ Singleton {
         }
         onMultipliedBrightnessChanged: {
             if (monitor.animationEnabled) syncBrightness();
-            else setTimer.restart();
+            else setTimerObj.restart();
         }
 
         function initialize() {
@@ -147,7 +147,7 @@ Singleton {
 
         // We need a delay for DDC monitors because they can be quite slow and might act weird with rapid changes
         property var setTimer: Timer {
-            id: setTimer
+            id: setTimerObj
             interval: monitor.isDdc ? 300 : 0
             onTriggered: {
                 syncBrightness();

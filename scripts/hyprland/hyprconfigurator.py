@@ -211,7 +211,6 @@ UTILITY_BINDS_BLOCK = f"""{UTILITY_BINDS_START}
 hl.bind("SUPER + SHIFT + V", hl.dsp.global("quickshell:advancedPaste"), {{ description = "Utilities: Advanced Paste" }})
 hl.bind("SUPER + SHIFT + U", hl.dsp.global("quickshell:screenRuler"), {{ description = "Utilities: Screen Ruler" }})
 hl.bind("SUPER + ALT + U", hl.dsp.global("quickshell:findMouse"), {{ description = "Utilities: Find My Mouse" }})
-hl.bind("SUPER + CTRL + U", hl.dsp.global("quickshell:mouseClickRipple:toggle"), {{ description = "Utilities: Toggle Mouse Click Ripple" }})
 hl.bind("mouse:272", hl.dsp.global("quickshell:mouseClickRipple:left"), {{ non_consuming = true }}) -- [hidden]
 hl.bind("mouse:273", hl.dsp.global("quickshell:mouseClickRipple:right"), {{ non_consuming = true }}) -- [hidden]
 {UTILITY_BINDS_END}

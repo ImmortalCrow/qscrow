@@ -1,3 +1,5 @@
+.pragma library
+
 // We're going to use ydotool
 // See /usr/include/linux/input-event-codes.h for keycodes
 

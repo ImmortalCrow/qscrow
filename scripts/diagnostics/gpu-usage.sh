@@ -26,13 +26,26 @@ trim() {
     printf '%s' "$value"
 }
 
-pci_name() { # pci slot -> human readable device name
+PCI_CACHE_FILE="${XDG_RUNTIME_DIR:-/tmp}/qscrow-gpu-pci-names.cache"
+
+pci_name() { # pci slot -> human readable device name (cached per boot in runtime dir)
     local slot=$1 name=""
-    if command -v lspci >/dev/null 2>&1 && [ -n "$slot" ]; then
+    [ -n "$slot" ] || return 0
+    if [ -r "$PCI_CACHE_FILE" ]; then
+        name=$(awk -F'|' -v s="$slot" '$1 == s { print $2; exit }' "$PCI_CACHE_FILE" 2>/dev/null || true)
+        if [ -n "$name" ]; then
+            printf '%s' "$name"
+            return 0
+        fi
+    fi
+    if command -v lspci >/dev/null 2>&1; then
         name=$(lspci -s "$slot" 2>/dev/null | sed -E \
             -e 's/^[[:xdigit:]]+:[[:xdigit:].]+ [^:]+: //' \
             -e 's/^(Advanced Micro Devices, Inc\. \[AMD\/ATI\]|NVIDIA Corporation|Intel Corporation|Intel) //' \
             -e 's/ \(rev [0-9a-f]+\)$//')
+        if [ -n "$name" ]; then
+            printf '%s|%s\n' "$slot" "$name" >> "$PCI_CACHE_FILE" 2>/dev/null || true
+        fi
     fi
     printf '%s' "$name"
 }

@@ -1,3 +1,5 @@
+.pragma library
+
 // Pure token replacement for launcher tab completions. The helper script
 // supplies the range and the prefix; this only splices the chosen text in.
 function replaceToken(query, completion) {
