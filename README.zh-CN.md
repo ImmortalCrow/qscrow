@@ -110,7 +110,8 @@ sudo pacman -S --needed qt6-websockets qt6-positioning qt6-multimedia
 | **MoeWalls & 动态视频壁纸** | `ffmpeg` `curl` `imagemagick` | `mpvpaper` | 播放视频壁纸与生成缩略图/代理 |
 | **MPV 浮层播放器** | `mpv` `yt-dlp` `kdialog` *（或 `zenity`）* | — | `yt-dlp` 仅用于播放网络视频链接 |
 | **统一歌词 & 实时字幕** | `yt-dlp` `ffmpeg` `pipewire-pulse` | `livecaptions`, `songrec` | 纯歌词无需 `livecaptions`；需要离线语音识别时再装 |
-| **手机互联** | `kdeconnect` `python-gobject` `android-tools` `scrcpy` `wl-clipboard` `avahi` `python-pillow` | `python-pyaxmlparser` | 无线 ADB 自动发现需启用 `avahi-daemon` |
+| **手机互联（含摄像头 / 麦克风）** | `kdeconnect` `python-gobject` `android-tools` `scrcpy` `wl-clipboard` `avahi` `python-pillow` `v4l-utils` | `python-pyaxmlparser`, `v4l2loopback-dkms` | 无线 ADB 需 `avahi-daemon`，虚拟摄像头需加载 `v4l2loopback` |
+| **Quick Accent 重音选择器** | `wtype` | — | 通过 `qs -c qscrow ipc call accent ...` 输入重音字符 |
 | **Tailnet & Taildrop** | `tailscale` `openssh` `curl` `kdialog` *（或 `zenity`）* | — | 启用 `tailscaled` 并执行 `sudo tailscale set --operator=$USER` |
 | **VPN & Wi-Fi 增强** | `networkmanager` `kdialog` *（或 `zenity`）* | — | 原生支持 WireGuard，其他协议需安装对应 NM 插件 |
 | **高级粘贴** | `wl-clipboard` `ydotool` | — | 自动粘贴需运行 `ydotoold` |
@@ -154,6 +155,7 @@ killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
 - **[@end-4](https://github.com/end-4)** — 创建了原始的 [dots-hyprland](https://github.com/end-4/dots-hyprland) / `illogical-impulse` Shell 🫡
 - **[@rusnakdima](https://github.com/rusnakdima)** — 分享了他的 [end4-pC](https://github.com/rusnakdima/end4-pC) 分支，为多项功能与改进提供了重要参考 ✨
 - **[@rubberpirate](https://github.com/rubberpirate)** — 提供了性能监控 HUD、外设电量与屏幕使用时间组件及液滴通知气泡的来源 [end4-enhanced](https://github.com/rubberpirate/end4-enhanced) 💧
+- **[@Satoxyan](https://github.com/Satoxyan)** — 提供了桌面歌词、磨砂时钟、锁屏媒体播放器、顶栏番茄钟/录屏胶囊、手机摄像头/麦克风、Quick Accent、多实例桌面图片/贴纸及 Zerochan Booru 修复的灵感与源码参考 [expressive-pC](https://github.com/Satoxyan/expressive-pC) ✨
 - **[@P3DROVFX](https://github.com/P3DROVFX)** — 提供了 [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx)，作为手机互联功能的重要参考 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — 提供了天气 API 集成 🙌
 - **[@StarS2112](https://github.com/StarS2112)** — 展示了 `end4-pC` 🙌

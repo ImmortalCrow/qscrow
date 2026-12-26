@@ -13,6 +13,166 @@ Singleton {
     property int readWriteDelay: 50 // milliseconds
     property bool blockWrites: false
 
+    // customImages — persisted in its own file to avoid JsonObject re-read crashes
+    property var customImages: []
+    property var imageCards: []
+    property var stickers: []
+    property bool _customImagesLoaded: false
+    property bool _imageCardsLoaded: false
+    property bool _stickersLoaded: false
+
+    function _migrateLegacyMultiWidgets() {
+        if (!root.ready) return;
+        const w = root.options?.background?.widgets;
+        if (!w) return;
+        if (root._customImagesLoaded && (!Array.isArray(root.customImages) || root.customImages.length === 0)) {
+            const ci = w.customImage;
+            if (ci && (ci.enable || (ci.path && String(ci.path).length > 0))) {
+                root.customImages = [{
+                    enable: Boolean(ci.enable),
+                    placementStrategy: ci.placementStrategy ?? "free",
+                    x: ci.x ?? 400,
+                    y: ci.y ?? 100,
+                    z: ci.z ?? 0,
+                    path: ci.path ?? "",
+                    shape: ci.shape ?? "Cookie4Sided",
+                    size: ci.size ?? 200,
+                    rotation: 0
+                }];
+                _saveCustomImages();
+            }
+        }
+        if (root._imageCardsLoaded && (!Array.isArray(root.imageCards) || root.imageCards.length === 0)) {
+            const ic = w.imageCard;
+            if (ic && (ic.enable || (ic.path && String(ic.path).length > 0))) {
+                root.imageCards = [{
+                    enable: Boolean(ic.enable),
+                    placementStrategy: ic.placementStrategy ?? "free",
+                    x: ic.x ?? 400,
+                    y: ic.y ?? 100,
+                    z: ic.z ?? 0,
+                    path: ic.path ?? "",
+                    sizeMode: ic.sizeMode ?? "1x2"
+                }];
+                _saveImageCards();
+            }
+        }
+        if (root._stickersLoaded && (!Array.isArray(root.stickers) || root.stickers.length === 0)) {
+            const st = w.sticker;
+            if (st && (st.enable || (st.path && String(st.path).length > 0))) {
+                root.stickers = [{
+                    enable: Boolean(st.enable),
+                    placementStrategy: st.placementStrategy ?? "free",
+                    x: st.x ?? 400,
+                    y: st.y ?? 100,
+                    z: st.z ?? 0,
+                    path: st.path ?? "",
+                    size: st.size ?? 200,
+                    rotation: st.rotation ?? 0,
+                    outlineColor: st.outlineColor ?? "#ffffff",
+                    outlineWidth: st.outlineWidth ?? 8
+                }];
+                _saveStickers();
+            }
+        }
+    }
+
+    function _customImagesPath() {
+        return Directories.shellConfig + "/custom-images.json"
+    }
+    function _saveCustomImages() {
+        _customImagesFileView.setText(JSON.stringify(root.customImages))
+    }
+    function updateCustomImage(index, props) {
+        const current = Array.isArray(root.customImages) ? root.customImages : [];
+        root.customImages = current.map((e, i) => i === index ? Object.assign({}, e, props) : e);
+        _saveCustomImages();
+    }
+    function addCustomImage() {
+        const current = Array.isArray(root.customImages) ? root.customImages : [];
+        root.customImages = [...current, { enable: true, placementStrategy: "free", x: 400, y: 100, path: "", shape: "Cookie4Sided", size: 200, rotation: 0 }];
+        _saveCustomImages();
+    }
+    function removeCustomImage(index) {
+        const current = Array.isArray(root.customImages) ? root.customImages : [];
+        root.customImages = current.filter((_, i) => i !== index);
+        _saveCustomImages();
+    }
+    function clearCustomImages() {
+        root.customImages = [];
+        _saveCustomImages();
+    }
+    function saveCustomImageProps(index, props) {
+        const arr = root.customImages;
+        if (!Array.isArray(arr) || !arr[index]) return;
+        Object.assign(arr[index], props);
+        _saveCustomImages();
+    }
+
+    function _imageCardsPath() {
+        return Directories.shellConfig + "/image-cards.json"
+    }
+    function _saveImageCards() {
+        _imageCardsFileView.setText(JSON.stringify(root.imageCards))
+    }
+    function updateImageCard(index, props) {
+        const current = Array.isArray(root.imageCards) ? root.imageCards : [];
+        root.imageCards = current.map((e, i) => i === index ? Object.assign({}, e, props) : e);
+        _saveImageCards();
+    }
+    function addImageCard() {
+        const current = Array.isArray(root.imageCards) ? root.imageCards : [];
+        root.imageCards = [...current, { enable: true, placementStrategy: "free", x: 400, y: 100, path: "", sizeMode: "1x2" }];
+        _saveImageCards();
+    }
+    function removeImageCard(index) {
+        const current = Array.isArray(root.imageCards) ? root.imageCards : [];
+        root.imageCards = current.filter((_, i) => i !== index);
+        _saveImageCards();
+    }
+    function clearImageCards() {
+        root.imageCards = [];
+        _saveImageCards();
+    }
+    function saveImageCardProps(index, props) {
+        const arr = root.imageCards;
+        if (!Array.isArray(arr) || !arr[index]) return;
+        Object.assign(arr[index], props);
+        _saveImageCards();
+    }
+
+    function _stickersPath() {
+        return Directories.shellConfig + "/stickers.json"
+    }
+    function _saveStickers() {
+        _stickersFileView.setText(JSON.stringify(root.stickers))
+    }
+    function updateSticker(index, props) {
+        const current = Array.isArray(root.stickers) ? root.stickers : [];
+        root.stickers = current.map((e, i) => i === index ? Object.assign({}, e, props) : e);
+        _saveStickers();
+    }
+    function addSticker() {
+        const current = Array.isArray(root.stickers) ? root.stickers : [];
+        root.stickers = [...current, { enable: true, placementStrategy: "free", x: 400, y: 100, path: "", size: 200, rotation: 0, outlineColor: "#ffffff", outlineWidth: 8 }];
+        _saveStickers();
+    }
+    function removeSticker(index) {
+        const current = Array.isArray(root.stickers) ? root.stickers : [];
+        root.stickers = current.filter((_, i) => i !== index);
+        _saveStickers();
+    }
+    function clearStickers() {
+        root.stickers = [];
+        _saveStickers();
+    }
+    function saveStickerProps(index, props) {
+        const arr = root.stickers;
+        if (!Array.isArray(arr) || !arr[index]) return;
+        Object.assign(arr[index], props);
+        _saveStickers();
+    }
+
     function setNestedValue(nestedKey, value) {
         let keys = nestedKey.split(".");
         let obj = root.options;
@@ -74,7 +234,10 @@ Singleton {
             fileReloadTimer.stop()
             fileWriteTimer.restart()
         }
-        onLoaded: root.ready = true
+        onLoaded: {
+            root.ready = true
+            root._migrateLegacyMultiWidgets()
+        }
         onLoadFailed: error => {
             if (error == FileViewError.FileNotFound) {
                 writeAdapter();
@@ -298,6 +461,9 @@ Singleton {
                     property list<string> menuHidden: []
                     property JsonObject clock: JsonObject {
                         property bool enable: true
+                        property bool blur: false
+                        property bool tintBlur: true
+                        property bool blurWhenLocked: true
                         property bool showOnlyWhenLocked: false
                         property string placementStrategy: "leastBusy" // "free", "leastBusy", "mostBusy"
                         property real x: 100
@@ -423,6 +589,8 @@ Singleton {
 
                     property JsonObject customImage: JsonObject {
                         property bool enable: false
+                        property bool blur: true
+                        property bool tintBlur: true
                         property string placementStrategy: "free"
                         property real x: 400
                         property real y: 100
@@ -434,6 +602,8 @@ Singleton {
 
                     property JsonObject imageCard: JsonObject {
                         property bool enable: false
+                        property bool blur: true
+                        property bool tintBlur: true
                         property string placementStrategy: "free"
                         property real x: 400
                         property real y: 100
@@ -444,6 +614,8 @@ Singleton {
 
                     property JsonObject sticker: JsonObject {
                         property bool enable: false
+                        property bool blur: true
+                        property bool tintBlur: true
                         property list<var> items: [] // if someone sees this and wants to add more stickers, make a PR too lazy 
                         property string placementStrategy: "free"
                         property real x: 400
@@ -540,6 +712,21 @@ Singleton {
                         property real x: 200
                         property real y: 200
                         property real z: 0
+                    }
+
+                    property JsonObject lyrics: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 700
+                        property real z: 0
+                        property string style: "line" // "line", "karaoke"
+                        property string fontFamily: "" // "" = the theme's title font
+                        property int fontSize: 48
+                        property string color: "" // "" = automatic, otherwise an Appearance color name
+                        property string alignment: "center" // "left", "center", "right"
+                        property bool shadow: true
+                        property bool hideWhenPaused: true
                     }
                 }
                 property JsonObject liveWallpaper: JsonObject {
@@ -1384,6 +1571,90 @@ Singleton {
                     property list<string> fileKeywords: ["anime", "booru", "ecchi", "hentai", "yande.re", "konachan", "breast", "nipples", "pussy", "nsfw", "spoiler", "girl"]
                     property list<string> linkKeywords: ["hentai", "porn", "sukebei", "hitomi.la", "rule34", "gelbooru", "fanbox", "dlsite"]
                 }
+            }
+        }
+    }
+
+    FileView {
+        id: _customImagesFileView
+        path: root._customImagesPath()
+        watchChanges: false
+        onLoaded: {
+            const raw = _customImagesFileView.text()
+            if (raw) {
+                try {
+                    const d = JSON.parse(raw)
+                    if (Array.isArray(d))
+                        root.customImages = d
+                } catch (e) {
+                    console.warn("Config: failed to parse custom-images.json:", e)
+                }
+            }
+            root._customImagesLoaded = true
+            root._migrateLegacyMultiWidgets()
+        }
+        onLoadFailed: error => {
+            if (error == FileViewError.FileNotFound) {
+                root._customImagesLoaded = true
+                root._migrateLegacyMultiWidgets()
+                if (root.customImages.length === 0)
+                    _customImagesFileView.setText("[]")
+            }
+        }
+    }
+
+    FileView {
+        id: _imageCardsFileView
+        path: root._imageCardsPath()
+        watchChanges: false
+        onLoaded: {
+            const raw = _imageCardsFileView.text()
+            if (raw) {
+                try {
+                    const d = JSON.parse(raw)
+                    if (Array.isArray(d))
+                        root.imageCards = d
+                } catch (e) {
+                    console.warn("Config: failed to parse image-cards.json:", e)
+                }
+            }
+            root._imageCardsLoaded = true
+            root._migrateLegacyMultiWidgets()
+        }
+        onLoadFailed: error => {
+            if (error == FileViewError.FileNotFound) {
+                root._imageCardsLoaded = true
+                root._migrateLegacyMultiWidgets()
+                if (root.imageCards.length === 0)
+                    _imageCardsFileView.setText("[]")
+            }
+        }
+    }
+
+    FileView {
+        id: _stickersFileView
+        path: root._stickersPath()
+        watchChanges: false
+        onLoaded: {
+            const raw = _stickersFileView.text()
+            if (raw) {
+                try {
+                    const d = JSON.parse(raw)
+                    if (Array.isArray(d))
+                        root.stickers = d
+                } catch (e) {
+                    console.warn("Config: failed to parse stickers.json:", e)
+                }
+            }
+            root._stickersLoaded = true
+            root._migrateLegacyMultiWidgets()
+        }
+        onLoadFailed: error => {
+            if (error == FileViewError.FileNotFound) {
+                root._stickersLoaded = true
+                root._migrateLegacyMultiWidgets()
+                if (root.stickers.length === 0)
+                    _stickersFileView.setText("[]")
             }
         }
     }

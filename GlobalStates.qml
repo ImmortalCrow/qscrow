@@ -41,6 +41,7 @@ Singleton {
     property bool screenLocked: false
     property bool screenLockContainsCharacters: false
     property bool screenUnlockFailed: false
+    property bool lockMediaOpen: false
     property bool screenTranslatorOpen: false
     property bool sessionOpen: false
     property bool superDown: false
@@ -93,6 +94,10 @@ Singleton {
     readonly property bool dynamicIslandEnabled: Config.options.bar.layouts.leftLayout.includes("dynamicIsland")
         || Config.options.bar.layouts.middleLayout.includes("dynamicIsland")
         || Config.options.bar.layouts.rightLayout.includes("dynamicIsland")
+
+    readonly property bool clockBlur: Config.options.background.widgets.clock.blur
+        && (!GlobalStates.screenLocked || Config.options.background.widgets.clock.blurWhenLocked)
+    readonly property bool clockTintBlur: Config.options.background.widgets.clock.tintBlur
 
     signal centeredWallpaperThumpRequested()
 

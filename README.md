@@ -57,14 +57,14 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 
 ## 🚀 What's New in `qscrow` vs `pctrade/end4-pC`
 
-`qscrow` keeps full compatibility with upstream presets while adding **21 integrated features & shell overhauls** on top of [pctrade/end4-pC](https://github.com/pctrade/end4-pC):
+`qscrow` keeps full compatibility with upstream presets while adding **29 integrated features & shell overhauls** on top of [pctrade/end4-pC](https://github.com/pctrade/end4-pC):
 
 | Category | Feature | Highlight |
 |---|---|---|
 | 🌐 **Feeds & Network** | **Weather Auto-Location & Prayer Times** | Keyless IP geolocation chain, AlAdhan + offline astronomical fallback, countdown & alerts |
 | 🌐 **Feeds & Network** | **Live Stocks Ticker & Desktop Widget** | Yahoo Finance WS/REST + Binance Spot/Alpha + DexScreener, interactive `1D–1Y` charts |
 | 🌐 **Feeds & Network** | **News & Stock Headlines** | 10 categories + auto-synced stock news across Bar, Left Sidebar & Desktop (`0` API keys) |
-| 🌐 **Feeds & Network** | **Phone Integration (KDE Connect & scrcpy)** | Notifications, SMS, MPRIS, SFTP, Run Commands, wireless ADB, screen mirror & Android apps |
+| 🌐 **Feeds & Network** | **Phone Integration (KDE Connect & scrcpy)** | Notifications, SMS, MPRIS, SFTP, Run Commands, wireless ADB, screen mirror, apps, **Webcam & Mic** |
 | 🌐 **Feeds & Network** | **Tailnet (Tailscale) & Taildrop Inbox** | Opt-in sidebar, exit-node switcher, SSH launcher, Taildrop send/receive into `~/Tailnet` |
 | 🌐 **Feeds & Network** | **Enhanced NetworkManager VPN Controls** | 12-protocol importer, WireGuard native, active interface badge, bar `vpn_lock`, auto-recovery |
 | 🎬 **Media & Walls** | **MoeWalls Live Wallpapers & Video Engine** | Keyless MoeWalls search/preview/4K remux, local video picker, `ffmpeg` thumbs & 4K60 proxies |
@@ -82,6 +82,11 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | 🛠️ **Utilities & QoL** | **Connected Devices & Screen Time Widgets** | Native M3 desktop cards for `upower` peripheral batteries & 24h per-app screen time |
 | 🛠️ **Utilities & QoL** | **Liquid-Drop Notification Bubbles** | Optional Material You liquid-drop notifications melting out of the center bar island or corners |
 | 🛠️ **Utilities & QoL** | **Wi-Fi Actions, BlueZ Fallback & XKB Menu** | Wi-Fi search/reveal/Disconnect/Forget, BlueZ D-Bus recovery & click-to-switch XKB bar menu |
+| 🎵 **Desktop & Bar** | **Floating Desktop Lyrics & Blurred Clock** | Synced desktop karaoke/line lyrics widget & wallpaper-blurred glass clock glyphs |
+| 🎵 **Desktop & Bar** | **Lockscreen Media Player** | Expandable full `LockMediaWidget` player above the lockscreen toolbar with multi-player scroll |
+| 🎵 **Desktop & Bar** | **Interactive Bar Pomodoro & Record Pill** | Bar Pomodoro pill with hover preview & interactive popup controls/steppers + live `MM:SS` recorder pill |
+| 🎵 **Desktop & Bar** | **Multi-Instance Images, Cards & Stickers** | Unlimited desktop Custom Images, Image Cards & Stickers with `kdialog` picker & auto-migration |
+| 🛠️ **Utilities & QoL** | **Quick Accent Picker & Zerochan Booru** | PowerToys-style `accent` IPC strip (`wtype`) + fixed Zerochan RSS feed & tag autocomplete |
 
 ---
 
@@ -447,6 +452,7 @@ Huge thanks to the people whose work made `qscrow` possible:
 - **[@end-4](https://github.com/end-4)** — for creating the original [dots-hyprland](https://github.com/end-4/dots-hyprland) / `illogical-impulse` shell — an absolute masterpiece of a dotfiles project 🫡
 - **[@rusnakdima](https://github.com/rusnakdima)** — for sharing his [end4-pC](https://github.com/rusnakdima/end4-pC) fork, which inspired and contributed several features and improvements ✨
 - **[@rubberpirate](https://github.com/rubberpirate)** — for [end4-enhanced](https://github.com/rubberpirate/end4-enhanced), the source of the Performance HUD overlay, Connected Devices & Screen Time desktop widgets, and Liquid Notification Bubbles 💧
+- **[@Satoxyan](https://github.com/Satoxyan)** — for [expressive-pC](https://github.com/Satoxyan/expressive-pC), which inspired and contributed Floating Desktop Lyrics, Blurred Clock Text, Lockscreen Media Player, Bar Pomodoro/Record indicators, Phone Webcam & Mic, Quick Accent Picker, Multi-Instance desktop media widgets, and Zerochan RSS Booru support ✨
 - **[@P3DROVFX](https://github.com/P3DROVFX)** — for [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx), used as the reference for the phone integration feature 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — for providing the weather API integration that made the weather widget possible 🙌
 - **[@StarS2112](https://github.com/StarS2112)** — for showcasing `end4-pC` 🙌

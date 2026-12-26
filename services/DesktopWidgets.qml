@@ -26,19 +26,47 @@ Singleton {
         { key: "stocks",      icon: "candlestick_chart", name: Translation.tr("Stocks") },
         { key: "news",        icon: "newspaper",         name: Translation.tr("News") },
         { key: "devices",     icon: "devices",           name: Translation.tr("Connected Devices") },
-        { key: "screentime",  icon: "hourglass_empty",   name: Translation.tr("Screen Time") }
+        { key: "screentime",  icon: "hourglass_empty",   name: Translation.tr("Screen Time") },
+        { key: "lyrics",      icon: "lyrics",            name: Translation.tr("Lyrics") }
     ]
 
     readonly property var hidden: Array.from(Config.options.background.widgets.menuHidden)
     readonly property var menuItems: catalog.filter(w => !hidden.includes(w.key))
     readonly property int enabledCount: catalog.filter(w => isEnabled(w.key)).length
 
+    function instanceCount(key) {
+        if (key === "customImage") return Config.customImages?.length ?? 0;
+        if (key === "imageCard") return Config.imageCards?.length ?? 0;
+        if (key === "sticker") return Config.stickers?.length ?? 0;
+        return 0;
+    }
+
     function isEnabled(key) {
+        if (key === "sticker") return instanceCount(key) > 0;
+        if (key === "customImage") return instanceCount(key) > 0 || Config.options.background.widgets.customImage.enable;
+        if (key === "imageCard") return instanceCount(key) > 0 || Config.options.background.widgets.imageCard.enable;
         return Config.options.background.widgets[key].enable;
     }
 
     function setEnabled(key, value) {
-        Config.options.background.widgets[key].enable = value;
+        const cfg = Config.options.background.widgets[key];
+        if (key === "sticker") {
+            if (value) { if (instanceCount(key) === 0) Config.addSticker(); }
+            else Config.clearStickers();
+            cfg.enable = value;
+            return;
+        }
+        if (key === "customImage") {
+            if (value) { if (instanceCount(key) === 0) Config.addCustomImage(); }
+            else { Config.clearCustomImages(); cfg.enable = false; }
+            return;
+        }
+        if (key === "imageCard") {
+            if (value) { if (instanceCount(key) === 0) Config.addImageCard(); }
+            else { Config.clearImageCards(); cfg.enable = false; }
+            return;
+        }
+        cfg.enable = value;
     }
 
     function isStarred(key) {

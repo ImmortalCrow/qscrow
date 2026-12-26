@@ -10,6 +10,7 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.modules.common.panels.lock
 import qs.modules.ii.bar as Bar
+import qs.modules.ii.mediaControls
 import Quickshell
 import Quickshell.Services.SystemTray
 
@@ -33,6 +34,111 @@ MouseArea {
 
     property var    artUrl:      activePlayer?.trackArtUrl ?? ""
     readonly property color toolbarColor: Config.options.appearance.uiBackground === "oled" ? "#000000" : Appearance.m3colors.m3surfaceContainer
+
+    // Full lockscreen media controller state, toggled by clicking the left toolbar media pill
+    readonly property bool mediaPlayerAvailable: MprisController.activePlayer !== null && Boolean(MprisController.activePlayer.trackTitle)
+    property bool mediaLoaderActive: false
+
+    property real mediaWheelAccum: 0
+    property real mediaWheelTravel: 0
+    property bool mediaWheelLast: false
+    readonly property real mediaWheelTrigger: 180
+
+    function mediaIsWheel(angle) {
+        return angle !== 0 && Math.abs(angle) % 120 === 0
+    }
+
+    function turnMediaPage(dir) {
+        const list = Array.from(MprisController.players ?? [])
+        if (list.length < 2) return
+        const key = LyricsService.playerKey(MprisController.activePlayer)
+        let index = 0
+        for (let i = 0; i < list.length; i++) {
+            if (LyricsService.playerKey(list[i]) === key) {
+                index = i
+                break
+            }
+        }
+        const next = Math.max(0, Math.min(list.length - 1, index + dir))
+        if (next === index) return
+        MprisController.manualPlayer = list[next]
+    }
+
+    function handleMediaWheel(event) {
+        const angle = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x
+        const pixel = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.pixelDelta.x
+        if (angle === 0 && pixel === 0) return
+        const wheel = root.mediaIsWheel(angle)
+        root.mediaWheelLast = wheel
+        mediaWheelTimer.restart()
+        if (wheel) {
+            root.mediaWheelTravel += (angle * -1) / 120
+            while (Math.abs(root.mediaWheelTravel) >= 1) {
+                const dir = root.mediaWheelTravel > 0 ? 1 : -1
+                root.mediaWheelTravel -= dir
+                root.turnMediaPage(dir)
+            }
+            event.accepted = true
+            return
+        }
+        root.mediaWheelAccum += (pixel !== 0 ? pixel : angle) * -1
+            * Config.options.interactions.scrolling.touchpadSensitivity
+        if (Math.abs(root.mediaWheelAccum) < root.mediaWheelTrigger) {
+            event.accepted = true
+            return
+        }
+        const dir = root.mediaWheelAccum > 0 ? 1 : -1
+        root.mediaWheelAccum = 0
+        root.turnMediaPage(dir)
+        event.accepted = true
+    }
+
+    Timer {
+        id: mediaWheelTimer
+        interval: root.mediaWheelLast ? 600 : 150
+        onTriggered: {
+            root.mediaWheelAccum = 0
+            root.mediaWheelTravel = 0
+        }
+    }
+
+    Connections {
+        target: GlobalStates
+        function onLockMediaOpenChanged() {
+            if (GlobalStates.lockMediaOpen) {
+                if (root.mediaPlayerAvailable) {
+                    root.mediaLoaderActive = true
+                    if (lockscreenMediaController.item) {
+                        mediaExitAnim.stop()
+                        lockscreenMediaController.mediaScale = 0.85
+                        lockscreenMediaController.mediaOpacity = 0.0
+                        entryAnim.restart()
+                    }
+                } else {
+                    GlobalStates.lockMediaOpen = false
+                }
+            } else {
+                if (lockscreenMediaController.item) {
+                    entryAnim.stop()
+                    mediaExitAnim.restart()
+                } else {
+                    root.mediaLoaderActive = false
+                }
+            }
+        }
+    }
+
+    onMediaPlayerAvailableChanged: {
+        if (!root.mediaPlayerAvailable && GlobalStates.lockMediaOpen) {
+            if (lockscreenMediaController.item) {
+                entryAnim.stop()
+                mediaExitAnim.restart()
+            } else {
+                root.mediaLoaderActive = false
+                GlobalStates.lockMediaOpen = false
+            }
+        }
+    }
 
     // Force focus on entry
     function forceFieldFocus() {
@@ -72,6 +178,7 @@ MouseArea {
         forceFieldFocus();
         toolbarScale = 1;
         toolbarOpacity = 1;
+        GlobalStates.lockMediaOpen = false;
     }
 
     // Key presses
@@ -163,6 +270,83 @@ MouseArea {
         Timer {
             id: shapeCycleCooldown
             interval: 400
+        }
+    }
+
+    // Media controller (LockMediaWidget), shown on demand above the main toolbar
+    Loader {
+        id: lockscreenMediaController
+        active: root.mediaLoaderActive
+
+        anchors {
+            horizontalCenter: parent.horizontalCenter
+            bottom: mainIsland.top
+            bottomMargin: 15
+        }
+
+        property real mediaScale: 0.85
+        property real mediaOpacity: 0.0
+
+        scale: mediaScale * root.toolbarScale
+        opacity: mediaOpacity * root.toolbarOpacity
+
+        onLoaded: {
+            mediaScale = 0.85
+            mediaOpacity = 0.0
+            entryAnim.restart()
+        }
+
+        ParallelAnimation {
+            id: entryAnim
+            NumberAnimation {
+                target: lockscreenMediaController
+                property: "mediaScale"
+                to: 1.0
+                duration: Appearance.animation.elementMove.duration
+                easing.type: Easing.OutBack
+                easing.overshoot: 1.5
+            }
+            NumberAnimation {
+                target: lockscreenMediaController
+                property: "mediaOpacity"
+                to: 1.0
+                duration: Appearance.animation.elementMoveFast.duration
+                easing.type: Easing.InCubic
+            }
+        }
+
+        SequentialAnimation {
+            id: mediaExitAnim
+            ParallelAnimation {
+                NumberAnimation {
+                    target: lockscreenMediaController
+                    property: "mediaScale"
+                    to: 0.85
+                    duration: Appearance.animation.elementMoveFast.duration
+                    easing.type: Easing.InBack
+                    easing.overshoot: 1.2
+                }
+                NumberAnimation {
+                    target: lockscreenMediaController
+                    property: "mediaOpacity"
+                    to: 0.0
+                    duration: Appearance.animation.elementMoveFast.duration
+                    easing.type: Easing.InCubic
+                }
+            }
+            ScriptAction {
+                script: {
+                    root.mediaLoaderActive = false
+                    GlobalStates.lockMediaOpen = false
+                }
+            }
+        }
+
+        sourceComponent: LockMediaWidget {
+            player: MprisController.activePlayer
+            players: MprisController.players
+            visualizerPoints: GlobalStates.visualizerPoints
+            radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
         }
     }
 
@@ -451,6 +635,16 @@ MouseArea {
                                 color: Appearance.colors.colOnSurfaceVariant
                             }
                         }
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onWheel: wheel => root.handleMediaWheel(wheel)
+                    onClicked: {
+                        root.forceFieldFocus()
+                        GlobalStates.lockMediaOpen = !GlobalStates.lockMediaOpen
                     }
                 }
             }

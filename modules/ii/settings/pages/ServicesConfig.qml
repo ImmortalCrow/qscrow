@@ -506,5 +506,37 @@ ContentPage {
             Layout.fillWidth: true
             Layout.preferredHeight: 300
         }
+
+        ContentSection {
+            icon: "image_search"
+            title: Translation.tr("Booru")
+
+            ContentSubsection {
+                title: Translation.tr("Zerochan")
+
+                GroupedList {
+                    ConfigTextArea {
+                        id: zerochanUserField
+                        Layout.fillWidth: true
+                        buttonIcon: "person"
+                        text: Translation.tr("Zerochan username")
+                        placeholderText: Translation.tr("Optional Zerochan username for API User-Agent")
+                        value: Config.options.sidebar.booru.zerochan.username === "[unset]"
+                            ? "" : Config.options.sidebar.booru.zerochan.username
+                        onValueChanged: zerochanDebounce.restart()
+
+                        Timer {
+                            id: zerochanDebounce
+                            interval: 400
+                            repeat: false
+                            onTriggered: {
+                                const trimmed = zerochanUserField.value.trim()
+                                Config.options.sidebar.booru.zerochan.username = trimmed.length > 0 ? trimmed : "[unset]"
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

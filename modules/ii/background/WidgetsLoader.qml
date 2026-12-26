@@ -24,6 +24,7 @@ import qs.modules.ii.background.widgets.stocks
 import qs.modules.ii.background.widgets.news
 import qs.modules.ii.background.widgets.devices
 import qs.modules.ii.background.widgets.screentime
+import qs.modules.ii.background.widgets.lyrics
 
 Item {
     id: root
@@ -38,7 +39,8 @@ Item {
     Repeater {
         model: [
             { key: "visualizer" },
-            { key: "customImage" },
+            { key: "customImages" },
+            { key: "imageCards" },
             { key: "imageCard" },
             { key: "sticker" },
             { key: "calendar" },
@@ -53,6 +55,7 @@ Item {
             { key: "todo" },
             { key: "timers" },
             { key: "customText" },
+            { key: "lyrics" },
             { key: "stocks" },
             { key: "news" },
             { key: "devices" },
@@ -65,34 +68,45 @@ Item {
 
             property bool enableLoading: true
 
-            shown: Config.options.background.widgets[loaderDelegate.modelData.key].enable
-                && loaderDelegate.enableLoading
-                && (loaderDelegate.modelData.alwaysOnLock
+            shown: {
+                const key = loaderDelegate.modelData.key
+                const screenOk = loaderDelegate.modelData.alwaysOnLock
                     ? (GlobalStates.screenLocked || root.onThisScreen)
-                    : root.onThisScreen)
+                    : root.onThisScreen
+                if (!loaderDelegate.enableLoading || !screenOk) return false
+                if (key === "customImages")
+                    return Array.isArray(Config.customImages) && Config.customImages.length > 0
+                if (key === "imageCards")
+                    return Array.isArray(Config.imageCards) && Config.imageCards.length > 0
+                if (key === "sticker")
+                    return Array.isArray(Config.stickers) && Config.stickers.length > 0
+                return Boolean(Config.options.background.widgets[key]?.enable)
+            }
 
             sourceComponent: {
                 switch (loaderDelegate.modelData.key) {
-                    case "visualizer":  return visualizerComp
-                    case "customImage": return customImageComp
-                    case "imageCard":   return imageCardComp
-                    case "sticker":     return stickerComp
-                    case "calendar":    return calendarComp
-                    case "weather":     return weatherComp
-                    case "clock":       return clockComp
-                    case "notes":       return notesComp
-                    case "media":       return mediaComp
-                    case "images":      return imagesComp
-                    case "resources":   return resourcesComp
-                    case "worldClock":  return worldClockComp
-                    case "userCard":    return userCardComp
-                    case "todo":        return todoComp
-                    case "timers":      return timersComp
-                    case "customText":  return customTextComp
-                    case "stocks":      return stocksComp
-                    case "news":        return newsComp
-                    case "devices":     return devicesComp
-                    case "screentime":  return screentimeComp
+                    case "visualizer":   return visualizerComp
+                    case "customImages": return customImageComp
+                    case "imageCards":   return imageCardsComp
+                    case "imageCard":    return imageCardComp
+                    case "sticker":      return stickerComp
+                    case "calendar":     return calendarComp
+                    case "weather":      return weatherComp
+                    case "clock":        return clockComp
+                    case "notes":        return notesComp
+                    case "media":        return mediaComp
+                    case "images":       return imagesComp
+                    case "resources":    return resourcesComp
+                    case "worldClock":   return worldClockComp
+                    case "userCard":     return userCardComp
+                    case "todo":         return todoComp
+                    case "timers":       return timersComp
+                    case "customText":   return customTextComp
+                    case "lyrics":       return lyricsComp
+                    case "stocks":       return stocksComp
+                    case "news":         return newsComp
+                    case "devices":      return devicesComp
+                    case "screentime":   return screentimeComp
                 }
                 return null
             }
@@ -138,25 +152,79 @@ Item {
         }
     }
     Component {
+        id: imageCardsComp
+        Item {
+            Repeater {
+                model: Config.imageCards
+                delegate: Item {
+                    required property var modelData
+                    required property int index
+                    visible: modelData.enable !== false
+                    ImageCardWidget {
+                        cardIndex: index
+                        imagePath: modelData.path ?? ""
+                        screenWidth: root.screen.width
+                        screenHeight: root.screen.height
+                        scaledScreenWidth: root.screen.width
+                        scaledScreenHeight: root.screen.height
+                        wallpaperScale: 1
+                        wallpaperItem: root.wallpaperItem
+                    }
+                }
+            }
+        }
+    }
+    Component {
         id: customImageComp
-        CustomImage {
-            screenWidth: root.screen.width
-            screenHeight: root.screen.height
-            scaledScreenWidth: root.screen.width
-            scaledScreenHeight: root.screen.height
-            wallpaperScale: 1
-            wallpaperItem: root.wallpaperItem
+        Item {
+            Repeater {
+                model: 30
+                delegate: Loader {
+                    id: slot
+                    required property int index
+                    active: index < Config.customImages.length && (Config.customImages[index]?.enable !== false)
+                    sourceComponent: CustomImage {
+                        imageIndex: index
+                        imagePath: Config.customImages[index]?.path ?? ""
+                        imageShape: Config.customImages[index]?.shape ?? "Cookie4Sided"
+                        imageSize: Config.customImages[index]?.size ?? 200
+                        imageRotation: Config.customImages[index]?.rotation ?? 0
+                        screenWidth: root.screen.width
+                        screenHeight: root.screen.height
+                        scaledScreenWidth: root.screen.width
+                        scaledScreenHeight: root.screen.height
+                        wallpaperScale: 1
+                        wallpaperItem: root.wallpaperItem
+                    }
+                }
+            }
         }
     }
     Component {
         id: stickerComp
-        StickerWidget {
-            screenWidth: root.screen.width
-            screenHeight: root.screen.height
-            scaledScreenWidth: root.screen.width
-            scaledScreenHeight: root.screen.height
-            wallpaperScale: 1
-            wallpaperItem: root.wallpaperItem
+        Item {
+            Repeater {
+                model: Config.stickers
+                delegate: Item {
+                    required property var modelData
+                    required property int index
+                    visible: modelData.enable !== false
+                    StickerWidget {
+                        stickerIndex: index
+                        imagePath: modelData.path ?? ""
+                        stickerSize: modelData.size ?? 200
+                        stickerRotation: modelData.rotation ?? 0
+                        outlineColor: modelData.outlineColor ?? "#ffffff"
+                        outlineWidth: modelData.outlineWidth ?? 8
+                        screenWidth: root.screen.width
+                        screenHeight: root.screen.height
+                        scaledScreenWidth: root.screen.width
+                        scaledScreenHeight: root.screen.height
+                        wallpaperScale: 1
+                        wallpaperItem: root.wallpaperItem
+                    }
+                }
+            }
         }
     }
     Component {
@@ -328,6 +396,17 @@ Item {
     Component {
         id: screentimeComp
         ScreenTimeWidget {
+            screenWidth: root.screen.width
+            screenHeight: root.screen.height
+            scaledScreenWidth: root.screen.width
+            scaledScreenHeight: root.screen.height
+            wallpaperScale: 1
+            wallpaperItem: root.wallpaperItem
+        }
+    }
+    Component {
+        id: lyricsComp
+        LyricsWidget {
             screenWidth: root.screen.width
             screenHeight: root.screen.height
             scaledScreenWidth: root.screen.width

@@ -110,7 +110,8 @@ sudo pacman -S --needed qt6-websockets qt6-positioning qt6-multimedia
 | **MoeWalls & ライブ動画壁紙** | `ffmpeg` `curl` `imagemagick` | `mpvpaper` | 動画再生・サムネイル・プロキシ生成 |
 | **MPV オーバーレイプレイヤー** | `mpv` `yt-dlp` `kdialog` *(または `zenity`)* | — | `yt-dlp` は URL 再生時のみ |
 | **統合歌詞 & ライブ字幕** | `yt-dlp` `ffmpeg` `pipewire-pulse` | `livecaptions`, `songrec` | 歌詞表示のみなら `livecaptions` 不要 |
-| **スマホ連携** | `kdeconnect` `python-gobject` `android-tools` `scrcpy` `wl-clipboard` `avahi` `python-pillow` | `python-pyaxmlparser` | 無線 ADB 検出には `avahi-daemon` |
+| **スマホ連携（カメラ / マイク含む）** | `kdeconnect` `python-gobject` `android-tools` `scrcpy` `wl-clipboard` `avahi` `python-pillow` `v4l-utils` | `python-pyaxmlparser`, `v4l2loopback-dkms` | 無線 ADB には `avahi-daemon`、仮想ウェブカメラには `v4l2loopback` |
+| **Quick Accent ピッカー** | `wtype` | — | `qs -c qscrow ipc call accent ...` でアクセント記号入力 |
 | **Tailnet & Taildrop** | `tailscale` `openssh` `curl` `kdialog` *(または `zenity`)* | — | `tailscaled` 有効化 & `sudo tailscale set --operator=$USER` |
 | **VPN & Wi-Fi 強化** | `networkmanager` `kdialog` *(または `zenity`)* | — | WireGuard 以外は対応 NM プラグインを追加 |
 | **Advanced Paste** | `wl-clipboard` `ydotool` | — | 自動貼付には `ydotoold` を起動 |
@@ -154,6 +155,7 @@ killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
 - **[@end-4](https://github.com/end-4)** — オリジナルの [dots-hyprland](https://github.com/end-4/dots-hyprland) / `illogical-impulse` シェルを作成 🫡
 - **[@rusnakdima](https://github.com/rusnakdima)** — 多くの機能や改善の参考となった自身の [end4-pC](https://github.com/rusnakdima/end4-pC) フォークを公開 ✨
 - **[@rubberpirate](https://github.com/rubberpirate)** — パフォーマンス HUD、接続デバイス & スクリーンタイムウィジェット、リキッド通知バブルの元となった [end4-enhanced](https://github.com/rubberpirate/end4-enhanced) を公開 💧
+- **[@Satoxyan](https://github.com/Satoxyan)** — デスクトップ歌詞・ブラー時計・ロックスクリーンメディア・バー Pomodoro/録画・スマホカメラ/マイク・Quick Accent・マルチ画像/ステッカー・Zerochan 対応の元となった [expressive-pC](https://github.com/Satoxyan/expressive-pC) を公開 ✨
 - **[@P3DROVFX](https://github.com/P3DROVFX)** — スマートフォン連携機能の参考にした [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx) を公開 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — 天気 API 連携を提供 🙌
 - **[@StarS2112](https://github.com/StarS2112)** — `end4-pC` を紹介 🙌

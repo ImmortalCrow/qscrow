@@ -1,4 +1,6 @@
+import qs
 import qs.modules.common
+import qs
 import qs.modules.common.widgets
 import QtQuick
 import Qt5Compat.GraphicalEffects
@@ -8,6 +10,11 @@ Item {
     id: root
 
     readonly property string quoteText: Config.options.background.widgets.clock.quote.text
+
+    property Item wallpaperItem: null
+    property real originX: 0
+    property real originY: 0
+    readonly property bool blurOn: wallpaperItem !== null && GlobalStates.clockBlur
 
     implicitWidth: quoteBox.implicitWidth
     implicitHeight: quoteBox.implicitHeight
@@ -55,6 +62,25 @@ Item {
                     weight: Font.Normal
                 }
             }
+        }
+
+        FastBlurred {
+            id: quoteBlur
+            anchors.fill: quoteRow
+            blurSource: root.wallpaperItem
+            cardRadius: 0
+            tint: Appearance.colors.colOnSecondaryContainer
+            tintOpacity: 0.55
+            tintEnabled: GlobalStates.clockTintBlur
+            trackX: root.originX + root.x
+            trackY: root.originY + root.y
+            visible: false
+        }
+        OpacityMask {
+            anchors.fill: quoteRow
+            source: quoteBlur
+            maskSource: quoteRow
+            visible: root.blurOn
         }
     }
 }

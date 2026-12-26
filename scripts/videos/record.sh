@@ -10,9 +10,10 @@ RECORDING_DIR="$(resolve_recording_dir "$CUSTOM_PATH")"
 
 set_recording_state() {
     local state=$1
+    local start="${2:-0}"
     local STATE_FILE="$HOME/.local/state/quickshell/states.json"
     local tmp=$(mktemp)
-    jq ".record.enable = $state" "$STATE_FILE" > "$tmp" && mv "$tmp" "$STATE_FILE"
+    jq ".record.enable = $state | .record.start = $start" "$STATE_FILE" > "$tmp" && mv "$tmp" "$STATE_FILE"
 }
 
 getdate() {
@@ -208,9 +209,9 @@ else
         RECORDER_ARGS+=("--audio=$AUDIO_SOURCE")
     fi
 
-    set_recording_state true
+    set_recording_state true "$(date +%s%3N)"
     wf-recorder "${RECORDER_ARGS[@]}"
-    set_recording_state false
+    set_recording_state false 0
     # wf-recorder has finalized the file by now (however it was stopped),
     # so copy it to the clipboard like a screenshot. The file stays in
     # $RECORDING_DIR; a failed copy (no wl-copy/Wayland) keeps the old

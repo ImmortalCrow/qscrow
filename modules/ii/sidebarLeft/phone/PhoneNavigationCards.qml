@@ -12,7 +12,7 @@ import qs.services
  */
 Item {
     id: root
-    implicitHeight: navigationRow.implicitHeight
+    implicitHeight: navGrid.implicitHeight
     height: implicitHeight
 
     signal requestOpenSubPage(url subPageUrl)
@@ -20,11 +20,13 @@ Item {
     readonly property color surfaceBorder: Qt.alpha(Appearance.colors.colOutlineVariant, 0.55)
     readonly property int runningAppCount: (PhoneScrcpyService.sessions ?? []).filter(s => s && s.type === "app").length
 
-    RowLayout {
-        id: navigationRow
+    GridLayout {
+        id: navGrid
         anchors.left: parent.left
         anchors.right: parent.right
-        spacing: 8
+        columns: 2
+        rowSpacing: 8
+        columnSpacing: 8
 
         // Contacts Card
         Rectangle {
@@ -195,6 +197,184 @@ Item {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.requestOpenSubPage(Qt.resolvedUrl("PhoneAppsPage.qml"))
+            }
+        }
+
+        // Phone Webcam Card
+        Rectangle {
+            id: webcamCard
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            Layout.minimumWidth: 0
+            implicitHeight: 54
+            radius: Appearance.rounding.normal
+            color: webcamMouse.containsMouse ? Appearance.colors.colLayer2Hover : Appearance.colors.colLayer1
+            border.width: 1
+            border.color: PhoneCameraService.active
+                ? Appearance.colors.colPrimary
+                : (webcamMouse.containsMouse
+                    ? Qt.alpha(Appearance.colors.colPrimary, 0.55)
+                    : root.surfaceBorder)
+
+            Behavior on color { ColorAnimation { duration: 120 } }
+            Behavior on border.color { ColorAnimation { duration: 120 } }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 8
+                spacing: 9
+
+                Rectangle {
+                    Layout.alignment: Qt.AlignVCenter
+                    implicitWidth: 34
+                    implicitHeight: 34
+                    radius: 10
+                    color: PhoneCameraService.active
+                        ? Appearance.colors.colPrimary
+                        : Appearance.colors.colSecondaryContainer
+
+                    MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: "videocam"
+                        iconSize: 18
+                        fill: 1
+                        color: PhoneCameraService.active
+                            ? Appearance.colors.colOnPrimary
+                            : Appearance.colors.colOnSecondaryContainer
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 0
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: Translation.tr("Phone Webcam")
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: Font.DemiBold
+                        color: Appearance.colors.colOnLayer1
+                        elide: Text.ElideRight
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: PhoneCameraService.active
+                            ? Translation.tr("Streaming")
+                            : (PhoneCameraService.available
+                                ? Translation.tr("Ready")
+                                : Translation.tr("Setup needed"))
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        color: Appearance.colors.colSubtext
+                        elide: Text.ElideRight
+                    }
+                }
+
+                MaterialSymbol {
+                    Layout.alignment: Qt.AlignVCenter
+                    text: "chevron_right"
+                    iconSize: 17
+                    color: Appearance.colors.colSubtext
+                }
+            }
+
+            MouseArea {
+                id: webcamMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.requestOpenSubPage(Qt.resolvedUrl("PhoneWebcamPage.qml"))
+            }
+        }
+
+        // Phone Microphone Card
+        Rectangle {
+            id: micCard
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            Layout.minimumWidth: 0
+            implicitHeight: 54
+            radius: Appearance.rounding.normal
+            color: micMouse.containsMouse ? Appearance.colors.colLayer2Hover : Appearance.colors.colLayer1
+            border.width: 1
+            border.color: PhoneMicService.active
+                ? Appearance.colors.colPrimary
+                : (micMouse.containsMouse
+                    ? Qt.alpha(Appearance.colors.colPrimary, 0.55)
+                    : root.surfaceBorder)
+
+            Behavior on color { ColorAnimation { duration: 120 } }
+            Behavior on border.color { ColorAnimation { duration: 120 } }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 8
+                spacing: 9
+
+                Rectangle {
+                    Layout.alignment: Qt.AlignVCenter
+                    implicitWidth: 34
+                    implicitHeight: 34
+                    radius: 10
+                    color: PhoneMicService.active
+                        ? Appearance.colors.colPrimary
+                        : Appearance.colors.colSecondaryContainer
+
+                    MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: PhoneMicService.muted ? "mic_off" : "mic"
+                        iconSize: 18
+                        fill: 1
+                        color: PhoneMicService.active
+                            ? Appearance.colors.colOnPrimary
+                            : Appearance.colors.colOnSecondaryContainer
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 0
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: Translation.tr("Phone Mic")
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: Font.DemiBold
+                        color: Appearance.colors.colOnLayer1
+                        elide: Text.ElideRight
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: PhoneMicService.active
+                            ? (PhoneMicService.muted ? Translation.tr("Muted") : Translation.tr("Streaming"))
+                            : (KdeConnectService.adbReachable
+                                ? Translation.tr("Ready")
+                                : Translation.tr("Requires ADB"))
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        color: Appearance.colors.colSubtext
+                        elide: Text.ElideRight
+                    }
+                }
+
+                MaterialSymbol {
+                    Layout.alignment: Qt.AlignVCenter
+                    text: "chevron_right"
+                    iconSize: 17
+                    color: Appearance.colors.colSubtext
+                }
+            }
+
+            MouseArea {
+                id: micMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.requestOpenSubPage(Qt.resolvedUrl("PhoneMicPage.qml"))
             }
         }
     }

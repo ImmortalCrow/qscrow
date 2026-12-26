@@ -1154,11 +1154,10 @@ Singleton {
                 verb: Translation.tr("Open"),
                 execute: () => {
                     if (!entry.runInTerminal)
-                        Quickshell.execDetached(root.guiLaunchArgs(entry.command));
+                        entry.execute();
                     else {
-                        // Probably needs more proper escaping, but this will do for now
                         const terminalCommand = `${Config.options.apps.terminal} -e '${StringUtils.shellSingleQuoteEscape(entry.command.join(' '))}'`;
-                        Quickshell.execDetached(root.guiLaunchArgs(["bash", "-c", terminalCommand]));
+                        Quickshell.execDetached(["bash", "-c", terminalCommand]);
                     }
                 },
                 comment: entry.comment,
@@ -1172,10 +1171,10 @@ Singleton {
                         iconType: LauncherSearchResult.IconType.System,
                         execute: () => {
                             if (!action.runInTerminal)
-                                Quickshell.execDetached(root.guiLaunchArgs(action.command));
+                                action.execute();
                             else {
                                 const terminalCommand = `${Config.options.apps.terminal} -e '${StringUtils.shellSingleQuoteEscape(action.command.join(' '))}'`;
-                                Quickshell.execDetached(root.guiLaunchArgs(["bash", "-c", terminalCommand]));
+                                Quickshell.execDetached(["bash", "-c", terminalCommand]);
                             }
                         }
                     });

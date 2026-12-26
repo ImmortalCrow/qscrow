@@ -61,10 +61,6 @@ Item {
             root.activeSubPage = Qt.resolvedUrl("PhoneScrcpyPage.qml")
             return
         }
-        if (str.indexOf("PhoneWebcamPage") >= 0 || str.indexOf("PhoneMicPage") >= 0) {
-            toastLayer.show(Translation.tr("Webcam and Mic streaming are disabled on this system"), false)
-            return
-        }
         root.activeSubPage = Qt.resolvedUrl(str)
     }
 

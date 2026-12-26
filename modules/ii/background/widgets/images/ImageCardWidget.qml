@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Widgets
 import qs
+import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.widgets.widgetCanvas
@@ -9,10 +10,24 @@ import qs.modules.ii.background.widgets
 AbstractBackgroundWidget {
     id: root
     configEntryName: "imageCard"
+    property int cardIndex: -1
+    configEntry: root.cardIndex >= 0
+        ? (Config.imageCards[root.cardIndex] ?? null)
+        : Config.options.background.widgets[root.configEntryName]
     hoverEnabled: true
 
-    property string imagePath: root.configEntry.path ?? ""
+    property string imagePath: root.configEntry?.path ?? ""
+    readonly property string resolvedImageSource: {
+        const p = String(root.imagePath ?? "").trim()
+        if (p.length === 0) return ""
+        return p.startsWith("/") ? ("file://" + p) : p
+    }
     property bool dropHover: false
+
+    function requestDelete() {
+        if (root.cardIndex >= 0) Config.removeImageCard(root.cardIndex);
+        else Config.options.background.widgets.imageCard.enable = false;
+    }
 
     readonly property real cardSpacing: 12
     readonly property real singleWidth: 132
@@ -26,7 +41,7 @@ AbstractBackgroundWidget {
     readonly property real rowToggleDelta: (root.doubleHeight - root.cardHeight) * 0.3
 
     property string dragMode: ""
-    readonly property string sizeMode: root.dragMode !== "" ? root.dragMode : (root.configEntry.sizeMode ?? "1x2")
+    readonly property string sizeMode: root.dragMode !== "" ? root.dragMode : (root.configEntry?.sizeMode ?? "1x2")
     readonly property bool doubleRow: root.sizeMode === "2x2" || root.sizeMode === "2x3"
 
     readonly property real modeWidth: {
@@ -62,9 +77,27 @@ AbstractBackgroundWidget {
             var cleanPath = drop.urls[0].toString().replace(/^file:\/\//, "")
             var ext = cleanPath.split(".").pop().toLowerCase()
             var accepted = ["png", "jpg", "jpeg", "webp", "avif", "bmp", "gif", "tiff", "tif"]
-            if (accepted.indexOf(ext) !== -1) root.configEntry.path = cleanPath
+            if (accepted.indexOf(ext) !== -1) {
+                if (root.cardIndex >= 0) Config.updateImageCard(root.cardIndex, { path: cleanPath });
+                else root.configEntry.path = cleanPath;
+            }
         }
         root.dropHover = false
+    }
+
+    Connections {
+        target: root
+        function onReleased() {
+            if (root.cardIndex >= 0)
+                Config.saveImageCardProps(root.cardIndex, { x: root.x, y: root.y });
+        }
+        function onClicked(mouse) {
+            if (mouse.button !== Qt.LeftButton || Config.options.background.widgetsLocked) return;
+            FilePicker.pickImage(path => {
+                if (root.cardIndex >= 0) Config.updateImageCard(root.cardIndex, { path: path });
+                else root.configEntry.path = path;
+            });
+        }
     }
 
     implicitWidth: card.implicitWidth
@@ -80,7 +113,7 @@ AbstractBackgroundWidget {
 
     Image {
         id: probe
-        source: root.imagePath
+        source: root.resolvedImageSource
         visible: false
         asynchronous: true
         cache: false
@@ -94,7 +127,8 @@ AbstractBackgroundWidget {
         implicitHeight: root.widgetHeight
         widget: root
         glass: false
-        blurred: false
+        blurred: Config.options.background.widgets.imageCard.blur
+        tintEnabled: Config.options.background.widgets.imageCard.tintBlur
         color: "transparent"
 
         ClippingRectangle {
@@ -104,7 +138,7 @@ AbstractBackgroundWidget {
 
             StyledImage {
                 anchors.fill: parent
-                source: root.imagePath
+                source: root.resolvedImageSource
                 visible: root.imagePath !== ""
                 fillMode: Image.PreserveAspectCrop
                 cache: false
@@ -135,6 +169,31 @@ AbstractBackgroundWidget {
                 onExited: root.dropHover = false
                 onDropped: (drop) => root.acceptDrop(drop)
             }
+
+            MaterialShapeWrappedMaterialSymbol {
+                anchors {
+                    top: parent.top
+                    left: parent.left
+                    topMargin: parent.height * 0.15
+                    leftMargin: parent.width * 0.15
+                }
+                visible: root.containsMouse && !Config.options.background.widgetsLocked
+                wrappedShape: MaterialShape.Shape.Circle
+                color: Appearance.colors.colError ?? Appearance.colors.colPrimary
+                colSymbol: Appearance.colors.colOnError ?? Appearance.colors.colOnPrimary
+                text: "close"
+                iconSize: 16
+                fill: 1
+                padding: 6
+                implicitWidth: 30
+                implicitHeight: 30
+                z: 2
+
+                ButtonMouseArea {
+                    anchors.fill: parent
+                    onClicked: root.requestDelete()
+                }
+            }
         }
 
         ResizeHandler {
@@ -145,7 +204,8 @@ AbstractBackgroundWidget {
             resizeMode: "diagonal"
             onResizedXY: (dx, dy, startWidth) => { root.dragMode = root.modeForDrag(dx, dy, startWidth) }
             onResizeFinished: {
-                root.configEntry.sizeMode = root.sizeMode
+                if (root.cardIndex >= 0) Config.updateImageCard(root.cardIndex, { sizeMode: root.sizeMode });
+                else root.configEntry.sizeMode = root.sizeMode;
                 root.dragMode = ""
             }
         }

@@ -5,6 +5,7 @@ import qs.modules.common
 import qs.services
 import Quickshell;
 import QtQuick;
+import "BooruZerochan.js" as BooruZerochan;
 
 /**
  * A service for interacting with various booru APIs.
@@ -20,6 +21,12 @@ Singleton {
     property var responses: []
     property int runningRequests: 0
     property var defaultUserAgent: Config.options?.networking?.userAgent || "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36"
+    property string zerochanUserAgent: {
+        const username = Config.options?.sidebar?.booru?.zerochan?.username
+        return (username && username !== "[unset]")
+            ? `Desktop sidebar booru viewer - username: ${username}`
+            : defaultUserAgent
+    }
     property var providerList: Object.keys(providers).filter(provider => provider !== "system" && providers[provider].api)
     property var providers: {
         "system": { "name": Translation.tr("System") },
@@ -94,29 +101,11 @@ Singleton {
         "zerochan": {
             "name": "Zerochan",
             "url": "https://www.zerochan.net",
-            "api": "https://www.zerochan.net/?json",
+            "api": "https://www.zerochan.net/",
             "description": Translation.tr("Clean stuff | Excellent quality, no NSFW"),
-            "mapFunc": (response) => {
-                response = response.items
-                return response.map(item => {
-                    return {
-                        "id": item.id,
-                        "width": item.width,
-                        "height": item.height,
-                        "aspect_ratio": item.width / item.height,
-                        "tags": item.tags.join(" "),
-                        "rating": "safe", // Zerochan doesn't have nsfw
-                        "is_nsfw": false,
-                        "md5": item.md5,
-                        "preview_url": item.thumbnail,
-                        "sample_url": item.thumbnail,
-                        "file_url": item.thumbnail,
-                        "file_ext": "avif",
-                        "source": getWorkingImageSource(item.source) ?? item.thumbnail,
-                        "character": item.tag
-                    }
-                })
-            }
+            "manualParseFunc": (responseText) => BooruZerochan.parse(responseText),
+            "tagSearchTemplate": "https://www.zerochan.net/suggest?q={{query}}",
+            "tagParseFunc": (responseText) => BooruZerochan.parseTags(responseText)
         },
         "danbooru": {
             "name": "Danbooru",
@@ -286,7 +275,7 @@ Singleton {
         if (providerList.indexOf(provider) !== -1) {
             Persistent.states.booru.provider = provider
             root.addSystemMessage(Translation.tr("Provider set to ") + providers[provider].name
-                + (provider == "zerochan" ? Translation.tr(". Notes for Zerochan:\n- You must enter a color\n- Set your zerochan username in `sidebar.booru.zerochan.username` config option. You [might be banned for not doing so](https://www.zerochan.net/api#:~:text=The%20request%20may%20still%20be%20completed%20successfully%20without%20this%20custom%20header%2C%20but%20your%20project%20may%20be%20banned%20for%20being%20anonymous.)!") : ""))
+                + (provider == "zerochan" ? Translation.tr(". Notes for Zerochan:\n- Enter the tag as Zerochan spells it\n- Set your Zerochan username in Settings -> Services -> Booru.") : ""))
         } else {
             root.addSystemMessage(Translation.tr("Invalid API provider. Supported: \n- ") + providerList.join("\n- "))
         }
@@ -320,10 +309,11 @@ Singleton {
         var params = []
         // Tags & limit
         if (currentProvider === "zerochan") {
-            params.push("c=" + tagString) // zerochan doesn't have search in api, so we use color
+            if (tagString.length > 0)
+                url += encodeURIComponent(tagString).replace(/%20/g, "+")
+            params.push("xml")
             params.push("l=" + limit)
-            params.push("s=" + "fav")
-            params.push("t=" + 1)
+            params.push("s=fav")
             params.push("p=" + page)
         }
         else if (currentProvider === "waifu.im") {
@@ -408,10 +398,11 @@ Singleton {
             // Required for danbooru and konachan
             if (["danbooru", "konachan"].includes(currentProvider)) {
                 xhr.setRequestHeader("User-Agent", defaultUserAgent)
+            } else if (currentProvider === "zerochan") {
+                xhr.setRequestHeader("User-Agent", root.zerochanUserAgent)
             }
             else if (currentProvider == "zerochan") {
-                const userAgent = Config.options?.sidebar?.booru?.zerochan?.username ? `Desktop sidebar booru viewer - username: ${Config.options.sidebar.booru.zerochan.username}` : defaultUserAgent
-                xhr.setRequestHeader("User-Agent", userAgent)
+                xhr.setRequestHeader("User-Agent", root.zerochanUserAgent)
             }
             root.runningRequests++;
             xhr.send()
@@ -442,10 +433,13 @@ Singleton {
             if (xhr.readyState === XMLHttpRequest.DONE && xhr.status === 200) {
                 currentTagRequest = null
                 try {
-                    // console.log("[Booru] Raw response: " + xhr.responseText)
-                    var response = JSON.parse(xhr.responseText)
-                    response = provider.tagMapFunc(response)
-                    // console.log("[Booru] Mapped response: " + JSON.stringify(response))
+                    let response
+                    if (provider.tagParseFunc) {
+                        response = provider.tagParseFunc(xhr.responseText)
+                    } else {
+                        response = JSON.parse(xhr.responseText)
+                        response = provider.tagMapFunc(response)
+                    }
                     root.tagSuggestion(query, response)
                 } catch (e) {
                     console.log("[Booru] Failed to parse response: " + e)
@@ -460,6 +454,8 @@ Singleton {
             // Required for danbooru and konachan
             if (["danbooru", "konachan"].includes(currentProvider)) {
                 xhr.setRequestHeader("User-Agent", defaultUserAgent)
+            } else if (currentProvider === "zerochan") {
+                xhr.setRequestHeader("User-Agent", root.zerochanUserAgent)
             }
             xhr.send()
         } catch (error) {

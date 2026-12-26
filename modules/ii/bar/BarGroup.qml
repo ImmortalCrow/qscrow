@@ -44,6 +44,9 @@ Item {
     readonly property bool rightClickFree: !["updatesCount", "weatherBar", "bluetooth", "workspaces", "sysTray", "media", "docktoPanel"].includes(root.widgetName)
 
     readonly property Item loadedWidget: gridLayout.children[0]?.item ?? null
+    readonly property bool widgetHidden: Boolean(root.loadedWidget && !root.loadedWidget.visible)
+    opacity: root.widgetHidden ? 0 : 1
+    enabled: !root.widgetHidden
     readonly property bool hasContentOverride: !root.isMaterial && root.style?.color !== undefined && root.style?.color !== "transparent"
     readonly property color contentColor: {
         const name = root.style?.color ?? "";
@@ -136,7 +139,7 @@ Item {
         return midRadius;
     }
 
-    implicitWidth: vertical && root.isMaterial ? Appearance.sizes.baseVerticalBarWidth - 6 : (gridLayout.implicitWidth + padding * 2)
+    implicitWidth: root.widgetHidden ? 0 : (vertical && root.isMaterial ? Appearance.sizes.baseVerticalBarWidth - 6 : (gridLayout.implicitWidth + padding * 2))
     implicitHeight: vertical ? (gridLayout.implicitHeight + padding * 2) : Appearance.sizes.baseBarHeight
 
     default property alias items: gridLayout.children

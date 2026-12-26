@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import qs.services
+import qs
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
@@ -22,7 +23,7 @@ Item {
     required property Item wallpaperItem
     property real originX: 0
     property real originY: 0
-    property bool blurWidgets: Config.options.background.widgets.blurWidgets
+    property bool blurWidgets: GlobalStates.clockBlur
 
     property color colShadow: Appearance.colors.colShadow
     property color colBackground: Appearance.colors.colPrimaryContainer
@@ -139,6 +140,7 @@ Item {
             cardRadius: 0
             tint: Appearance.colors.colLayer1
             tintOpacity: 0.55
+            tintEnabled: GlobalStates.clockTintBlur
             trackX: root.originX + root.x
             trackY: root.originY + root.y
             visible: false

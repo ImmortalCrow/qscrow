@@ -3,6 +3,7 @@ import Quickshell
 
 import qs
 import qs.modules.common
+import qs.modules.ii.accentPicker
 import qs.modules.ii.advancedPaste
 import qs.modules.ii.background
 import qs.modules.ii.bar
@@ -35,6 +36,7 @@ import qs.modules.ii.frame
 
 Scope {
     PanelLoader { extraCondition: !Config.options.bar.vertical; component: Bar {} }
+    PanelLoader { component: AccentPickerPanel {} }
     PanelLoader { component: AdvancedPaste {} }
     PanelLoader { component: Background {} }
     PanelLoader { component: Cheatsheet {} }

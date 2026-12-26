@@ -308,7 +308,8 @@ ContentSubsection {
                             root.onUpdate(list)
                             const keepOpen = ["visualizer", "divisor"]
                             if (!keepOpen.includes(modelData.id)) {
-                                Qt.callLater(() => { dropdown.dropdownOpen = false })
+                                const dd = dropdown
+                                Qt.callLater(() => { if (dd) dd.dropdownOpen = false })
                             }
                         }
                     }

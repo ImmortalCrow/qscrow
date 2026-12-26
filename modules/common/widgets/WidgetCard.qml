@@ -6,6 +6,7 @@ Rectangle {
     required property var widget
     property bool blurred: Config.options.background.widgets.blurWidgets
     property bool shadowed: Config.options.background.widgets.shadow
+    property bool tintEnabled: true
     property color tint: Appearance.colors.colLayer1
     property real tintOpacity: 0.55
     property bool glass: true
@@ -36,6 +37,7 @@ Rectangle {
         cardRadius: root.radius + (root.blurred ? 1 : 0)
         tint: root.tint
         tintOpacity: root.tintOpacity
+        tintEnabled: root.tintEnabled
         trackX: root.widget.x + root.x
         trackY: root.widget.y + root.y
         visible: root.blurred && !(root.glass && Config.options.background.widgets.glass.enable)
