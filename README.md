@@ -2,11 +2,30 @@
 
 # 💠 qscrow
 
-**A customized Quickshell setup based on [pctrade/end4-pC](https://github.com/pctrade/end4-pC)**  
-*(a fork of [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) / illogical-impulse)*  
-Customized and maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
+### *Material 3 Expressive Quickshell — Supercharged for Hyprland*
 
-[English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
+<p>
+  <a href="https://hyprland.org"><img src="https://img.shields.io/badge/Hyprland-Wayland-00B4D8?style=for-the-badge&logo=linux&logoColor=white" alt="Hyprland" /></a>
+  <a href="https://quickshell.outfoxxed.me"><img src="https://img.shields.io/badge/Quickshell-Qt6%20QML-41CD52?style=for-the-badge&logo=qt&logoColor=white" alt="Quickshell Qt6" /></a>
+  <a href="https://github.com/pctrade/end4-pC"><img src="https://img.shields.io/badge/Base-pctrade%2Fend4--pC-7C4DFF?style=for-the-badge&logo=github&logoColor=white" alt="Base pctrade/end4-pC" /></a>
+  <a href="https://archlinux.org"><img src="https://img.shields.io/badge/Arch-Linux-1793D1?style=for-the-badge&logo=archlinux&logoColor=white" alt="Arch Linux" /></a>
+</p>
+
+**A feature-packed personal Quickshell fork built on [pctrade/end4-pC](https://github.com/pctrade/end4-pC)**  
+*(downstream of [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) / `illogical-impulse`)*  
+Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
+
+[English](README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
+
+<sub>
+  <a href="#-showcase">Showcase</a> ·
+  <a href="#-whats-new-in-qscrow-vs-pctradeend4-pc">18 Extra Features</a> ·
+  <a href="#%EF%B8%8F-shortcuts-at-a-glance">Shortcuts</a> ·
+  <a href="#-dependencies-beyond-end-4dots-hyprland">Dependencies</a> ·
+  <a href="#-installation">Install</a> ·
+  <a href="#-faq">FAQ</a> ·
+  <a href="#-credits">Credits</a>
+</sub>
 
 </div>
 
@@ -19,8 +38,6 @@ Customized and maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)*
     <img src="https://github.com/user-attachments/assets/0c4345d7-42b5-47f2-b1af-e6f22ef7938a" alt="Material 3 Expressive x Linux" width="85%" style="border-radius: 12px; box-shadow: 0px 10px 30px rgba(0,0,0,0.5);" />
   </a>
 </p>
-
----
 
 ## 📸 Screenshots
 
@@ -38,74 +55,275 @@ Customized and maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)*
 
 ---
 
-## ✨ Custom Features
+## 🚀 What's New in `qscrow` vs `pctrade/end4-pC`
 
-`qscrow` adds eight integrated features on top of [pctrade/end4-pC](https://github.com/pctrade/end4-pC):
+`qscrow` keeps full compatibility with upstream presets while adding **18 integrated features & shell overhauls** on top of [pctrade/end4-pC](https://github.com/pctrade/end4-pC):
 
-### 🕌 Weather Auto-Location & Islamic Prayer Times
+| Category | Feature | Highlight |
+|---|---|---|
+| 🌐 **Feeds & Network** | **Weather Auto-Location & Prayer Times** | Keyless IP geolocation chain, AlAdhan + offline astronomical fallback, countdown & alerts |
+| 🌐 **Feeds & Network** | **Live Stocks Ticker & Desktop Widget** | Yahoo Finance WS/REST + Binance Spot/Alpha + DexScreener, interactive `1D–1Y` charts |
+| 🌐 **Feeds & Network** | **News & Stock Headlines** | 10 categories + auto-synced stock news across Bar, Left Sidebar & Desktop (`0` API keys) |
+| 🌐 **Feeds & Network** | **Phone Integration (KDE Connect & scrcpy)** | Notifications, SMS, MPRIS, SFTP, Run Commands, wireless ADB, screen mirror & Android apps |
+| 🌐 **Feeds & Network** | **Tailnet (Tailscale) & Taildrop Inbox** | Opt-in sidebar, exit-node switcher, SSH launcher, Taildrop send/receive into `~/Tailnet` |
+| 🌐 **Feeds & Network** | **Enhanced NetworkManager VPN Controls** | 12-protocol importer, WireGuard native, active interface badge, bar `vpn_lock`, auto-recovery |
+| 🎬 **Media & Walls** | **MoeWalls Live Wallpapers & Video Engine** | Keyless MoeWalls search/preview/4K remux, local video picker, `ffmpeg` thumbs & 4K60 proxies |
+| 🎬 **Media & Walls** | **Unified Lyrics & Live Captions *(Beta)*** | Multi-source lyrics + shared `-0.5s`/`+0.5s` sync + lazy `Super + G` offline April ASR fallback |
+| 🎬 **Media & Walls** | **MPV Overlay Video Player** | Strictly lazy real `mpv` in `Super + G` with EQ/zoom/subs & borderless watch-only mode |
+| 🎬 **Media & Walls** | **PipeWire Audio Overhaul & Peak Meter** | `pactl` Devices tab, live peak meter, unified MPRIS soft-pin, native EasyEffects bypass |
+| ⚡ **Launcher & Capture** | **Overview Tabs, Completions & Emoji Grid** | 8 category pills, compact icon-only Emoji grid, Clipboard previews, working Links & Settings tabs |
+| ⚡ **Launcher & Capture** | **Screenshot Annotation Editor & Recording** | Split instant Copy vs Edit canvas (pen, arrows, shapes, text, blur/pixelate) + HiDPI rec fixes |
+| ⚡ **Launcher & Capture** | **Searchable Window Switcher** | Visual `Alt + Tab` switcher with live previews, workspace badges, instant filter & release-commit |
+| ⚡ **Launcher & Capture** | **Standalone Cheatsheet Overlay** | `Super + /` keybinds (with your Left Sidebar icon on Super keycaps!), Timetable & Periodic Table |
+| ⚡ **Launcher & Capture** | **Compact Floating Advanced Paste** | `Super + Shift + V` neat glass menu with `1–9` text/JSON/code/case/AI transforms + MIME guard |
+| 🛠️ **Utilities & QoL** | **Desktop Utilities Overlays** | Pixel-snapping Screen Ruler, Find My Mouse rings, Click & Touchpad Tap Ripples, Winter Snow |
+| 🛠️ **Utilities & QoL** | **GPU, ZRAM & Deduplicated Disk Monitor** | Multi-GPU (NVIDIA + AMD/Intel) utilization/VRAM/temp, ZRAM & Btrfs-deduplicated disks |
+| 🛠️ **Utilities & QoL** | **Wi-Fi Actions, BlueZ Fallback & XKB Menu** | Wi-Fi search/reveal/Disconnect/Forget, BlueZ D-Bus recovery & click-to-switch XKB bar menu |
 
-- **What it does:** Enhances the weather service with an automatic HTTPS-first IP geolocation fallback chain (`ipwho.is` → `ipapi.co` → `geojs.io` → `ip-api.com`, refreshed every 30 minutes) whenever GPS/GeoClue is unavailable, enriching city, country, coordinates, and timezone. Adds daily Islamic prayer times (`Fajr`, `Sunrise`, `Dhuhr`, `Asr`, `Maghrib`, `Isha`) via the **AlAdhan API** with automatic regional calculation method selection across 20+ countries, an **offline astronomical fallback**, a live next-prayer countdown with a 5-minute early reminder buffer, 12h/24h formatting, and audio alerts (freedesktop sound themes, synthesized fallback tone, or a custom sound file).
-- **Where to find it:** Bar **Weather** popup (live location badge, next-prayer countdown, and 6-chip prayer grid); configure auto-location/manual city and units under **Settings → Services → Weather**, and customize prayer times (`enable`, `enableAlerts`, `reminderBufferMinutes`, `use12HourFormat`, `customSoundPath`, `methodId`) under `prayerTimes` (`Config.options.prayerTimes`) in `~/.config/illogical-impulse/config.json`.
-- **Dependencies & API notes:** **Works out of the box with no extra API keys** (IP geolocation and AlAdhan are keyless, astronomical calculation works offline, and OpenWeatherMap uses a shared default key — you can optionally set `apiKeys.openweather` in the shell keyring if rate-limited). Requires `QtPositioning` (`qt6-positioning`, mandatory at startup), `curl`, and `pw-play` / `paplay` / `ffplay` for audio alerts.
+---
 
-### 📈 Live Stock Ticker & Desktop Stocks Widget
+### 🌐 Feeds, Productivity & Connectivity
 
-- **What it does:** Streams live market quotes and interactive historical charts (`1D`, `5D`, `1M`, `6M`, `1Y` with hover crosshair) for equities, ETFs, crypto, and Binance Alpha/bStocks using **Yahoo Finance** (WebSocket & REST) and **Binance Spot/Alpha** with **DexScreener** fallback. Supports pinning up to **3 active symbols**, a customizable watchlist, popular presets, and inline symbol search.
-- **Where to find it:**
-  - **Bar:** `Stock Ticker` widget (trend icon, compact or full symbol, % change, scroll-wheel watchlist cycling) with an interactive chart & switcher popup.
-  - **Desktop:** Resizable `Stocks` widget (`1x1`, `1x2`, `2x2`, `2x3` snap sizes) with interactive chart and inline search.
-  - **Settings:** Add to the bar in **Bar → Bar layout**, customize in **Bar → Stock Ticker**, and toggle the desktop card under **Desktop → Desktop widgets**.
-- **Dependencies & API notes:** **Zero API keys required** (public feeds). Requires `QtWebSockets` (`qt6-websockets`, mandatory at startup) for live streaming quotes and `curl`.
+<details open>
+<summary><strong>🕌 Weather Auto-Location & Islamic Prayer Times</strong></summary>
 
-### 📰 News & Stock Headlines
+- **What it does:** Adds an HTTPS-first IP geolocation fallback chain (`ipwho.is` → `ipapi.co` → `geojs.io` → `ip-api.com`, refreshed every 30 min) whenever GPS/GeoClue is unavailable, plus keyless Open-Meteo fallback when no OpenWeather key is set. Displays daily Islamic prayer times (`Fajr`, `Sunrise`, `Dhuhr`, `Asr`, `Maghrib`, `Isha`) via **AlAdhan** (auto-selecting regional calculation methods across 20+ countries) with an **offline astronomical fallback**, live countdown, 5-minute early reminder buffer, 12h/24h toggle, and audio alerts.
+- **Where to find it:** Bar **Weather** popup; configure under **Settings → Services → Weather** and `prayerTimes` in `~/.config/illogical-impulse/config.json`.
+- **API keys:** None required (optional `apiKeys.openweather` in keyring).
 
-- **What it does:** Aggregates headlines across 10 categories (`Business`, `Markets`, `Tech`, `Health`, `Selected Stocks`, `Top`, `World`, `Science`, `Sports`, `Entertainment`) plus dedicated multi-ticker stock news automatically synced with your pinned `Stocks` symbols (or a custom ticker). Backed by a Python fetcher (`scripts/news/news.py`) with local disk caching (`~/.cache/quickshell/news`), per-provider HTTP 429 rate-limit backoff, and offline/stale-cache fallback.
-- **Where to find it:**
-  - **Left Sidebar:** `News` tab with category chips, live tracked-stock quote & headline card, instant search filter, and offline/rate-limit indicators.
-  - **Bar:** `News Ticker` rotating headline widget with category & stock badges and an interactive popup.
-  - **Desktop:** Resizable `News` widget (`1x2`, `1x3`, `2x2`, `2x3`, `3x3` layouts).
-  - **Settings:** Enable the sidebar tab in **Interface → Left Sidebar**, configure provider/category/ticker sync and bar/desktop toggles in **Interface → News**, and tune bar rotation/width in **Bar → News Ticker** (or place widgets via **Bar → Bar layout** and **Desktop → Desktop widgets**).
-- **Dependencies & API notes:** **Works out of the box with zero API keys** via public RSS feeds (Google News, CNBC, BBC, NPR, ESPN), Yahoo Finance, and Hacker News. Optional **Finnhub**, **NewsAPI**, or **GNews** keys can be supplied via environment variables (`FINNHUB_API_KEY`, `NEWSAPI_KEY` / `NEWS_API_KEY`, `GNEWS_API_KEY`) or stored in the shell keyring (`KeyringStorage`). Uses Python 3 standard library only (`python3`).
+</details>
 
-### 📱 Phone Integration (KDE Connect & scrcpy Mirror/Apps)
+<details>
+<summary><strong>📈 Live Stock Ticker & Desktop Stocks Widget</strong></summary>
 
-- **What it does:** Brings Android device control into the shell (inspired by [P3DROVFX/ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx)) with **KDE Connect** (grouped notifications with reply/dismiss, live phone MPRIS media controls, battery indicator with low-battery alerts, contacts sync & SMS, ring/find phone, push URL/text, drag-and-drop file sharing, SFTP browse, and Run Commands exposing shell actions to your phone) and **ADB / `scrcpy`** (wired & wireless ADB with mDNS auto-discovery and optional port `5555` pinning, standalone screen mirroring & recording, virtual-display Android App Launcher with APK icon extraction, and remote keyboard input).
-- **Where to find it:** **Left Sidebar → Phone** tab (enabled by default; device header, quick actions, media card, notifications, Screen Mirror/Record/Wireless ADB footer, plus slide-over **Contacts**, **Android Apps**, **scrcpy**, **Keyboard**, **Settings**, and **Missing Dependencies** install-guide views). Toggle the tab under **Settings → Interface → Left Sidebar → Phone** (`sidebar.phone.enable`).
-- **Dependencies:**
-  - **KDE Connect:** `kdeconnect` (`kdeconnect-cli`), Python `PyGObject` (`gi`), `busctl`, `gdbus` (for Run Commands), `notify-send`.
-  - **Mirroring, Apps & Wireless ADB:** `adb`, `scrcpy`, `wl-copy`, plus optional `avahi` (`avahi-browse` for wireless discovery) and `pyaxmlparser` / `Pillow` (APK icons).
+- **What it does:** Real-time quotes and interactive historical charts (`1D`, `5D`, `1M`, `6M`, `1Y` with hover crosshair) for equities, ETFs, crypto, and Binance Alpha/bStocks via **Yahoo Finance** (WebSocket + REST), **Binance Spot/Alpha**, and **DexScreener** fallback. Pin up to 3 symbols, manage a custom watchlist, and search inline.
+- **Where to find it:** Bar **Stock Ticker** + popup, resizable Desktop **Stocks** card (`1x1`–`2x3` with clean Wayland keyboard focus handoff), **Settings → Bar → Stock Ticker** & **Desktop → Desktop widgets**.
+- **API keys:** None required.
 
-### 🕸️ Tailnet (Tailscale) & Taildrop Inbox
+</details>
 
-- **What it does:** Adds an opt-in **Tailnet** page to the Left Sidebar with a Tailscale connect/disconnect toggle (`tailscale up`/`down`), online/total peer counter, key-expiry warnings (`<= 14` days), operator-permission guidance (`sudo tailscale set --operator=$USER`), interactive exit-node pill switcher (disabling offline exit nodes), peer reachability notifications, expandable device cards (OS icon, Tailscale IP, Direct/Relay/Last Seen status, RX/TX transfer totals, auto-ping on expand, Copy IP, Ping, interactive terminal SSH with per-host remembered usernames and terminfo handoff, and Taildrop send), plus a collapsible **Taildrop** inbox panel polling `tailscaled`'s local Unix socket for incoming files into `~/Tailnet` with single-file or Receive All actions.
-- **Where to find it:** Opt-in (disabled by default so non-Tailscale users have zero background polling). Enable under **Settings → Interface → Left Sidebar → Enable Tailnet** (`sidebar.tailnet.enable`), then open **Left Sidebar → Tailnet**.
-- **Dependencies:** `tailscale` (with `tailscaled` running), `curl`, `ssh`, `kdialog` or `zenity`, and `notify-send`.
+<details>
+<summary><strong>📰 News & Stock Headlines</strong></summary>
 
-### 🔒 Enhanced NetworkManager VPN Controls
+- **What it does:** Aggregates headlines across 10 categories (`Business`, `Markets`, `Tech`, `Health`, `Selected Stocks`, `Top`, `World`, `Science`, `Sports`, `Entertainment`) plus multi-ticker stock news synced with your pinned `Stocks` symbols. Backed by `scripts/news/news.py` with local caching (`~/.cache/quickshell/news`), per-provider HTTP 429 backoff, and stale-cache offline fallback.
+- **Where to find it:** **Left Sidebar → News**, Bar **News Ticker** + popup, and resizable Desktop **News** card (`1x2`–`3x3`); configure in **Settings → Interface → News** and **Bar → News Ticker**.
+- **API keys:** None required (Google News/CNBC/BBC/NPR/ESPN RSS, Yahoo Finance, HN); optional `FINNHUB_API_KEY`, `NEWSAPI_KEY`, or `GNEWS_API_KEY` via env or keyring.
 
-- **What it does:** Upgrades the shell's NetworkManager VPN integration with a live `vpn_lock` status icon in the bar (`SystemIcons`) backed by startup and network-change refresh, both **Android** and **Classic** quick-panel toggles, a **12-protocol** VPN import picker (`WireGuard`, `OpenVPN`, `OpenConnect`, `vpnc`, `Fortinet SSLVPN`, `Libreswan`, `strongSwan`, `L2TP`, `PPTP`, `SSTP`, `Iodine`, `SSH`) with `kdialog`/`zenity` fallback, automatic `connection.autoconnect no` on imported profiles, inline error banners, active interface display (`Connected · wg0`), per-profile busy spinners/switches, two-step delete confirmation, `Disconnect all`, and automatic `Stocks` feed recovery on VPN state changes.
-- **Where to find it:** Right Sidebar Quick Toggles (**Classic** or **Android** style — left-click to toggle or open setup when empty, right-click / menu button to manage profiles) and the bar's `SystemIcons` widget when connected.
-- **Dependencies:** `nmcli` (`networkmanager`), `kdialog` or `zenity`, and the matching NetworkManager VPN plugin for non-WireGuard protocols (WireGuard is supported natively).
+</details>
 
-### 💬 Unified Lyrics & Live Captions Overlay *(Beta)*
+<details>
+<summary><strong>📱 Phone Integration (KDE Connect & ADB / scrcpy)</strong></summary>
 
-- **What it does:** Upgrades `qscrow`'s shared `LyricsService` + `Lyrics` component and adds a lazy, pin-gated `Super + G` Live Captions overlay with a compact 3-line display:
-  - **Unified Multi-Source Lyrics (no `livecaptions` or audio capture required):** Media flash cards, desktop media widgets, Left Sidebar media player, and Dashboard Media Page all share an ordered non-ASR resolver: instant offline local lyrics (`rox` `.lrc` / read-only `library.db`, MPRIS `xesam:asText`, local `file://` sidecar `.lrc` and `ffprobe` tags), synced online lyrics (LRCLIB / Boidu with strict artist & duration matching), YouTube English & auto-translated captions via `yt-dlp`, local video `.srt`/`.vtt`/embedded subtitles, strict plain lyrics pacing, and fuzzy AMV/remix/loop search with loop cycling, instant seek resync, and **shared Lyrics Timing Controls** (`Delay -0.5s`, `Sync`, `Advance +0.5s` with shared per-track offset & instant cross-surface resync across Live Captions, flash cards, desktop widgets, Left Sidebar, and Dashboard).
-  - **Live Captions Overlay (`Super + G`):** Reuses the shared lyrics cache without duplicating fetches while running offline April ASR (`livecaptions` / `libaprilasr.so` + `parec`) as a **non-blocking live fallback** while fetching (6s timeout cap), stopping ASR cleanly (0% CPU / 0 MB model RAM) once a lyrics or subtitle source is ready. Also supports live `mpv` IPC subtitles, brief warm-ASR drift alignment for plain/looped lyrics, an optional opt-in Shazam (`songrec`) lookup hook, a **Force Live Captions** override toggle, Desktop/Mic switching, Pause/Resume, font sizing, normal sentence casing (with live `UPPERCASE` toggle), profanity filter, quick copy-last-line, scrollable session history, multi-model selection, and an inline missing-dependency guide.
-- **Where to find it:**
-  - **Unified Lyrics:** Built directly into media flash cards (bar popup), desktop `Media` widgets, **Left Sidebar → Media**, and **Dashboard → Media** (works out of the box without installing `livecaptions`).
-  - **Live Captions Overlay:** Press `Super + G` → click the **Live Captions** (`closed_caption`) icon on the overlay taskbar → pin the widget to start (stays completely idle at 0% CPU / 0 MB RAM while unpinned or paused).
-- **Dependencies:**
-  - **Unified Lyrics & Video Subs:** `python3` (standard library only), plus optional `yt-dlp` (YouTube captions) and `ffmpeg` / `ffprobe` (embedded audio/video tags & subtitle tracks).
-  - **Live Captions ASR (optional):** AUR package `livecaptions` (`yay -S livecaptions`, providing `/usr/bin/livecaptions`, `libaprilasr.so`, and `.april` models), `parec` (`pipewire-pulse` / `libpulse`), and optional `songrec` (opt-in Shazam fallback).
+- **What it does:** Full Android device integration inspired by [P3DROVFX/ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx): **KDE Connect** (grouped notifications with reply/dismiss, phone MPRIS media controls, battery + low-battery alerts, contacts & SMS, ring/find phone, push URL/text, drag-and-drop file sharing, SFTP browse, and Run Commands exposing shell actions to your phone) plus **ADB / `scrcpy`** (wired & wireless ADB with mDNS auto-discovery & port `5555` pinning, standalone screen mirror & record, virtual-display Android App Launcher with APK icons, and remote keyboard input).
+- **Where to find it:** **Left Sidebar → Phone** (toggle via **Settings → Interface → Left Sidebar → Phone**). Includes an inline Missing Dependencies guide.
 
-### 🎬 MPV Overlay Video Player
+</details>
 
-- **What it does:** Adds a strictly lazy, real **`mpv`** video player to the `Super + G` overlay (zero background `mpv` or helper processes when idle or closed) driven over a dedicated `mpv` IPC socket:
-  - **Full `mpv` controls while `Super + G` is open:** Open local files (`kdialog`/`zenity`), load stream or YouTube URLs (`yt-dlp`), drag-and-drop media files or external `.srt`/`.ass`/`.vtt` subtitles directly onto the player, freely drag and resize dimensions, switch fit/aspect modes (`Fit`, `Fill`, `Stretch`, `16:9`, `4:3`) and size presets (`480×270`, `640×360`, `960×540`, `Match Video`), adjust **Video Zoom** (`-3.0..4.0` + explicit `0` reset), **Scale X/Y** (`0.25×–4×`), **Pan X/Y**, **Picture EQ** (`1`–`8` contrast, brightness, gamma, saturation + reset), rotation (`0°–270°`), horizontal flip, window opacity (`30%–100%`), playback speed (`0.25×–4×`), frame step, Loop File and A-B Loop, volume (`0–150%`) & mute, audio/subtitle tracks & subtitle delay, hardware decoding / deinterlacing, and **native `mpv` keyboard shortcuts** (with brief OSD feedback while `Super + G` is open).
-  - **Pure watch-only mode when `Super + G` closes:** Automatically pins on media load so closing `Super + G` immediately strips away all controls, titlebar, borders, resize handles, and input — leaving only the clean borderless video on screen with zero visual jump.
-- **Where to find it:** Press `Super + G` → click the **Video Player** (`movie`) icon on the overlay taskbar → open a file, paste a URL, or drop a video to play, then press `Super + G` to watch distraction-free.
-- **Dependencies:** `mpv` (optional — shows an inline install notice if missing), `python3` (standard library only), `kdialog` or `zenity` (file picker), and optional `yt-dlp` (for YouTube/web URL playback).
+<details>
+<summary><strong>🕸️ Tailnet (Tailscale) & Taildrop Inbox</strong></summary>
+
+- **What it does:** Opt-in **Tailnet** Left Sidebar page (zero background polling while disabled) featuring a Tailscale up/down toggle, online peer counter, key-expiry warnings (`<= 14` days), operator setup guidance, interactive exit-node pill switcher, peer reachability notifications, expandable device cards (OS icon, Tailscale IP, Direct/Relay/Last Seen, RX/TX totals, auto-ping, Copy IP, terminal SSH with per-host remembered usernames, and Taildrop send), plus a collapsible **Taildrop** inbox receiving files into `~/Tailnet`.
+- **Where to find it:** Enable under **Settings → Interface → Left Sidebar → Enable Tailnet**, then open **Left Sidebar → Tailnet**.
+
+</details>
+
+<details>
+<summary><strong>🔒 Enhanced NetworkManager VPN Controls</strong></summary>
+
+- **What it does:** Live `vpn_lock` bar status icon, Classic & Android quick-panel toggles, **12-protocol** VPN importer (`WireGuard`, `OpenVPN`, `OpenConnect`, `vpnc`, `Fortinet`, `Libreswan`, `strongSwan`, `L2TP`, `PPTP`, `SSTP`, `Iodine`, `SSH`), automatic `connection.autoconnect no`, inline error banners, active interface badge (`Connected · wg0`), two-step delete confirmation, `Disconnect all`, and automatic `Stocks` feed recovery on VPN changes.
+- **Where to find it:** Right Sidebar Quick Toggles & bar `SystemIcons`.
+
+</details>
+
+---
+
+### 🎬 Media, Wallpapers & Audio
+
+<details open>
+<summary><strong>🎞️ MoeWalls Online Live Wallpapers & Video Wallpaper Overhaul</strong></summary>
+
+- **What it does:**
+  - **Keyless MoeWalls browser:** Search [MoeWalls](https://moewalls.com) by keyword, `#tag`, or anime category with `Page X / Y` pagination, title + source attribution, and a single shared `QtMultimedia` hover/arrow preview overlay (zero decoder stacking). Clicking downloads the original-resolution clip (with 720p fallback), remuxes/transcodes cleanly to H.264 MP4 in the background (surviving picker close!), and applies it via `mpvpaper`.
+  - **Local video wallpaper upgrades:** The Local picker now lists all video formats (`mp4`, `webm`, `mkv`, `avi`, `mov`, `gif`, etc.), adds a probed **Live walls** quick directory (removing dead hardcoded `Homework`/`Random` slots and deduplicating `userPath`), generates non-black `ffmpeg` video thumbnails & cached 4K60 hover proxies (`scripts/wallpapers/__video_wallpaper.sh`), and auto-pauses `mpvpaper` while Overview is open so launcher typing stays smooth.
+- **Where to find it:** Open Wallpaper Selector (`Super + Ctrl + T` / desktop menu) → switch source to **MoeWalls** or click **Live walls** under **Local**.
+
+</details>
+
+<details>
+<summary><strong>💬 Unified Multi-Source Lyrics & Live Captions Overlay <em>(Beta)</em></strong></summary>
+
+- **What it does:** Per-player/track scoped lyrics across flash cards, desktop widgets, Left Sidebar, and Dashboard (local `.lrc`/`library.db`, MPRIS `xesam:asText`, `ffprobe` tags, LRCLIB/Boidu, `yt-dlp` YouTube captions, and local video `.srt`/`.vtt` subtitles) with **shared Lyrics Timing Controls** (`-0.5s`, `Sync`, `+0.5s`). Adds a lazy, pin-gated `Super + G` **Live Captions** overlay using offline April ASR (`livecaptions` + `parec`) as a non-blocking fallback (0% CPU / 0 MB RAM when lyrics resolve or unpinned), plus Force Live Captions override, Desktop/Mic switch, uppercase/profanity toggles, session history, and optional Shazam (`songrec`) lookup.
+- **Where to find it:** Built into all media widgets; press `Super + G` → **Live Captions** (`closed_caption`) and pin to start.
+
+</details>
+
+<details>
+<summary><strong>🎬 MPV Overlay Video Player</strong></summary>
+
+- **What it does:** Strictly lazy real `mpv` video player inside the `Super + G` overlay (zero background processes when idle) over IPC: local file picker, YouTube/stream URLs (`yt-dlp`), drag-and-drop media & `.srt`/`.ass`/`.vtt` subtitles, aspect/size presets, **Zoom / Scale / Pan / Picture EQ** (`1–8`), rotation, horizontal flip, opacity, playback speed, frame step, Loop File & A-B Loop, track selection, and native `mpv` shortcuts. Automatically enters pure borderless watch-only mode when `Super + G` closes.
+- **Where to find it:** Press `Super + G` → **Video Player** (`movie`).
+
+</details>
+
+<details>
+<summary><strong>🔊 PipeWire Audio Overhaul, Live Peak Meter & EasyEffects Native Bypass</strong></summary>
+
+- **What it does:** Upgrades the volume mixer with `pactl`-backed sink/source/stream routing (`services/AudioDevices.qml`), a dedicated **Devices** tab, per-stream output selectors, a real-time **Volume Level Meter** (`VolumeLevelMeter.qml`), unified MPRIS player resolution with debounce & soft-pin, and native **EasyEffects** bypass toggling.
+- **Where to find it:** Right Sidebar **Volume Mixer** dialog & Quick Toggles.
+
+</details>
+
+---
+
+### ⚡ Launcher, Switcher, Capture & Clipboard
+
+<details open>
+<summary><strong>🔎 Overview Category Tabs, Inline Completions & Compact Emoji Grid</strong></summary>
+
+- **What it does:** Upgrades the `Super` launcher with compact icon category pills (**All**, **Apps**, **Links**, **Commands**, **Settings**, **Emojis**, **Clipboard**, **Media**):
+  - **Compact Emoji Grid:** Icon-only `36×36` tile grid (no bloated text descriptions, hover tooltips for names, arrow + Enter copy, up to 240 tiles).
+  - **Working Links Tab:** Direct URL/domain/`localhost`/IPv4 launching, browser history matches, and instant web search for any typed query — even without `?` or global omni flags.
+  - **Dedicated Settings Tab:** Lists all Settings pages immediately on click and filters every page/section/option as you type.
+  - **Media & Clipboard Previews:** Clicking **Media** lists local media immediately (hiding Workspaces cleanly); **Clipboard** shows floating image/video/file/URL preview popovers; inline Tab-completions suggest commands and paths.
+- **Where to find it:** Press `Super` (also includes a 350 ms Super-tap guard so Super combos don't accidentally toggle Overview).
+
+</details>
+
+<details>
+<summary><strong>✏️ Native Screenshot Annotation Editor & Multi-Monitor Recording Fixes</strong></summary>
+
+- **What it does:** Splits `Super + Shift + S` region capture into **instant Direct Copy** (clean copy to clipboard) vs **Edit / Annotate** (native canvas with freehand pen, arrows, rectangles, circles, text, blur/pixelate, highlighter, color picker, and undo/redo). Fixes HiDPI/multi-monitor screen recording geometry and copies finished recordings to the clipboard as `text/uri-list`.
+- **Where to find it:** `Super + Shift + S` (region selector) and `Super + Alt + R` / `Super + Shift + R` (recording).
+
+</details>
+
+<details>
+<summary><strong>🪟 Searchable Window Switcher & Standalone Cheatsheet</strong></summary>
+
+- **Window Switcher (`Alt + Tab` / `Alt + Shift + Tab` / `Ctrl + Alt + Tab`):** Visual card switcher with live previews, workspace badges, instant search filtering, and release-to-commit Hyprland keybinds.
+- **Standalone Cheatsheet (`Super + /`):** Live-parsed Hyprland keybind reference (dynamically rendering your chosen **Left Sidebar button icon** inside Super keycaps!), Timetable, and interactive Periodic Table.
+
+</details>
+
+<details>
+<summary><strong>📋 Compact Floating Advanced Paste</strong></summary>
+
+- **What it does:** Opens a compact `268px` glass popup near your cursor (`Super + Shift + V`) with `1–9` keyboard shortcuts to transform and paste clipboard text: **Plain text**, **Markdown**, **JSON (pretty)**, **JSON string**, **Code block**, **Shell quote**, **UPPERCASE**, **lowercase**, **Title Case**, and **AI transform** — with a MIME guard so binary images don't dump garbage text.
+- **Where to find it:** `Super + Shift + V` (managed automatically in Hyprland shell overrides).
+
+</details>
+
+---
+
+### 🛠️ Desktop Utilities, Hardware & Connectivity QoL
+
+<details>
+<summary><strong>📐 Desktop Utilities Overlays</strong></summary>
+
+- **Screen Ruler (`Super + Shift + U`):** Interactive on-screen pixel ruler with `grim` + NumPy/Pillow edge snapping.
+- **Find My Mouse (`Super + Alt + U`):** Animated concentric rings around your cursor (`hyprctl cursorpos`).
+- **Mouse Click / Touchpad Tap Ripples & Winter Snow:** Optional visual overlays under `DesktopUtilities`.
+
+</details>
+
+<details>
+<summary><strong>📊 GPU, ZRAM & Deduplicated Disk Monitoring</strong></summary>
+
+- Extends the bar's **Resources** popup with live multi-GPU utilization, VRAM, and temperature (NVIDIA via `nvidia-smi` + AMD/Intel via sysfs/`lspci`), **ZRAM** usage, and **Btrfs-deduplicated** physical disk bars (preventing subvolume double-counting).
+
+</details>
+
+<details>
+<summary><strong>📶 Wi-Fi Actions, BlueZ Resilience & Click-to-Switch XKB Menu</strong></summary>
+
+- **Wi-Fi:** Search filter, password reveal toggle, and one-click **Disconnect** / **Forget** actions inside the Wi-Fi dialog.
+- **Bluetooth:** `scripts/bluetooth/bluez-state.py` D-Bus resilience fallback so Bluetooth quick toggles and device dialogs recover cleanly after adapter/sleep hiccups.
+- **XKB Keyboard Layout Menu:** Click the bar's XKB layout indicator to switch layouts from a dropdown menu (`HyprlandXkbMenu.qml`).
+
+</details>
+
+---
+
+## ⌨️ Shortcuts at a Glance
+
+| Shortcut | Action |
+|---|---|
+| `Super` | Overview & Tabbed Search (`All`, `Apps`, `Links`, `Commands`, `Settings`, `Emojis`, `Clipboard`, `Media`) |
+| `Super + /` | Standalone Cheatsheet (Keybinds, Timetable, Periodic Table) |
+| `Alt + Tab` / `Alt + Shift + Tab` | Searchable Window Switcher (`Ctrl + Alt + Tab` pins it open) |
+| `Super + Shift + S` | Region Screenshot (Direct Copy or Edit in Annotation Canvas) |
+| `Super + Shift + V` | Compact Floating Advanced Paste (`1–9` transforms) |
+| `Super + G` | Overlay Widgets (**Live Captions**, **MPV Video Player**, etc.) |
+| `Super + Ctrl + T` | Wallpaper Selector (Local, **Live walls**, **MoeWalls**, Wallhaven, Unsplash, Pexels) |
+| `Super + Shift + U` | Screen Ruler overlay |
+| `Super + Alt + U` | Find My Mouse highlight rings |
+| `Super + Escape` | Toggle Settings overlay |
+
+---
+
+## 📦 Dependencies (Beyond `end-4/dots-hyprland`)
+
+> [!IMPORTANT]
+> `qscrow` assumes you already have **[end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) (`illogical-impulse`)** installed and working. Everything below lists **only what you need to install in addition** to `illogical-impulse`.
+
+### 1. Mandatory Prerequisites (Loaded at Startup)
+
+These three Qt6 QML modules are imported unconditionally — install them before launching `qscrow`:
+
+```bash
+# Arch Linux / CachyOS / EndeavourOS
+sudo pacman -S --needed qt6-websockets qt6-positioning qt6-multimedia
+```
+
+| Package | Why it is required |
+|---|---|
+| `qt6-websockets` | Live streaming quotes in the **Stocks** ticker & desktop widget |
+| `qt6-positioning` | Geolocation support in **Weather & Prayer Times** |
+| `qt6-multimedia` | Live hover/arrow video previews in **MoeWalls** & **Local Live Walls** |
+
+### 2. Optional Feature Dependencies (Install Only What You Use)
+
+Every extra feature degrades gracefully if its tool is missing — pick only the ones you want:
+
+| Feature | Arch (`pacman`) Packages | AUR (`yay` / `paru`) | Service / Setup Notes |
+|---|---|---|---|
+| **MoeWalls & Live Video Wallpapers** | `ffmpeg` `curl` `imagemagick` | `mpvpaper` | Required to play video wallpapers & extract thumbnails/proxies |
+| **MPV Overlay Video Player (`Super+G`)** | `mpv` `yt-dlp` `kdialog` *(or `zenity`)* | — | `yt-dlp` only needed for YouTube/web URLs |
+| **Unified Lyrics & Live Captions** | `yt-dlp` `ffmpeg` `pipewire-pulse` | `livecaptions` *(ASR)*, `songrec` *(optional Shazam)* | Unified lyrics work without `livecaptions`; `livecaptions` adds offline April ASR |
+| **Phone Integration (KDE Connect + scrcpy)** | `kdeconnect` `python-gobject` `android-tools` `scrcpy` `wl-clipboard` `avahi` `python-pillow` | `python-pyaxmlparser` *(optional APK icons)* | Enable `avahi-daemon` for wireless ADB discovery |
+| **Tailnet & Taildrop** | `tailscale` `openssh` `curl` `kdialog` *(or `zenity`)* | — | `sudo systemctl enable --now tailscaled` and `sudo tailscale set --operator=$USER`; opt-in via Settings |
+| **Enhanced VPN & Wi-Fi** | `networkmanager` `kdialog` *(or `zenity`)* | — | WireGuard is native; install NM plugins (e.g. `networkmanager-openvpn`, `networkmanager-openconnect`) for other protocols |
+| **Advanced Paste (`Super+Shift+V`)** | `wl-clipboard` `ydotool` | — | `systemctl --user enable --now ydotool` (or configure `pressPasteCommand`) |
+| **Screenshot Editor & Recording** | `grim` `slurp` `wl-clipboard` `imagemagick` `wf-recorder` | — | Mostly already in `illogical-impulse`; `wf-recorder` for screen recording |
+| **Desktop Utilities** | `grim` `python-pillow` `python-numpy` `python-evdev` | — | `pillow`+`numpy` for Screen Ruler edge snapping; `evdev` + `input` group only for touchpad tap ripples |
+| **GPU, ZRAM & Disk Monitor** | `pciutils` `util-linux` `nvidia-utils` *(NVIDIA only)* | — | `nvidia-smi` for NVIDIA GPUs; AMD/Intel read sysfs automatically |
+| **PipeWire Audio & Bluetooth** | `pipewire-pulse` `wireplumber` `bluez` `bluez-utils` | — | `pactl` powers the Devices tab & peak meter; `bluez` powers fallback |
+
+<details>
+<summary><strong>⚡ Copy-paste Arch install blocks (All Recommended Extras)</strong></summary>
+
+```bash
+# Core + recommended pacman packages for all qscrow features
+sudo pacman -S --needed \
+  qt6-websockets qt6-positioning qt6-multimedia \
+  mpv ffmpeg yt-dlp imagemagick curl wf-recorder \
+  kdeconnect python-gobject android-tools scrcpy avahi \
+  tailscale openssh ydotool \
+  python-pillow python-numpy python-evdev \
+  pciutils pipewire-pulse bluez bluez-utils kdialog
+
+# Optional AUR packages (live video wallpapers + offline Live Captions ASR + Shazam)
+yay -S --needed mpvpaper livecaptions songrec
+```
+
+> [!TIP]
+> If you enable **Tailnet**, grant your user operator access once so the sidebar can toggle Tailscale and switch exit nodes without password prompts:
+> ```bash
+> sudo systemctl enable --now tailscaled
+> sudo tailscale set --operator="$USER"
+> ```
+
+</details>
 
 ---
 
@@ -113,12 +331,11 @@ Customized and maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)*
 
 Share your whole desktop with one button, or try someone else's in a click.
 
-**[end4-pCpresets](https://github.com/pctrade/end4-pCpresets)** is the upstream-compatible community gallery for this shell. Open **Dashboard → Presets**, pick a preset and press **Download** to try it or **Install** to keep it. Made your own? Press **Upload**, choose a screenshot and it is sent for you with one click. The first time, a terminal opens to install the [GitHub CLI](https://cli.github.com) (`gh`) and sign you in, which takes a minute. If you skip that, the shell opens a GitHub page where you drag the folder in instead. Changed your mind? **Remove from gallery** takes your own preset back out.
+**[end4-pCpresets](https://github.com/pctrade/end4-pCpresets)** is the upstream-compatible community gallery for this shell. Open **Dashboard → Presets**, pick a preset and press **Download** to try it or **Install** to keep it. Made your own? Press **Upload**, choose a screenshot and it is sent for you with one click.
 
-- 🔒 **Private by design:** nothing is collected from you. The shell only reads public files from GitHub.
-- 🧹 **Clean exports:** personal paths, keys and commands are removed before anything is shared.
-- ✅ **Every preset is checked** automatically. First-time authors are reviewed by hand, and trusted authors are merged automatically once the check passes.
-- 👤 **Yours stays yours:** only the person who shared a preset can change or remove it.
+- 🔒 **Private by design:** nothing is collected from you — the shell only reads public files from GitHub.
+- 🧹 **Clean exports:** personal paths, keys, and commands are stripped before anything is shared.
+- ✅ **Automated checks:** every preset is verified automatically before appearing in the gallery.
 
 [Browse the gallery](https://github.com/pctrade/end4-pCpresets) · [How to share yours](https://github.com/pctrade/end4-pCpresets#share-your-preset)
 
@@ -127,56 +344,44 @@ Share your whole desktop with one button, or try someone else's in a click.
 ## ⚡ Installation
 
 > [!NOTE]
-> `qscrow` manages its own configuration folder independently (`~/.config/quickshell/qscrow`) — it does **not** overwrite or modify any existing setup. However, it requires [illogical-impulse](https://github.com/end-4/dots-hyprland) to be installed and running, as well as the mandatory Qt6 QML modules **`qt6-websockets`** and **`qt6-positioning`** (loaded unconditionally at startup).
+> `qscrow` lives in its own isolated config directory (`~/.config/quickshell/qscrow`) — it does **not** overwrite your existing `ii` setup.
 
 ```bash
-# Mandatory Qt6 prerequisites (Arch Linux example)
-sudo pacman -S --needed qt6-websockets qt6-positioning
+# 1. Install mandatory Qt6 modules (Arch Linux)
+sudo pacman -S --needed qt6-websockets qt6-positioning qt6-multimedia
 
+# 2. Clone into Quickshell's config directory
 cd ~/.config/quickshell/
 git clone https://github.com/ImmortalCrow/qscrow.git
+
+# 3. Launch qscrow
 killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
 ```
 
-### 🔄 Sync from a local clone (optional)
+### 🔄 Sync from a local development clone (optional)
 
-If you keep a separate working copy of this repository outside `~/.config/quickshell/`, use the bundled sync script to mirror your changes cleanly into `~/.config/quickshell/qscrow` (excluding `.git/` and Python bytecode caches):
+If you edit a separate Git clone outside `~/.config/quickshell/`, use the bundled sync script to mirror changes cleanly into `~/.config/quickshell/qscrow` (excluding `.git/` and `__pycache__/`):
 
 ```bash
 ./scripts/sync-quickshell.sh --dry-run  # preview changes
-./scripts/sync-quickshell.sh            # sync to ~/.config/quickshell/qscrow
+./scripts/sync-quickshell.sh            # deploy repo -> ~/.config/quickshell/qscrow
 ```
 
-### 🔧 Set as your default shell (optional)
+### 🔧 Set `qscrow` as your default shell (optional)
 
-If you like it and want it to load by default instead of `ii`:
-
-**Hyprland-Lua** (`~/.config/hypr/hyprland/variables.lua`): change
-
-```lua
-hl.env("qsConfig", "ii")
-```
-
-to:
+**Hyprland-Lua** (`~/.config/hypr/hyprland/variables.lua`):
 
 ```lua
 hl.env("qsConfig", "qscrow")
 ```
 
-**Standard `hyprland.conf`** (`~/.config/hypr/hyprland.conf` or your env config):
+**Standard `hyprland.conf`:**
 
 ```ini
 env = qsConfig, qscrow
 ```
 
-> [!TIP]
-> After saving, restart Hyprland or run `hyprctl reload` to apply the change.
-
----
-
 ### ⚙️ Settings keybind
-
-To open the settings panel, add this to your Hyprland config:
 
 **Hyprland-Lua:**
 
@@ -190,39 +395,40 @@ hl.bind("SUPER + escape", hl.dsp.global("quickshell:settingsToggle"), {descripti
 bind = Super, Escape, global, quickshell:settingsToggle
 ```
 
-> [!NOTE]
-> Settings is an overlay panel, not a regular window — `Super + Q` won't close it. Use the same keybind to toggle it or press `Escape`.
+> [!TIP]
+> After editing your Hyprland config, run `hyprctl reload`. Settings is an overlay panel, so close it with the same keybind or `Escape` (not `Super + Q`).
 
 ---
 
 ## ❓ FAQ
 
-### How do I see my keybinds?
+### How do I see all my keybinds?
+Press **`Super + /`** to open the standalone **Cheatsheet** overlay (showing your live Hyprland keybinds, Timetable, and Periodic Table), or open Overview (`Super`) and type `<`.
 
-Open the launcher (`SUPER`) and type `<` — it'll show you the full list of configured keybinds.
+### How do I search Settings?
+Open Overview (`Super`) and either type any setting/keyword directly (e.g. `wallpaper`, `bar`, `blur`) or click the dedicated **Settings** gear pill on the search bar to browse every Settings page and filter options live.
 
-### Why doesn't Settings have a search bar?
-
-It doesn't need one — the launcher already does that job. Open the launcher (`SUPER`) and just type what you're looking for (e.g. `wallpaper`, `bar`, `blur`); it'll match against page names and section keywords and jump you straight to the right Settings page, so there's no need for a separate search inside Settings itself.
+### Do I need API keys for Weather, Prayer Times, Stocks, News, or MoeWalls?
+**No** — all five work completely out of the box with zero API keys. Optional keys (OpenWeather, Finnhub, NewsAPI, GNews, Wallhaven) are only needed if you want higher limits or private feeds.
 
 ---
 
 ## 🙏 Credits
 
-Huge thanks to the people who made this possible:
+Huge thanks to the people whose work made `qscrow` possible:
 
-- **[@pctrade](https://github.com/pctrade)** — for creating [end4-pC](https://github.com/pctrade/end4-pC), the base fork of illogical-impulse that `qscrow` is built upon 🙌
-- **[@end-4](https://github.com/end-4)** — for creating the original [dots-hyprland](https://github.com/end-4/dots-hyprland) / illogical-impulse shell. An absolute masterpiece of a dotfiles project 🫡
+- **[@pctrade](https://github.com/pctrade)** — for creating [end4-pC](https://github.com/pctrade/end4-pC), the base fork of `illogical-impulse` that `qscrow` is built upon 🙌
+- **[@end-4](https://github.com/end-4)** — for creating the original [dots-hyprland](https://github.com/end-4/dots-hyprland) / `illogical-impulse` shell — an absolute masterpiece of a dotfiles project 🫡
 - **[@rusnakdima](https://github.com/rusnakdima)** — for sharing his [end4-pC](https://github.com/rusnakdima/end4-pC) fork, which inspired and contributed several features and improvements ✨
 - **[@P3DROVFX](https://github.com/P3DROVFX)** — for [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx), used as the reference for the phone integration feature 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — for providing the weather API integration that made the weather widget possible 🙌
 - **[@StarS2112](https://github.com/StarS2112)** — for showcasing `end4-pC` 🙌
-- **[@simeulinuxkaliaiwr](https://github.com/simeulinuxkaliaiwr)** — for some shader transitions 🎨
+- **[@simeulinuxkaliaiwr](https://github.com/simeulinuxkaliaiwr)** — for shader transitions 🎨
 
 ---
 
 <div align="center">
 
-Made with ❤️ — feel free to fork and make it your own
+Made with ❤️ by **[@ImmortalCrow](https://github.com/ImmortalCrow)** — feel free to fork and make it your own
 
 </div>
