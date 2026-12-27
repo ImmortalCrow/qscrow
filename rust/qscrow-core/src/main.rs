@@ -1,10 +1,14 @@
 mod devices;
+mod floating;
 mod icons;
+mod images;
 mod json;
 mod menu;
+mod perf;
 mod ruler;
 mod screentime;
 mod sys;
+mod touchpad;
 
 use std::env;
 use std::process::ExitCode;
@@ -18,7 +22,12 @@ fn usage() {
          \x20 devices-monitor             Wait for next Bluetooth/UPower/KDEConnect/USB event\n\
          \x20 menu <cmd> [args...]        Fast launcher helper (complete, file-search, media-search, clipboard-classify)\n\
          \x20 ruler-edges [flags...]      Screen Ruler edge-detection stdin/stdout worker\n\
-         \x20 icon-resolve <theme> [...]  Resolve icon theme names to absolute paths"
+         \x20 icon-resolve <theme> [...]  Resolve icon theme names to absolute paths\n\
+         \x20 floating-tracker            Stream Hyprland active floating window title/position\n\
+         \x20 touchpad-tap-ripple [...]   Watch evdev multitouch touchpads for 3-5 finger taps\n\
+         \x20 text-color                  Detect background & text hex colors from stdin image\n\
+         \x20 least-busy-region [...]     Find least/most busy region and dominant color in image\n\
+         \x20 perf-monitor <run|watch>    Hardware & MangoHud FPS sampler for Performance HUD"
     );
 }
 
@@ -37,6 +46,11 @@ fn main() -> ExitCode {
         "menu" => menu::run(rest),
         "ruler-edges" => ruler::run(rest),
         "icon-resolve" => icons::run(rest),
+        "floating-tracker" => floating::run(),
+        "touchpad-tap-ripple" => touchpad::run(rest),
+        "text-color" => images::run_text_color(),
+        "least-busy-region" => images::run_least_busy_region(rest),
+        "perf-monitor" => perf::run(rest),
         "-h" | "--help" | "help" => {
             usage();
             0

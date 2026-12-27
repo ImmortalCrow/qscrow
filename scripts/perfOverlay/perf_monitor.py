@@ -1157,7 +1157,7 @@ def samplers_alive():
         return alive
     for name in names:
         cmdline = read(f"/proc/{name}/cmdline", "") if name.isdigit() else ""
-        if cmdline and "perf_monitor" in cmdline:
+        if cmdline and ("perf_monitor" in cmdline or "perf-monitor" in cmdline):
             alive.append(int(name))
         else:
             try:

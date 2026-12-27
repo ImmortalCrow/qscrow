@@ -24,6 +24,7 @@ pub const LOCK_UN: i32 = 8;
 pub const POLLIN: i16 = 0x0001;
 pub const POLLHUP: i16 = 0x0010;
 pub const POLLERR: i16 = 0x0008;
+pub const POLLNVAL: i16 = 0x0020;
 
 #[repr(C)]
 #[derive(Clone, Copy)]

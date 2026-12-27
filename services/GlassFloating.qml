@@ -20,8 +20,11 @@ Singleton {
     }
 
     Process {
-        running: root.consumers > 0
-        command: ["python3", "-u", Quickshell.shellPath("scripts/glass/floating_tracker.py")]
+        running: CoreBinary.ready && root.consumers > 0
+        command: CoreBinary.command(
+            ["floating-tracker"],
+            ["python3", "-u", Quickshell.shellPath("scripts/glass/floating_tracker.py")]
+        )
         stdout: SplitParser {
             onRead: line => {
                 try {

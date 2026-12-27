@@ -297,10 +297,13 @@ Item {
             active: ti.visible
             sourceComponent: MultiTurnProcess {
                 Component.onCompleted: {
+                    const textColorCmd = CoreBinary.available
+                        ? `ppm:- | '${StringUtils.shellSingleQuoteEscape(CoreBinary.binaryPath)}' text-color`
+                        : `png:- | '${StringUtils.shellSingleQuoteEscape(FileUtils.trimFileProtocol(root.textColorDetectionScriptPath))}'`;
                     runSequence([ //
                         [ //
                             "bash", "-c", //
-                            `magick ${StringUtils.shellSingleQuoteEscape(root.screenshotPath)} +repage -crop ${StringUtils.shellSingleQuoteEscape(ti.unscaledWidth)}x${StringUtils.shellSingleQuoteEscape(ti.unscaledHeight)}+${StringUtils.shellSingleQuoteEscape(ti.unscaledX)}+${StringUtils.shellSingleQuoteEscape(ti.unscaledY)} png:- | ${root.textColorDetectionScriptPath}`
+                            `magick '${StringUtils.shellSingleQuoteEscape(root.screenshotPath)}' +repage -crop ${StringUtils.shellSingleQuoteEscape(ti.unscaledWidth)}x${StringUtils.shellSingleQuoteEscape(ti.unscaledHeight)}+${StringUtils.shellSingleQuoteEscape(ti.unscaledX)}+${StringUtils.shellSingleQuoteEscape(ti.unscaledY)} ${textColorCmd}`
                         ],
                         (out => {
                             try {

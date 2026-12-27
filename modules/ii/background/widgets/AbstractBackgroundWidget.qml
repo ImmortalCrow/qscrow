@@ -5,6 +5,7 @@ import qs
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets.widgetCanvas
+import qs.services
 
 AbstractWidget {
     id: root
@@ -79,8 +80,12 @@ AbstractWidget {
         target: Config
         function onReadyChanged() { refreshPlacementIfNeeded() }
     }
+    Connections {
+        target: CoreBinary
+        function onReadyChanged() { refreshPlacementIfNeeded() }
+    }
     function refreshPlacementIfNeeded() {
-        if (!Config.ready) return;
+        if (!Config.ready || !CoreBinary.ready) return;
         if (root.placementStrategy === "free" && !root.needsColText) return;
         leastBusyRegionProc.wallpaperPath = root.wallpaperPath;
         leastBusyRegionProc.running = false;
@@ -94,16 +99,22 @@ AbstractWidget {
         property int contentHeight: 300
         property int horizontalPadding: 200
         property int verticalPadding: 200
-        command: [Quickshell.shellPath("scripts/images/least-busy-region-venv.sh")
-            , "--screen-width", Math.round(root.scaledScreenWidth)
-            , "--screen-height", Math.round(root.scaledScreenHeight)
-            , "--width", contentWidth
-            , "--height", contentHeight
-            , "--horizontal-padding", horizontalPadding
-            , "--vertical-padding", verticalPadding
-            , wallpaperPath
-            , ...(root.placementStrategy === "mostBusy" ? ["--busiest"] : [])
-        ]
+        command: {
+            const commonArgs = [
+                "--screen-width", String(Math.round(root.scaledScreenWidth)),
+                "--screen-height", String(Math.round(root.scaledScreenHeight)),
+                "--width", String(contentWidth),
+                "--height", String(contentHeight),
+                "--horizontal-padding", String(horizontalPadding),
+                "--vertical-padding", String(verticalPadding),
+                wallpaperPath,
+                ...(root.placementStrategy === "mostBusy" ? ["--busiest"] : [])
+            ];
+            return CoreBinary.command(
+                ["least-busy-region"].concat(commonArgs),
+                [Quickshell.shellPath("scripts/images/least-busy-region-venv.sh")].concat(commonArgs)
+            );
+        }
         stdout: StdioCollector {
             id: leastBusyRegionOutputCollector
             onStreamFinished: {

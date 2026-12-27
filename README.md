@@ -391,16 +391,16 @@ killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
 
 ### 🦀 Build optional Rust accelerator (`qscrow-core`, recommended)
 
-`qscrow` ships an optional zero-dependency Rust binary (`rust/qscrow-core`) that compiles offline in ~10 seconds and transparently accelerates hot-path helpers (`50–85×` faster cold-start than Python, ~2–3 MB RSS for background daemons):
+`qscrow` ships an optional zero-dependency Rust binary (`rust/qscrow-core`) that compiles offline in ~15 seconds and transparently accelerates hot-path helpers & background daemons (zero external crates, auto-detected at startup):
 
-- **Launcher** tab completions, `/path` file search, media search, and clipboard classification
-- **Screen Ruler** pixel edge detection (uses `grim -t ppm` directly — no Pillow/NumPy needed)
-- **Icon theme** path resolution
-- **Screen Time** tracker & **Connected Devices** list/event monitor
+- **Launcher** tab completions, `/path` file search, media search, and clipboard classification (`50–85×` faster cold-start)
+- **Performance HUD** continuous sampler (`perf-monitor`: native `dlopen` NVML + AMD/Intel sysfs, laptop dGPU runtime PM respect, MangoHud CSV tailer, network/ping)
+- **Screen Ruler** pixel edge detection (`grim -t ppm`), **Desktop Widget** smart placement (`least-busy-region`), and **Screen Translator** `text-color` detection (no Pillow/NumPy/OpenCV needed)
+- **Icon theme** path resolution, **Screen Time** tracker, **Connected Devices** list/event monitor, **Floating window** tracker, and **Touchpad tap ripple** (`evdev` `ioctl`, no `python-evdev` needed)
 
 ```bash
 # Optional — requires rust/cargo (`sudo pacman -S --needed rust`)
-./scripts/build-rust.sh   # installs scripts/bin/qscrow-core (~680 KB, auto-detected at startup)
+./scripts/build-rust.sh   # installs scripts/bin/qscrow-core (~960 KB, auto-detected at startup)
 ```
 
 If `scripts/bin/qscrow-core` is not built, `services/CoreBinary.qml` automatically falls back to the bundled Python scripts with zero configuration.

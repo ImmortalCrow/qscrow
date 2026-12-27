@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import qs.modules.common
 import qs.modules.common.functions
+import qs.services
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -297,13 +298,19 @@ QtObject {
         onTriggered: {
             if (!root.active)
                 return;
-            sampler.command = ["python3", root.scriptPath, "run",
+            const args = [
+                "run",
                 "--interval", String(root.settings.updateInterval),
                 "--gpu", root.settings.gpuDevice || "auto",
                 "--mangohud-dir", root.logDir,
-                "--window", String(root.settings.statsWindow)];
+                "--window", String(root.settings.statsWindow)
+            ];
             if (root.settings.showNetwork)
-                sampler.command = sampler.command.concat(["--net", "--ping-target", root.settings.pingTarget ?? ""]);
+                args.push("--net", "--ping-target", root.settings.pingTarget ?? "");
+            sampler.command = CoreBinary.command(
+                ["perf-monitor"].concat(args),
+                ["python3", root.scriptPath].concat(args)
+            );
             sampler.running = true;
         }
     }
