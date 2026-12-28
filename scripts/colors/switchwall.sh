@@ -528,6 +528,11 @@ main() {
 
     detect_scheme_type_from_image() {
         local img="$1"
+        local core_bin="$SCRIPT_DIR/../bin/qscrow-core"
+        if [[ -x "$core_bin" ]]; then
+            "$core_bin" scheme-for-image "$img" 2>/dev/null | tr -d '\n'
+            return
+        fi
         source "${ILLOGICAL_IMPULSE_VIRTUAL_ENV/#\~/$HOME}/bin/activate"
         "$SCRIPT_DIR"/scheme_for_image.py "$img" 2>/dev/null | tr -d '\n'
         deactivate

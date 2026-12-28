@@ -6,8 +6,10 @@ mod json;
 mod menu;
 mod perf;
 mod ruler;
+mod scheme;
 mod screentime;
 mod sys;
+mod thumbgen;
 mod touchpad;
 
 use std::env;
@@ -27,7 +29,9 @@ fn usage() {
          \x20 touchpad-tap-ripple [...]   Watch evdev multitouch touchpads for 3-5 finger taps\n\
          \x20 text-color                  Detect background & text hex colors from stdin image\n\
          \x20 least-busy-region [...]     Find least/most busy region and dominant color in image\n\
-         \x20 perf-monitor <run|watch>    Hardware & MangoHud FPS sampler for Performance HUD"
+         \x20 perf-monitor <run|watch>    Hardware & MangoHud FPS sampler for Performance HUD\n\
+         \x20 thumbgen -d <dirs> [...]    Freedesktop thumbnail cache generator\n\
+         \x20 scheme-for-image <img> [..] Pick Material scheme from image colorfulness"
     );
 }
 
@@ -51,6 +55,8 @@ fn main() -> ExitCode {
         "text-color" => images::run_text_color(),
         "least-busy-region" => images::run_least_busy_region(rest),
         "perf-monitor" => perf::run(rest),
+        "thumbgen" => thumbgen::run(rest),
+        "scheme-for-image" => scheme::run(rest),
         "-h" | "--help" | "help" => {
             usage();
             0
