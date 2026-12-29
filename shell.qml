@@ -92,6 +92,7 @@ ShellRoot {
         void TimedDnd.timedActive
         void SuikinAudio.enabled
         void EqualizerAutoService.autoEnabled
+        void ShowDesktopService.hasStashed
     }
     
     PanelFamilyLoader {

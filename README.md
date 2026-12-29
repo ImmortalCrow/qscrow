@@ -88,7 +88,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | 🎵 **Desktop & Bar** | **Multi-Instance Images, Cards & Stickers** | Up to 5 instances each of Custom Images, Image Cards & Stickers via `− N/5 +` desktop menu & Settings steppers |
 | 🐱 **Mascots & Fun** | **Shimeji Cat, Bongo Cat, Bad Apple & Dino Runner** | Liftable pizza-thinking Shimeji Cat (`1–5`), BPM Bongo Cat, Kuru Kuru session mascot, Bad Apple wallpaper cutout & playable Dino/Kuru Runner |
 | 🌊 **Visuals & HUD** | **Blurred Visualizer, 25 Shaders, Hex/Slice & Tank** | Wallpaper-blurred auto-hiding Visualizer, Rotating M3 radial cover, 11 extra GPU transitions, Hex/Slice wallpaper views & animated liquid Battery Tank |
-| 🎵 **Desktop & Bar** | **GitHub Heatmap, Greeter, Desktop Icons & Show Desktop** | Keyless GitHub Activity bar + desktop widget, Time-of-Day animated Greeter, opt-in `~/Desktop` icons & one-click Show Desktop bar button |
+| 🎵 **Desktop & Bar** | **GitHub Heatmap, Greeter, Desktop Icons & Show Desktop** | Keyless GitHub Activity bar + desktop widget, Time-of-Day animated Greeter, opt-in `~/Desktop` icons & `Super + Alt + H` / `Super + H` Show Desktop keybinds |
 | 🛠️ **Utilities & QoL** | **Window Inspector, Recordings, Sounds, GameMode & Solar** | Hyprland Window Inspector (with `SIGKILL` Force Kill), Recordings Browser, 24 Notification chimes + per-app muting, Auto-GameMode targets, BT Auto-Reconnect, Solar Light/Dark, Idle Auto-Inhibit & Status Toasts |
 | 🛠️ **Utilities & QoL** | **Quick Accent Picker & Zerochan Booru** | PowerToys-style `Super + Ctrl + A` accent strip with instant armed indicator + fixed Zerochan RSS feed & tag autocomplete |
 | 🎬 **Media & Walls** | **ImageMagick Wallpaper Effects & Lo-Fi Radio** | 12 non-destructive ImageMagick filters + Reset (desktop menu & Wallpaper Selector) + Right Sidebar Lo-Fi / Online Radio & `~/Music` shuffle player (`mpv`) |
@@ -308,6 +308,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | `Super + Shift + D` | Toggle any-app slide-in Sidepad edge drawer |
 | `Super + Ctrl + D` / `Super + Alt + D` | Toggle Dock visibility / Toggle Dock pin vs auto-hide |
 | `Super + Alt + W` | Switch to next wallpaper (Wallpaper Slideshow) |
+| `Super + H` / `Super + Alt + H` | Peek hidden desktop workspace (`special:qscrow_desktop`) / Show & restore desktop windows |
 | `Super + Escape` | Toggle Settings overlay |
 
 ---

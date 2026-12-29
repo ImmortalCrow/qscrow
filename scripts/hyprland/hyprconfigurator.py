@@ -291,6 +291,8 @@ hl.bind("SUPER + SHIFT + D", hl.dsp.global("quickshell:sidepadToggle"), {{ descr
 hl.bind("SUPER + CTRL + D", hl.dsp.global("quickshell:dockToggle"), {{ description = "Shell: Toggle Dock visibility" }})
 hl.bind("SUPER + ALT + D", hl.dsp.global("quickshell:dockTogglePin"), {{ description = "Shell: Toggle Dock pin / auto-hide" }})
 hl.bind("SUPER + ALT + W", hl.dsp.global("quickshell:wallpaperNext"), {{ description = "Wallpaper: Next wallpaper" }})
+hl.bind("SUPER + H", hl.dsp.global("quickshell:showDesktopPeek"), {{ description = "Window: Peek hidden desktop windows" }})
+hl.bind("SUPER + ALT + H", hl.dsp.global("quickshell:showDesktopToggle"), {{ description = "Window: Show / restore desktop" }})
 hl.bind("mouse:272", hl.dsp.global("quickshell:mouseClickRipple:left"), {{ non_consuming = true }}) -- [hidden]
 hl.bind("mouse:273", hl.dsp.global("quickshell:mouseClickRipple:right"), {{ non_consuming = true }}) -- [hidden]
 --##! Media

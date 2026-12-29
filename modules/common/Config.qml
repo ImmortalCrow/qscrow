@@ -315,6 +315,15 @@ Singleton {
             if (cleanedToggles.length !== curToggles.length) {
                 configOptionsJsonAdapter.sidebar.quickToggles.android.toggles = cleanedToggles;
             }
+            // Strip removed bar widget IDs (e.g. showDesktop moved to keybinds only) so Bar never loads missing QML.
+            const barLayouts = configOptionsJsonAdapter.bar?.layouts;
+            if (barLayouts) {
+                for (const side of ["leftLayout", "middleLayout", "rightLayout"]) {
+                    const arr = Array.from(barLayouts[side] ?? []);
+                    const filtered = arr.filter(id => id !== "showDesktop");
+                    if (filtered.length !== arr.length) barLayouts[side] = filtered;
+                }
+            }
             // Clamp Right Sidebar Android quick-toggle columns to [3, 4].
             const cols = configOptionsJsonAdapter.sidebar.quickToggles.android.columns;
             if (cols < 3) configOptionsJsonAdapter.sidebar.quickToggles.android.columns = 3;

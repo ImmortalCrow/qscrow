@@ -29,6 +29,7 @@ Singleton {
     property bool powerPaused: false
     property bool uiPaused: false
     property bool manualPausedBeforeUi: false
+    property bool mpvReportedPaused: false
     readonly property bool paused: root.manualPaused || root.powerPaused || root.uiPaused
 
     readonly property bool pauseOnBattery: Config.options?.background.liveWallpaper.pauseOnBattery ?? false
@@ -65,8 +66,39 @@ sk.close()`
         root.sendCommand(`{"command":["set_property","pause",${root.paused}]}`);
     }
 
+    // Re-assert unpause briefly after closing Overview or starting mpvpaper
+    // in case a prior pause IPC command was still in flight.
+    Timer {
+        id: resumeVerifyTimer
+        interval: 350
+        repeat: false
+        onTriggered: {
+            if (root.available && !root.paused) {
+                root.applyPauseState();
+            }
+        }
+    }
+
+    onAvailableChanged: {
+        if (root.available) {
+            // Fresh mpvpaper detected (or reconnected): never stay stuck from a prior auto-pause.
+            if (!root.paused) {
+                root.applyPauseState();
+                resumeVerifyTimer.restart();
+            }
+        } else {
+            root.mpvReportedPaused = false;
+        }
+    }
+
     onPausedChanged: {
-        if (root.available) root.applyPauseState();
+        if (!root.available) return;
+        root.applyPauseState();
+        if (!root.paused) {
+            resumeVerifyTimer.restart();
+        } else {
+            resumeVerifyTimer.stop();
+        }
     }
 
     function setPaused(value) {
@@ -94,14 +126,20 @@ sk.close()`
             } else {
                 root.uiPaused = false;
                 root.manualPaused = root.manualPausedBeforeUi;
+                if (!root.paused && root.available) {
+                    root.applyPauseState();
+                    resumeVerifyTimer.restart();
+                }
             }
         }
     }
 
     Process { id: commandProc }
 
-    // Reads back the real state, so a wallpaper change or a restart does not
-    // leave the button lying about what is playing.
+    // Checks whether an mpvpaper IPC socket is alive. IMPORTANT: never copy
+    // `reply.data === true` into `root.manualPaused`, because `mpvpaper -p`
+    // auto-pauses whenever a window covers the screen — copying that into
+    // `manualPaused` permanently locked live wallpapers static!
     Process {
         id: pollProc
         running: true
@@ -120,8 +158,9 @@ sk.close()`
                 try {
                     const reply = JSON.parse(line);
                     root.available = reply.error === "success";
-                    if (root.available && !root.powerPaused && !root.uiPaused)
-                        root.manualPaused = reply.data === true;
+                    if (root.available) {
+                        root.mpvReportedPaused = reply.data === true;
+                    }
                 } catch (e) {
                     root.available = false;
                 }
