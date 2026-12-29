@@ -52,4 +52,13 @@ Singleton {
     onConsumersChanged: {
         if (consumers > 0) screentimeFileView.reload();
     }
+
+    Connections {
+        target: GlobalStates
+        function onScreenLockedChanged() {
+            if (!GlobalStates.screenLocked && root.consumers > 0) {
+                screentimeFileView.reload();
+            }
+        }
+    }
 }

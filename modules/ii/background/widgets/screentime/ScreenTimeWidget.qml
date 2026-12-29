@@ -71,9 +71,8 @@ AbstractBackgroundWidget {
     }
 
     function formatHourAxis(seconds) {
-        if (seconds <= 0) return "0h/hr";
-        const h = (seconds / 3600).toFixed(1);
-        return h + "h/hr";
+        if (seconds <= 0) return "0m";
+        return root.formatTime(seconds);
     }
 
     WidgetCard {
@@ -163,10 +162,10 @@ AbstractBackgroundWidget {
                             let val = root.hourlyUsage[i.toString()] ?? 0;
                             if (val > max) max = val;
                         }
-                        return max > 0 ? max : 1;
+                        return Math.max(600, max);
                     }
 
-                    property int currentHour: new Date().getHours()
+                    property int currentHour: DateTime.clock.date.getHours()
 
                     Row {
                         anchors.centerIn: parent
@@ -175,6 +174,7 @@ AbstractBackgroundWidget {
                         Repeater {
                             model: 24
                             delegate: Item {
+                                id: hourBar2x2
                                 required property int index
                                 property int hourIndex: index
                                 property real hourVal: root.hourlyUsage[hourIndex.toString()] ?? 0
@@ -185,13 +185,19 @@ AbstractBackgroundWidget {
 
                                 Rectangle {
                                     width: parent.width
-                                    height: Math.max(4, (hourVal / chart2x2.maxVal) * chart2x2.implicitHeight)
+                                    height: hourVal > 0 ? Math.max(4, (hourVal / chart2x2.maxVal) * chart2x2.implicitHeight) : 4
                                     radius: width / 2
                                     anchors.bottom: parent.bottom
 
                                     color: isCurrentHour ? Appearance.colors.colPrimary
                                         : (hourVal > 0 ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.35)
                                                        : root.colTrack)
+                                }
+
+                                HoverHandler { id: barHover2x2 }
+                                StyledToolTip {
+                                    extraVisibleCondition: barHover2x2.hovered
+                                    text: `${String(hourBar2x2.hourIndex).padStart(2, "0")}:00 — ${root.formatTime(hourBar2x2.hourVal)}`
                                 }
                             }
                         }
@@ -319,10 +325,10 @@ AbstractBackgroundWidget {
                                 let val = root.hourlyUsage[i.toString()] ?? 0;
                                 if (val > max) max = val;
                             }
-                            return max > 0 ? max : 1;
+                            return Math.max(600, max);
                         }
 
-                        property int currentHour: new Date().getHours()
+                        property int currentHour: DateTime.clock.date.getHours()
 
                         Row {
                             anchors.centerIn: parent
@@ -331,6 +337,7 @@ AbstractBackgroundWidget {
                             Repeater {
                                 model: 24
                                 delegate: Item {
+                                    id: hourBar1x4
                                     required property int index
                                     property int hourIndex: index
                                     property real hourVal: root.hourlyUsage[hourIndex.toString()] ?? 0
@@ -341,13 +348,19 @@ AbstractBackgroundWidget {
 
                                     Rectangle {
                                         width: parent.width
-                                        height: Math.max(3, (hourVal / chart1x4.maxVal) * chart1x4.implicitHeight)
+                                        height: hourVal > 0 ? Math.max(3, (hourVal / chart1x4.maxVal) * chart1x4.implicitHeight) : 3
                                         radius: width / 2
                                         anchors.bottom: parent.bottom
 
                                         color: isCurrentHour ? Appearance.colors.colPrimary
                                             : (hourVal > 0 ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.35)
                                                            : root.colTrack)
+                                    }
+
+                                    HoverHandler { id: barHover1x4 }
+                                    StyledToolTip {
+                                        extraVisibleCondition: barHover1x4.hovered
+                                        text: `${String(hourBar1x4.hourIndex).padStart(2, "0")}:00 — ${root.formatTime(hourBar1x4.hourVal)}`
                                     }
                                 }
                             }

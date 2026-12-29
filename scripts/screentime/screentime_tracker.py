@@ -10,6 +10,7 @@ import sys
 import time
 
 PR_SET_PDEATHSIG = 1
+MAX_TICK_DELTA_SECS = 6.0
 
 
 def _set_parent_death_signal(sig: int = signal.SIGTERM) -> None:
@@ -82,6 +83,20 @@ def _fresh_state(btime: int, today: str) -> dict:
     }
 
 
+def _atomic_write(cache_path: str, data: dict) -> None:
+    temp_path = f"{cache_path}.{os.getpid()}.tmp"
+    try:
+        with open(temp_path, "w") as f:
+            json.dump(data, f, indent=2)
+        os.replace(temp_path, cache_path)
+    except Exception:
+        try:
+            if os.path.exists(temp_path):
+                os.unlink(temp_path)
+        except OSError:
+            pass
+
+
 def main():
     _set_parent_death_signal(signal.SIGTERM)
     stop_requested = False
@@ -98,11 +113,19 @@ def main():
     cache_path = os.path.join(cache_dir, "screentime.json")
     lock_path = os.path.join(cache_dir, "screentime.lock")
 
-    # Single-instance guard across multi-monitor widgets and reloads.
+    # Single-instance guard with brief retry for rapid lock -> unlock restarts.
     lock_fd = open(lock_path, "w")
-    try:
-        fcntl.flock(lock_fd.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
+    acquired = False
+    for _ in range(15):
+        try:
+            fcntl.flock(lock_fd.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            acquired = True
+            break
+        except OSError:
+            if stop_requested:
+                break
+            time.sleep(0.1)
+    if not acquired:
         lock_fd.close()
         sys.exit(0)
 
@@ -110,13 +133,14 @@ def main():
     today = datetime.date.today().isoformat()
     data = _fresh_state(btime, today)
 
+    # Persist strictly by calendar date (NOT /proc/stat btime, which drifts on suspend/NTP).
     if os.path.exists(cache_path):
         try:
             with open(cache_path, "r") as f:
                 loaded = json.load(f)
-                loaded_date = loaded.get("date")
-                if loaded.get("btime") == btime and (loaded_date is None or loaded_date == today):
+                if loaded.get("date") == today:
                     data = loaded
+                    data["btime"] = btime
                     data["date"] = today
                     if "hourly_usage" not in data or not isinstance(data["hourly_usage"], dict):
                         data["hourly_usage"] = {str(i): 0 for i in range(24)}
@@ -127,54 +151,49 @@ def main():
         except Exception:
             pass
 
-    interval = 2  # Check every 2 seconds
+    _atomic_write(cache_path, data)
+    last_tick = time.monotonic()
+    frac_secs = 0.0
 
     try:
         while not stop_requested:
+            for _ in range(20):
+                if stop_requested:
+                    break
+                time.sleep(0.1)
+
+            now_mono = time.monotonic()
+            dt = max(0.0, min(MAX_TICK_DELTA_SECS, now_mono - last_tick))
+            last_tick = now_mono
+
             now_date = datetime.date.today().isoformat()
             if data.get("date") != now_date:
-                data = _fresh_state(btime, now_date)
+                data = _fresh_state(get_btime(), now_date)
+                frac_secs = 0.0
 
-            # 1. Update total uptime
             try:
                 with open("/proc/uptime", "r") as f:
-                    uptime_val = float(f.read().split()[0])
-                    data["total_uptime"] = int(uptime_val)
+                    data["total_uptime"] = int(float(f.read().split()[0]))
             except Exception:
                 pass
 
-            # 2. Check lock state and update screentime
-            if not is_locked():
-                active_class = get_active_window_class()
-                data["total_screentime"] += interval
+            if not is_locked() and dt > 0.0:
+                frac_secs += dt
+                whole = int(frac_secs)
+                if whole > 0:
+                    frac_secs -= whole
+                    active_class = get_active_window_class()
+                    data["total_screentime"] = int(data.get("total_screentime", 0)) + whole
 
-                # Update hourly usage (clamped to <= 3600s per 1h bucket)
-                curr_hour = str(datetime.datetime.now().hour)
-                data["hourly_usage"][curr_hour] = min(
-                    3600, data["hourly_usage"].get(curr_hour, 0) + interval
-                )
+                    curr_hour = str(datetime.datetime.now().hour)
+                    data["hourly_usage"][curr_hour] = min(
+                        3600, int(data["hourly_usage"].get(curr_hour, 0)) + whole
+                    )
 
-                # Update app usage
-                if active_class:
-                    data["apps"][active_class] = data["apps"].get(active_class, 0) + interval
+                    if active_class:
+                        data["apps"][active_class] = int(data["apps"].get(active_class, 0)) + whole
 
-            # 3. Atomic write with PID-unique temp file
-            temp_path = f"{cache_path}.{os.getpid()}.tmp"
-            try:
-                with open(temp_path, "w") as f:
-                    json.dump(data, f, indent=2)
-                os.replace(temp_path, cache_path)
-            except Exception:
-                try:
-                    if os.path.exists(temp_path):
-                        os.unlink(temp_path)
-                except OSError:
-                    pass
-
-            for _ in range(interval * 4):
-                if stop_requested:
-                    break
-                time.sleep(0.25)
+            _atomic_write(cache_path, data)
     except KeyboardInterrupt:
         pass
     finally:
