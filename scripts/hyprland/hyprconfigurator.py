@@ -287,6 +287,10 @@ hl.bind("SUPER + grave", hl.dsp.global("quickshell:dropdownTerminalToggle"), {{ 
 hl.bind("SUPER + ALT + T", hl.dsp.global("quickshell:remindersToggle"), {{ description = "Utilities: Quick Reminders" }})
 hl.bind("SUPER + SHIFT + O", hl.dsp.global("quickshell:windowPopoutToggle"), {{ description = "Window: Pop-out sticky PiP" }})
 hl.bind("SUPER + SHIFT + Return", hl.dsp.global("quickshell:terminalCwd"), {{ description = "App: Terminal in active directory" }})
+hl.bind("SUPER + SHIFT + D", hl.dsp.global("quickshell:sidepadToggle"), {{ description = "Window: Toggle Sidepad drawer" }})
+hl.bind("SUPER + CTRL + D", hl.dsp.global("quickshell:dockToggle"), {{ description = "Shell: Toggle Dock visibility" }})
+hl.bind("SUPER + ALT + D", hl.dsp.global("quickshell:dockTogglePin"), {{ description = "Shell: Toggle Dock pin / auto-hide" }})
+hl.bind("SUPER + ALT + W", hl.dsp.global("quickshell:wallpaperNext"), {{ description = "Wallpaper: Next wallpaper" }})
 hl.bind("mouse:272", hl.dsp.global("quickshell:mouseClickRipple:left"), {{ non_consuming = true }}) -- [hidden]
 hl.bind("mouse:273", hl.dsp.global("quickshell:mouseClickRipple:right"), {{ non_consuming = true }}) -- [hidden]
 --##! Media

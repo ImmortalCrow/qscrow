@@ -521,6 +521,14 @@ Singleton {
             property JsonObject background: JsonObject {
                 property string lockWall: ""
                 property string originalWallpaperPath: ""
+                property JsonObject slideshow: JsonObject {
+                    property bool enable: false
+                    property int intervalMinutes: 15
+                    property string folder: ""
+                    property bool shuffle: true
+                    property bool pauseOnFullscreen: true
+                    property bool pauseOnBattery: false
+                }
                 property bool widgetsLocked: false
                 property JsonObject collage: JsonObject {
                     property bool enable: false
@@ -1228,6 +1236,13 @@ Singleton {
             property JsonObject safeClose: JsonObject {
                 property bool enable: false
                 property list<string> protectedApps: ["steam", "vesktop", "discord"]
+            }
+
+            property JsonObject sidepad: JsonObject {
+                property string command: "kitty --class qscrow-sidepad"
+                property string windowClass: "qscrow-sidepad"
+                property string side: "right" // right | left
+                property int widthPercent: 42
             }
 
             property JsonObject toasts: JsonObject {

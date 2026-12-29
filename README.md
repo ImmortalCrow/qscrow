@@ -98,6 +98,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | 🌌 **Visuals & Styling** | **Retro/Matrix Screensaver & Live Font Switcher** | 4-style Material You fullscreen screensaver (*Matrix Rain, ASCII Clock, Warp Starfield, Bouncing Logo*) + live UI/Monospace font switcher with Kitty sync |
 | 🌌 **Visuals & Styling** | **Live Hyprland Screen Shaders & Unified Workflows** | 7 bundled GLSL GPU screen shaders (*Vibrance, Reading/Paper, Blue Light, Grayscale, CRT, Night Dimmer, Invert*) + unified **Power & Mode** workflows (*Balanced, Power Saver, Focus, Game Mode, Presentation*) & Auto Power Saver on low battery |
 | ⚡ **Launcher & Capture** | **Glyph Picker, Clipboard Favorites & Safe Close Guard** | Searchable Unicode & Nerd Font **Glyphs & Symbols** tab inside Overview, permanent **Clipboard Favorites / Snippets**, and opt-in **Safe Close Guard** hiding protected background apps on `Super + Q` |
+| 🛠️ **Utilities & QoL** | **Sidepad Drawer, Wallpaper Slideshow, Dock Hotkeys & Health Check** | Any-app slide-in edge **Sidepad** (`Super + Shift + D`), smart **Wallpaper Slideshow** (`Super + Alt + W`), instant **Dock** toggle/pin (`Super + Ctrl/Alt + D`), and **Maintenance & Shell Health** diagnostics |
 
 ---
 
@@ -302,6 +303,9 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | `Super + Alt + T` | Quick Countdown Reminders (`15m Check oven`, `14:30 Call`, `+5m` snooze) |
 | `Super + Shift + O` | Pop-out / dock active window as sticky floating PiP across workspaces |
 | `Super + Shift + Enter` | Open new terminal in the active terminal's working directory (CWD) |
+| `Super + Shift + D` | Toggle any-app slide-in Sidepad edge drawer |
+| `Super + Ctrl + D` / `Super + Alt + D` | Toggle Dock visibility / Toggle Dock pin vs auto-hide |
+| `Super + Alt + W` | Switch to next wallpaper (Wallpaper Slideshow) |
 | `Super + Escape` | Toggle Settings overlay |
 
 ---
@@ -491,6 +495,7 @@ Huge thanks to the people whose work made `qscrow` possible:
 - **[@JaKooLit](https://github.com/JaKooLit)** — for [Hyprland-Dots](https://github.com/JaKooLit/Hyprland-Dots), which inspired the Quake Dropdown Terminal, ImageMagick Wallpaper Effects, Lo-Fi Radio & Local Beats player, Per-Window Keyboard Layout memory, Laptop Hardware quick toggles (Airplane Mode, Touchpad, Keyboard Backlight), Multi-Monitor Profiles, Live Tiling Layout switcher (`Dwindle ↔ Master`), Force-Kill action, Animated Rainbow Borders, and extra Hyprland animation presets 🌈📻💻
 - **[@omacom](https://github.com/omacom) / [Omarchy](https://github.com/omacom/omarchy)** — for inspiring Quick Countdown Reminders, Pop-Out Sticky PiP windows, Retro / Matrix Quickshell Screensaver, Terminal-in-CWD spawning, Live System Font Switcher, and standalone Firefox/Zen frameless Web App support ⏱️🖥️✨
 - **[@HyDE-Project](https://github.com/HyDE-Project/HyDE)** — for inspiring Live Hyprland GPU Screen Shaders (`decoration:screen_shader`), Unified Desktop Workflow modes (*Power Saver, Focus, Game Mode, Presentation*), Unicode & Nerd Font Glyph Picker, Clipboard Favorites, Smart Low-Battery Auto Power Saver, and the opt-in Safe Close Guard (`dontkillsteam`) 🎨⚡🛡️
+- **[@mylinuxforwork](https://github.com/mylinuxforwork) / [ML4W](https://github.com/mylinuxforwork/dotfiles)** — for inspiring Automated Wallpaper Slideshow, the Any-App Slide-In Sidepad drawer, System Maintenance & Shell Health Check, and Quick Dock visibility/pin shortcuts 🖼️🗂️🛠️
 - **[@P3DROVFX](https://github.com/P3DROVFX)** — for [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx), used as the reference for the phone integration feature 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — for providing the weather API integration that made the weather widget possible 🙌
 - **[@StarS2112](https://github.com/StarS2112)** — for showcasing `end4-pC` 🙌

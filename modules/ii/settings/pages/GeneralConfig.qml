@@ -640,5 +640,116 @@ ContentPage {
                 }
             }
         }
+
+        ContentSection {
+            icon: "build"
+            shape: MaterialShape.Shape.Pill
+            title: Translation.tr("Maintenance & Shell Health")
+
+            GroupedList {
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    MaterialSymbol {
+                        text: "health_and_safety"
+                        iconSize: Appearance.font.pixelSize.larger
+                        color: SystemMaintenance.hyprErrors > 0 ? Appearance.colors.colError : Appearance.colors.colPrimary
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: SystemMaintenance.probed
+                                ? Translation.tr("Shell Caches: %1 MB  ·  Orphans: %2  ·  Hypr Errors: %3  ·  Rust Core: %4")
+                                    .arg(SystemMaintenance.totalCacheMb)
+                                    .arg(SystemMaintenance.orphanCount)
+                                    .arg(SystemMaintenance.hyprErrors)
+                                    .arg(CoreBinary.available ? Translation.tr("Active") : Translation.tr("Python fallback"))
+                                : Translation.tr("Click Scan to check cache sizes, Hyprland errors, and optional tools")
+                            wrapMode: Text.WordWrap
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            color: Appearance.colors.colOnLayer1
+                        }
+                        StyledText {
+                            visible: SystemMaintenance.probed && SystemMaintenance.cacheSummary.length > 0
+                            Layout.fillWidth: true
+                            text: SystemMaintenance.cacheSummary
+                            wrapMode: Text.WordWrap
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: Appearance.colors.colSubtext
+                        }
+                    }
+                }
+            }
+
+            Flow {
+                visible: SystemMaintenance.probed && (SystemMaintenance.toolChecks?.length ?? 0) > 0
+                Layout.fillWidth: true
+                Layout.topMargin: 6
+                spacing: 6
+
+                Repeater {
+                    model: SystemMaintenance.toolChecks
+                    delegate: Rectangle {
+                        id: toolPill
+                        required property var modelData
+                        implicitHeight: 26
+                        implicitWidth: toolPillRow.implicitWidth + 14
+                        radius: 13
+                        color: toolPill.modelData.ok
+                            ? Appearance.colors.colSecondaryContainer
+                            : Appearance.colors.colErrorContainer
+
+                        Row {
+                            id: toolPillRow
+                            anchors.centerIn: parent
+                            spacing: 4
+                            MaterialSymbol {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: toolPill.modelData.ok ? "check_circle" : "cancel"
+                                iconSize: 13
+                                color: toolPill.modelData.ok
+                                    ? Appearance.colors.colOnSecondaryContainer
+                                    : Appearance.colors.colOnErrorContainer
+                            }
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: toolPill.modelData.name
+                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                font.family: Appearance.font.family.monospace
+                                color: toolPill.modelData.ok
+                                    ? Appearance.colors.colOnSecondaryContainer
+                                    : Appearance.colors.colOnErrorContainer
+                            }
+                        }
+                    }
+                }
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                Layout.topMargin: 8
+                spacing: 8
+
+                RippleButtonWithIcon {
+                    materialIcon: "radar"
+                    mainText: SystemMaintenance.busy ? Translation.tr("Scanning...") : Translation.tr("Run Health Check")
+                    enabled: !SystemMaintenance.busy
+                    onClicked: SystemMaintenance.refresh()
+                }
+                RippleButtonWithIcon {
+                    materialIcon: "cleaning_services"
+                    mainText: Translation.tr("Clean Shell Caches")
+                    enabled: !SystemMaintenance.busy
+                    onClicked: SystemMaintenance.cleanShellCaches()
+                }
+                RippleButtonWithIcon {
+                    materialIcon: "terminal"
+                    mainText: Translation.tr("Arch Orphan & Cache Cleanup")
+                    onClicked: SystemMaintenance.runArchCleanup()
+                }
+            }
+        }
     }
 }

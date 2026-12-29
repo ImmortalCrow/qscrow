@@ -78,6 +78,10 @@ ShellRoot {
         void ScreenShaders.active
         void WorkflowModes.currentMode
         void SafeCloseGuard.enabled
+        void WallpaperSlideshow.enabled
+        void SidepadService.isOpen
+        void DockControl.toggleVisible
+        void SystemMaintenance.busy
     }
     
     PanelFamilyLoader {

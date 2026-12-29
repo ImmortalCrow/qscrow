@@ -1054,6 +1054,107 @@ ContentPage {
                     }
                 }
             }
+
+            ContentSubsection {
+                title: Translation.tr("Sidepad Edge Drawer (Super + Shift + D) & Wallpaper Slideshow")
+
+                GroupedList {
+                    ConfigTextArea {
+                        buttonIcon: "view_sidebar"
+                        text: Translation.tr("Sidepad app command")
+                        description: Translation.tr("Any app to dock in the slide-in drawer (e.g. obsidian, vesktop, nautilus, kitty --class qscrow-sidepad)")
+                        placeholderText: "kitty --class qscrow-sidepad"
+                        fieldWidth: 220
+                        colBackground: Appearance.colors.colLayer2
+                        value: Config.options.sidepad.command
+                        onValueChanged: { Config.options.sidepad.command = value.trim() }
+                    }
+                    ConfigTextArea {
+                        buttonIcon: "filter_center_focus"
+                        text: Translation.tr("Sidepad window class (optional)")
+                        description: Translation.tr("Blank = auto-match from command name")
+                        placeholderText: "qscrow-sidepad"
+                        fieldWidth: 180
+                        colBackground: Appearance.colors.colLayer2
+                        value: Config.options.sidepad.windowClass
+                        onValueChanged: { Config.options.sidepad.windowClass = value.trim() }
+                    }
+                    ConfigComboBox {
+                        Layout.fillWidth: true
+                        buttonIcon: "dock_to_right"
+                        text: Translation.tr("Sidepad edge")
+                        fieldWidth: 150
+                        currentValue: Config.options.sidepad.side
+                        model: [
+                            { displayName: Translation.tr("Right"), icon: "dock_to_left", value: "right" },
+                            { displayName: Translation.tr("Left"),  icon: "dock_to_right", value: "left" }
+                        ]
+                        onSelected: newValue => { Config.options.sidepad.side = newValue }
+                    }
+                    ConfigSpinBox {
+                        icon: "width"
+                        text: Translation.tr("Sidepad width (% of monitor)")
+                        value: Config.options.sidepad.widthPercent
+                        from: 25; to: 75; stepSize: 2
+                        onValueChanged: { Config.options.sidepad.widthPercent = value }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "slideshow"
+                        text: Translation.tr("Automated wallpaper slideshow")
+                        checked: Config.options.background.slideshow.enable
+                        onCheckedChanged: { Config.options.background.slideshow.enable = checked }
+                    }
+                    ConfigSpinBox {
+                        icon: "schedule"
+                        text: Translation.tr("Slideshow interval (minutes)")
+                        enabled: Config.options.background.slideshow.enable
+                        value: Config.options.background.slideshow.intervalMinutes
+                        from: 1; to: 180; stepSize: 5
+                        onValueChanged: { Config.options.background.slideshow.intervalMinutes = value }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "shuffle"
+                        text: Translation.tr("Shuffle slideshow order")
+                        enabled: Config.options.background.slideshow.enable
+                        checked: Config.options.background.slideshow.shuffle
+                        onCheckedChanged: { Config.options.background.slideshow.shuffle = checked }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "fullscreen"
+                        text: Translation.tr("Pause slideshow on fullscreen apps")
+                        enabled: Config.options.background.slideshow.enable
+                        checked: Config.options.background.slideshow.pauseOnFullscreen
+                        onCheckedChanged: { Config.options.background.slideshow.pauseOnFullscreen = checked }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "battery_saver"
+                        text: Translation.tr("Pause slideshow on battery")
+                        enabled: Config.options.background.slideshow.enable
+                        checked: Config.options.background.slideshow.pauseOnBattery
+                        onCheckedChanged: { Config.options.background.slideshow.pauseOnBattery = checked }
+                    }
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    RippleButtonWithIcon {
+                        materialIcon: "view_sidebar"
+                        mainText: Translation.tr("Toggle Sidepad")
+                        onClicked: SidepadService.toggle()
+                    }
+                    RippleButtonWithIcon {
+                        materialIcon: "skip_next"
+                        mainText: Translation.tr("Next Wallpaper (Super+Alt+W)")
+                        onClicked: WallpaperSlideshow.next(true)
+                    }
+                    RippleButtonWithIcon {
+                        materialIcon: "dock_to_bottom"
+                        mainText: Translation.tr("Toggle Dock (Super+Ctrl+D)")
+                        onClicked: DockControl.toggleVisible()
+                    }
+                }
+            }
         }
     }
 }

@@ -375,6 +375,68 @@ Item {
                         }
                     }
                 }
+
+                // Wallpaper Slideshow quick control
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    spacing: 6
+
+                    RippleButton {
+                        Layout.fillWidth: true
+                        implicitHeight: 32
+                        buttonRadius: Appearance.rounding.normal
+                        toggled: WallpaperSlideshow.enabled
+                        colBackground: Appearance.colors.colSecondaryContainer
+                        colBackgroundHover: Appearance.colors.colSecondaryContainerHover
+                        colBackgroundToggled: Appearance.colors.colPrimary
+                        onClicked: WallpaperSlideshow.toggle()
+                        contentItem: Row {
+                            anchors.centerIn: parent
+                            spacing: 6
+                            MaterialSymbol {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "slideshow"
+                                iconSize: 16
+                                color: WallpaperSlideshow.enabled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
+                            }
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: WallpaperSlideshow.enabled
+                                    ? Translation.tr("Slideshow (%1m)").arg(WallpaperSlideshow.intervalMinutes)
+                                    : Translation.tr("Auto Slideshow")
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                color: WallpaperSlideshow.enabled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
+                            }
+                        }
+                    }
+
+                    RippleButton {
+                        implicitHeight: 32
+                        implicitWidth: nextWallRow.implicitWidth + 16
+                        buttonRadius: Appearance.rounding.normal
+                        colBackground: Appearance.colors.colLayer2
+                        colBackgroundHover: Appearance.colors.colLayer2Hover
+                        onClicked: WallpaperSlideshow.next(true)
+                        contentItem: Row {
+                            id: nextWallRow
+                            anchors.centerIn: parent
+                            spacing: 4
+                            MaterialSymbol {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "skip_next"
+                                iconSize: 16
+                                color: Appearance.colors.colOnLayer2
+                            }
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: Translation.tr("Next")
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                color: Appearance.colors.colOnLayer2
+                            }
+                        }
+                    }
+                }
             }
         }
     }
