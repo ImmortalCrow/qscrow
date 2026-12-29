@@ -363,6 +363,22 @@ MouseArea {
         }
     }
 
+    // Optional terminal-style system fetch card (top-left of lock screen)
+    Loader {
+        id: lockFetchLoader
+        active: (Config.options?.lock?.showFetchCard ?? true) && (Config.options?.lock?.showWidgets ?? true)
+        visible: active
+        anchors {
+            top: parent.top
+            left: parent.left
+            topMargin: 28
+            leftMargin: 28
+        }
+        scale: root.toolbarScale
+        opacity: root.toolbarOpacity
+        sourceComponent: LockFetchCard {}
+    }
+
     // Main toolbar: password box
     Toolbar {
         id: mainIsland

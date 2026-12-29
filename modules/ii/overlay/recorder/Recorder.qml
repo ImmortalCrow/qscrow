@@ -10,8 +10,9 @@ import qs.modules.ii.overlay
 
 StyledOverlayWidget {
     id: root
-    minimumWidth: 310
-    minimumHeight: 130
+    minimumWidth: 330
+    minimumHeight: showRecordings ? 300 : 140
+    property bool showRecordings: false
 
     contentItem: OverlayBackground {
         id: contentItem
@@ -19,7 +20,8 @@ StyledOverlayWidget {
         property real padding: 8
         ColumnLayout {
             id: contentColumn
-            anchors.centerIn: parent
+            anchors.fill: parent
+            anchors.margins: 10
             spacing: 10
 
             Row {
@@ -63,30 +65,65 @@ StyledOverlayWidget {
                 }
             }
 
-            RippleButton {
-                Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
-                Layout.fillWidth: false
-                buttonRadius: height / 2
-                colBackground: Appearance.colors.colLayer3
-                colBackgroundHover: Appearance.colors.colLayer3Hover
-                colRipple: Appearance.colors.colLayer3Active
-                onClicked: {
-                    GlobalStates.overlayOpen = false;
-                    Qt.openUrlExternally(`file://${Config.options.screenRecord.savePath}`);
-                }
-                contentItem: Row {
-                    anchors.centerIn: parent
-                    spacing: 6
-                    MaterialSymbol {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "animated_images"
-                        iconSize: 20
+            RowLayout {
+                Layout.alignment: Qt.AlignHCenter
+                spacing: 8
+
+                RippleButton {
+                    buttonRadius: height / 2
+                    colBackground: Appearance.colors.colLayer3
+                    colBackgroundHover: Appearance.colors.colLayer3Hover
+                    colRipple: Appearance.colors.colLayer3Active
+                    onClicked: {
+                        root.showRecordings = !root.showRecordings;
+                        if (root.showRecordings) RecordingsService.refresh();
                     }
-                    StyledText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Translation.tr("Open recordings folder")
+                    contentItem: Row {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        MaterialSymbol {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.showRecordings ? "expand_less" : "video_library"
+                            iconSize: 18
+                        }
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Translation.tr("Recordings (%1)").arg(RecordingsService.recordings.length)
+                        }
                     }
                 }
+
+                RippleButton {
+                    buttonRadius: height / 2
+                    colBackground: Appearance.colors.colLayer3
+                    colBackgroundHover: Appearance.colors.colLayer3Hover
+                    colRipple: Appearance.colors.colLayer3Active
+                    onClicked: {
+                        GlobalStates.overlayOpen = false;
+                        RecordingsService.openFolder();
+                    }
+                    contentItem: Row {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        MaterialSymbol {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "folder_open"
+                            iconSize: 18
+                        }
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Translation.tr("Folder")
+                        }
+                    }
+                }
+            }
+
+            Loader {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                active: root.showRecordings
+                visible: active
+                source: "../../sidebarRight/recordings/RecordingsWidget.qml"
             }
         }
     }

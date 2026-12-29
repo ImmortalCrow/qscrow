@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs
 import qs.services
 import qs.modules.common
@@ -1100,6 +1101,13 @@ ContentPage {
                     onCheckedChanged: { Config.options.lock.showWidgets = checked }
                 }
                 ConfigSwitch {
+                    buttonIcon: "terminal"
+                    enabled: Config.options.lock.showWidgets
+                    text: Translation.tr("Show system fetch card")
+                    checked: Config.options.lock.showFetchCard
+                    onCheckedChanged: { Config.options.lock.showFetchCard = checked }
+                }
+                ConfigSwitch {
                     buttonIcon: "tools_installation_kit"
                     text: Translation.tr("Show Toolbars")
                     checked: Config.options.lock.showToolbars
@@ -1723,6 +1731,151 @@ ContentPage {
                     value: Config.options.appearance.wallpaperTheming.terminalGenerationProps.termFgBoost * 100
                     from: 0; to: 100; stepSize: 10
                     onValueChanged: { Config.options.appearance.wallpaperTheming.terminalGenerationProps.termFgBoost = value / 100 }
+                }
+            }
+        }
+
+        ContentSection {
+            icon: "pets"
+            title: Translation.tr("Mascots, Shimeji Cat & Bad Apple")
+            shape: MaterialShape.Shape.Cookie9Sided
+
+            ContentSubsection {
+                title: Translation.tr("Shimeji Cat (Desktop Pet)")
+
+                GroupedList {
+                    ConfigSwitch {
+                        Layout.fillWidth: true
+                        buttonIcon: "pets"
+                        text: Translation.tr("Enable liftable Shimeji Cat")
+                        checked: Persistent.states.shimejiCat.enable
+                        onCheckedChanged: { Persistent.states.shimejiCat.enable = checked }
+                    }
+                    ConfigSpinBox {
+                        icon: "group"
+                        text: Translation.tr("Number of cats")
+                        value: Config.options.shimejiCat.petCount
+                        from: 1; to: 5; stepSize: 1
+                        onValueChanged: { Config.options.shimejiCat.petCount = value }
+                    }
+                    ConfigSwitch {
+                        Layout.fillWidth: true
+                        buttonIcon: "layers"
+                        text: Translation.tr("Keep cat above windows")
+                        checked: Config.options.shimejiCat.aboveWindows
+                        onCheckedChanged: { Config.options.shimejiCat.aboveWindows = checked }
+                    }
+                }
+            }
+
+            ContentSubsection {
+                title: Translation.tr("Media & Session Mascots")
+
+                GroupedList {
+                    ConfigSwitch {
+                        buttonIcon: "music_note"
+                        text: Translation.tr("Bongo Cat on media player")
+                        checked: Config.options.media.bongoCat.enable
+                        onCheckedChanged: { Config.options.media.bongoCat.enable = checked }
+                    }
+                    ConfigTextArea {
+                        buttonIcon: "gif"
+                        text: Translation.tr("Media GIF path")
+                        description: Translation.tr("Blank = built-in BPM-synced Bongo Cat")
+                        placeholderText: Translation.tr("Default Bongo Cat")
+                        fieldWidth: 200
+                        colBackground: Appearance.colors.colLayer2
+                        value: Config.options.media.bongoCat.gifPath
+                        onValueChanged: { Config.options.media.bongoCat.gifPath = value.trim() }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "album"
+                        text: Translation.tr("Rotating M3 cover visualiser")
+                        checked: Config.options.media.radialCover.enable
+                        onCheckedChanged: { Config.options.media.radialCover.enable = checked }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "animation"
+                        text: Translation.tr("Session menu mascot")
+                        checked: Config.options.session.mascot.enable
+                        onCheckedChanged: { Config.options.session.mascot.enable = checked }
+                    }
+                    ConfigTextArea {
+                        buttonIcon: "gif"
+                        text: Translation.tr("Session GIF path")
+                        description: Translation.tr("Blank = built-in Kuru Kuru GIF")
+                        placeholderText: Translation.tr("Default Kuru Kuru")
+                        fieldWidth: 200
+                        colBackground: Appearance.colors.colLayer2
+                        value: Config.options.session.mascot.gifPath
+                        onValueChanged: { Config.options.session.mascot.gifPath = value.trim() }
+                    }
+                }
+            }
+
+            ContentSubsection {
+                title: Translation.tr("Bad Apple Wallpaper Cutout")
+
+                GroupedList {
+                    ConfigSwitch {
+                        buttonIcon: "nutrition"
+                        text: Translation.tr("Enable Bad Apple")
+                        checked: Persistent.states.badApple.enable
+                        onCheckedChanged: { Persistent.states.badApple.enable = checked }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "palette"
+                        text: Translation.tr("Material You surface color")
+                        checked: Config.options.badApple.tintWithTheme
+                        onCheckedChanged: { Config.options.badApple.tintWithTheme = checked }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "layers"
+                        text: Translation.tr("Behind windows (desktop layer)")
+                        checked: Config.options.badApple.desktopLayerOnly
+                        onCheckedChanged: { Config.options.badApple.desktopLayerOnly = checked }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "volume_up"
+                        text: Translation.tr("Play audio")
+                        checked: Config.options.badApple.audio
+                        onCheckedChanged: { Config.options.badApple.audio = checked }
+                    }
+                    ConfigSpinBox {
+                        icon: "opacity"
+                        text: Translation.tr("Surface opacity (%)")
+                        value: Math.round(Config.options.badApple.opacity * 100)
+                        from: 20; to: 100; stepSize: 5
+                        onValueChanged: { Config.options.badApple.opacity = value / 100.0 }
+                    }
+                    ConfigTextArea {
+                        buttonIcon: "movie"
+                        text: Translation.tr("Video path")
+                        description: Translation.tr("Blank = auto-cached badapple.mp4")
+                        placeholderText: Translation.tr("Auto-cached Bad Apple")
+                        fieldWidth: 200
+                        colBackground: Appearance.colors.colLayer2
+                        value: Config.options.badApple.videoPath
+                        onValueChanged: { Config.options.badApple.videoPath = value.trim() }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    RippleButtonWithIcon {
+                        materialIcon: "download"
+                        mainText: Translation.tr("Re-download Bad Apple")
+                        onClicked: Quickshell.execDetached(["qs", "-c", "qscrow", "ipc", "call", "badApple", "download"])
+                    }
+                    RippleButtonWithIcon {
+                        materialIcon: "info"
+                        mainText: Translation.tr("Window Inspector")
+                        onClicked: {
+                            GlobalStates.settingsOpen = false;
+                            GlobalStates.openWindowInfo("");
+                        }
+                    }
                 }
             }
         }

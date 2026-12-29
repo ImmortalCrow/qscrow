@@ -34,6 +34,12 @@ Singleton {
     property bool overlayOpen: false
     property bool overviewOpen: false
     property bool windowSwitcherOpen: false
+    property bool windowInfoOpen: false
+    property string windowInfoAddress: ""
+    function openWindowInfo(address = "") {
+        root.windowInfoAddress = String(address ?? "");
+        root.windowInfoOpen = true;
+    }
     property bool advancedPasteOpen: false
     property bool regionSelectorOpen: false
     property bool screenshotEditorOpen: false

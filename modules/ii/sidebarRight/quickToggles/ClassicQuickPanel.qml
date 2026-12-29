@@ -43,5 +43,7 @@ AbstractQuickPanel {
         CloudflareWarp {}
         WinterSnowToggle {}
         MouseClickRippleToggle {}
+        BadAppleToggle {}
+        ShimejiCatToggle {}
     }
 }

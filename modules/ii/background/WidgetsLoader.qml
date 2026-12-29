@@ -137,6 +137,8 @@ Item {
             scaledScreenWidth: root.screen.width
             scaledScreenHeight: root.screen.height
             wallpaperScale: 1
+            wallpaperItem: root.wallpaperItem
+            screenName: root.screen?.name ?? ""
             pinnedBottom: true
         }
     }

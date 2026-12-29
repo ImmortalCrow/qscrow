@@ -41,7 +41,7 @@ Item {
         for (const key in preview) root.setStyle(key, preview[key]);
     }
 
-    readonly property bool rightClickFree: !["updatesCount", "weatherBar", "bluetooth", "workspaces", "sysTray", "media", "docktoPanel"].includes(root.widgetName)
+    readonly property bool rightClickFree: !["updatesCount", "weatherBar", "bluetooth", "workspaces", "sysTray", "media", "docktoPanel", "activeWindow"].includes(root.widgetName)
 
     readonly property Item loadedWidget: gridLayout.children[0]?.item ?? null
     readonly property bool widgetHidden: Boolean(root.loadedWidget && !root.loadedWidget.visible)

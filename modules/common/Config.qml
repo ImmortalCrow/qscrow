@@ -309,7 +309,7 @@ Singleton {
             root.ready = true
             root._migrateLegacyMultiWidgets()
             // Strip removed/ghost toggle types (e.g. findMouse, dropShelf) that have no delegate and eat empty slots.
-            const validToggles = new Set(["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "winterSnow", "mouseClickRipple"]);
+            const validToggles = new Set(["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "winterSnow", "mouseClickRipple", "badApple", "shimejiCat"]);
             const curToggles = Array.from(configOptionsJsonAdapter.sidebar.quickToggles.android.toggles ?? []);
             const cleanedToggles = curToggles.filter(t => t && validToggles.has(t.type));
             if (cleanedToggles.length !== curToggles.length) {
@@ -667,11 +667,12 @@ Singleton {
                         property real x: 0
                         property real y: 0
                         property real z: -1000
-                        property string style: "bars" // "bars", "mirror", "aurora", "ring", "dots"
+                        property string style: "bars" // "bars", "mirror", "aurora", "ring", "dots", "blurred"
                         property string colorSource: "theme" // "theme", "cover"
                         property real sensitivity: 1
-                        property int height: 260 // mirror, aurora and dots
+                        property int height: 260 // mirror, aurora, dots and blurred
                         property int ringSize: 380
+                        property bool autoHide: false
                     }
 
                     property JsonObject customImage: JsonObject {
@@ -1111,6 +1112,7 @@ Singleton {
                 property bool useHyprlock: false
                 property bool launchOnStartup: false
                 property bool showWidgets: false
+                property bool showFetchCard: true
                 property list<string> hiddenWidgets: ["screentime"]
                 property bool showMedia: true
                 property bool showToolbars: true
@@ -1132,6 +1134,48 @@ Singleton {
             property JsonObject media: JsonObject {
                 // Attempt to remove dupes (the aggregator playerctl one and browsers' native ones when there's plasma browser integration)
                 property bool filterDuplicatePlayers: true
+                property JsonObject bongoCat: JsonObject {
+                    property bool enable: true
+                    property string gifPath: ""
+                    property int speedDivisor: 120
+                }
+                property JsonObject radialCover: JsonObject {
+                    property bool enable: false
+                }
+            }
+
+            property JsonObject session: JsonObject {
+                property JsonObject mascot: JsonObject {
+                    property bool enable: true
+                    property string gifPath: ""
+                    property real speed: 1.0
+                }
+            }
+
+            property JsonObject badApple: JsonObject {
+                property string videoPath: ""
+                property real opacity: 0.96
+                property bool tintWithTheme: true
+                property bool desktopLayerOnly: true
+                property bool audio: true
+            }
+
+            property JsonObject shimejiCat: JsonObject {
+                property int petCount: 1
+                property bool aboveWindows: true
+            }
+
+            property JsonObject toasts: JsonObject {
+                property bool enable: true
+                property string fullscreenPolicy: "important" // all | important | none
+                property int maxVisible: 3
+            }
+
+            property JsonObject idle: JsonObject {
+                property bool inhibitWhenAudio: true
+                property bool inhibitWhenCharging: false
+                property int lockTimeoutSeconds: 0
+                property int dpmsTimeoutSeconds: 0
             }
 
             property JsonObject networking: JsonObject {

@@ -77,6 +77,14 @@ Singleton {
                 property bool enable: false
             }
 
+            property JsonObject badApple: JsonObject {
+                property bool enable: false
+            }
+
+            property JsonObject shimejiCat: JsonObject {
+                property bool enable: false
+            }
+
             property JsonObject sidebar: JsonObject {
                 property JsonObject policies: JsonObject {
                     property int tab: 0

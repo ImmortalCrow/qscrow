@@ -1,11 +1,14 @@
 import QtQuick
 import QtQuick.Layouts
+import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Services.Mpris
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.ii.background.widgets
 
@@ -14,11 +17,32 @@ AbstractBackgroundWidget {
 
     configEntryName: "visualizer"
 
-    // "bars" is the original Rectangle visualizer, the others are shaders/<style>.frag.qsb
+    property Item wallpaperItem: null
+    property string screenName: ""
+
+    // "bars" is the original Rectangle visualizer, "blurred" masks blurred wallpaper through cava bars,
+    // and the others are shaders/<style>.frag.qsb
     readonly property string style: configEntry.style ?? "bars"
+    readonly property bool isBlurred: style === "blurred"
     readonly property bool shaderStyle: ["aurora", "ring", "dots", "mirror"].includes(style)
     readonly property bool isRing: style === "ring"
     readonly property bool useCoverColors: shaderStyle && (configEntry.colorSource ?? "theme") === "cover"
+    readonly property bool autoHide: configEntry.autoHide ?? false
+    readonly property bool hasTiledWindow: {
+        if (!root.autoHide) return false;
+        const mon = Hyprland.monitors.values.find(m => m.name === root.screenName) ?? Hyprland.focusedMonitor;
+        const wsId = mon?.activeWorkspace?.id;
+        if (wsId === undefined) return false;
+        const wins = HyprlandData.windowList ?? [];
+        for (let i = 0; i < wins.length; i++) {
+            const w = wins[i];
+            if (!w || w.hidden || w.mapped === false) continue;
+            if (w.workspace?.id === wsId && !w.floating)
+                return true;
+        }
+        return false;
+    }
+    readonly property bool hiddenByTiled: root.autoHide && root.hasTiledWindow
 
     // Live size while the ring is being resized, written to the config on release
     property real ringSizeOverride: -1
@@ -27,9 +51,13 @@ AbstractBackgroundWidget {
     readonly property real barsHeight: 240
 
     implicitWidth: isRing ? ringSize : screenWidth
-    implicitHeight: isRing ? ringSize : shaderStyle ? bandHeight : barsHeight
+    implicitHeight: isRing ? ringSize : (shaderStyle || isBlurred) ? bandHeight : barsHeight
     x: isRing ? targetX : 0
     y: isRing ? targetY : screenHeight - implicitHeight
+    opacity: hiddenByTiled ? 0.0 : 1.0
+    Behavior on opacity {
+        NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+    }
     draggable: isRing && placementStrategy === "free" && !Config.options.background.widgetsLocked
     hoverEnabled: isRing
 
@@ -97,13 +125,19 @@ AbstractBackgroundWidget {
 
     Loader {
         anchors.fill: parent
-        active: root.style === "bars"
+        active: root.style === "bars" && !root.hiddenByTiled
         sourceComponent: BarsVisualizer {}
     }
 
     Loader {
         anchors.fill: parent
-        active: root.shaderStyle
+        active: root.isBlurred && root.opacity > 0.01
+        sourceComponent: BlurredBarsVisualizer {}
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: root.shaderStyle && !root.hiddenByTiled
         sourceComponent: Item {
             // Ring: the cover is rendered into a texture so the shader gets it already cropped
             Item {
@@ -151,6 +185,122 @@ AbstractBackgroundWidget {
         onResizeFinished: {
             if (root.ringSizeOverride > 0) root.configEntry.ringSize = root.ringSizeOverride;
             root.ringSizeOverride = -1;
+        }
+    }
+
+    // Caelestia-style wallpaper-blurred edge visualizer (part of the single Visualizer widget)
+    component BlurredBarsVisualizer: Item {
+        id: bVis
+        anchors.fill: parent
+        readonly property real sens: root.configEntry.sensitivity ?? 1.0
+
+        Item {
+            id: barsMask
+            anchors.fill: parent
+            visible: !root.wallpaperItem
+            layer.enabled: !!root.wallpaperItem
+
+            Canvas {
+                id: blurredCanvas
+                anchors.fill: parent
+                renderStrategy: Canvas.Cooperative
+                property var smoothLevels: []
+
+                Connections {
+                    target: GlobalStates
+                    function onVisualizerPointsChanged() {
+                        const pts = GlobalStates.visualizerPoints ?? [];
+                        const count = 48;
+                        let next = blurredCanvas.smoothLevels.length === count
+                            ? blurredCanvas.smoothLevels.slice()
+                            : new Array(count).fill(0);
+                        for (let i = 0; i < count; i++) {
+                            let target = 0;
+                            if (pts.length > 0) {
+                                const half = count / 2;
+                                const distFromCenter = Math.abs(i - (half - 0.5)) / half;
+                                const idx = Math.min(pts.length - 1, Math.floor(distFromCenter * pts.length));
+                                target = Math.min(1, Math.max(0, ((pts[idx] ?? 0) * bVis.sens) / 90.0));
+                            }
+                            next[i] = next[i] * 0.62 + target * 0.38;
+                        }
+                        blurredCanvas.smoothLevels = next;
+                        blurredCanvas.requestPaint();
+                    }
+                }
+
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+
+                onPaint: {
+                    const ctx = getContext("2d");
+                    ctx.reset();
+                    const w = width;
+                    const h = height;
+                    if (w <= 0 || h <= 0) return;
+                    const count = 48;
+                    const levels = smoothLevels.length === count ? smoothLevels : new Array(count).fill(0);
+                    const gap = 5;
+                    const barW = Math.max(4, (w - gap * (count + 1)) / count);
+                    const radius = Math.min(barW / 2, 8);
+                    ctx.fillStyle = root.wallpaperItem ? "#ffffff" : Appearance.colors.colPrimary;
+                    ctx.globalAlpha = 1.0;
+
+                    for (let i = 0; i < count; i++) {
+                        const bh = Math.max(6, levels[i] * (h - 10));
+                        const x = gap + i * (barW + gap);
+                        const y = h - bh;
+                        ctx.beginPath();
+                        ctx.roundedRect(x, y, barW, bh + radius, radius, radius);
+                        ctx.fill();
+                    }
+                }
+            }
+        }
+
+        Loader {
+            anchors.fill: parent
+            active: !!root.wallpaperItem
+            sourceComponent: Item {
+                anchors.fill: parent
+
+                ShaderEffectSource {
+                    id: wallSlice
+                    sourceItem: root.wallpaperItem
+                    sourceRect: Qt.rect(0, Math.max(0, root.screenHeight - root.implicitHeight), root.screenWidth, root.implicitHeight)
+                    visible: false
+                }
+
+                FastBlur {
+                    id: blurredSlice
+                    anchors.fill: parent
+                    source: wallSlice
+                    radius: 42
+                    visible: false
+                    layer.enabled: true
+                }
+
+                OpacityMask {
+                    anchors.fill: parent
+                    source: blurredSlice
+                    maskSource: barsMask
+                    opacity: 0.96
+                }
+
+                OpacityMask {
+                    anchors.fill: parent
+                    source: Rectangle {
+                        width: bVis.width
+                        height: bVis.height
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: ColorUtils.transparentize(Appearance.m3colors.m3tertiary, 0.55) }
+                            GradientStop { position: 1.0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) }
+                        }
+                    }
+                    maskSource: barsMask
+                    opacity: 0.55
+                }
+            }
         }
     }
 

@@ -57,7 +57,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 
 ## 🚀 What's New in `qscrow` vs `pctrade/end4-pC`
 
-`qscrow` keeps full compatibility with upstream presets while adding **29 integrated features & shell overhauls** on top of [pctrade/end4-pC](https://github.com/pctrade/end4-pC):
+`qscrow` keeps full compatibility with upstream presets while adding **35+ integrated features & shell overhauls** on top of [pctrade/end4-pC](https://github.com/pctrade/end4-pC):
 
 | Category | Feature | Highlight |
 |---|---|---|
@@ -86,6 +86,9 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | 🎵 **Desktop & Bar** | **Lockscreen Media, Layout & Widget Controls** | Expandable `LockMediaWidget`, always-visible XKB layout indicator & per-widget lockscreen visibility exclusions |
 | 🎵 **Desktop & Bar** | **Interactive Bar Pomodoro & Record Pill** | Bar Pomodoro pill with hover preview & interactive popup controls/steppers + live `MM:SS` recorder pill |
 | 🎵 **Desktop & Bar** | **Multi-Instance Images, Cards & Stickers** | Up to 5 instances each of Custom Images, Image Cards & Stickers via `− N/5 +` desktop menu & Settings steppers |
+| 🐱 **Mascots & Fun** | **Shimeji Cat, BPM Bongo Cat & Bad Apple** | Liftable pizza-thinking desktop Shimeji Cat (`1–5` pets), BPM-synced Bongo Cat, Kuru Kuru session mascot & Bad Apple wallpaper cutout showcase |
+| 🌊 **Visuals & HUD** | **Blurred Visualizer, 25 Shaders & Battery Tank** | Wallpaper-blurred auto-hiding Visualizer style, Rotating M3 radial cover, 11 extra GPU wallpaper transitions & animated liquid Battery Tank |
+| 🛠️ **Utilities & QoL** | **Window Inspector, Recordings, Idle & Toasts** | Live Hyprland Window Inspector (bar right-click / `Alt+Tab`+`I`), Recordings Browser, Lockscreen Fetch card, Smart Audio/AC Idle Inhibit & Status Toasts |
 | 🛠️ **Utilities & QoL** | **Quick Accent Picker & Zerochan Booru** | PowerToys-style `Super + Ctrl + A` accent strip with instant armed indicator + fixed Zerochan RSS feed & tag autocomplete |
 
 ---
@@ -397,7 +400,7 @@ killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
 - **Performance HUD** continuous sampler (`perf-monitor`: native `dlopen` NVML + AMD/Intel sysfs, laptop dGPU runtime PM respect, MangoHud CSV tailer, network/ping)
 - **Screen Ruler** pixel edge detection (`grim -t ppm`), **Desktop Widget** smart placement (`least-busy-region`), and **Screen Translator** `text-color` detection (no Pillow/NumPy/OpenCV needed)
 - **Icon theme** path resolution, **Screen Time** tracker, **Connected Devices** list/event monitor, **Floating window** tracker, and **Touchpad tap ripple** (`evdev` `ioctl`, no `python-evdev` needed)
-- **Wallpaper thumbnails** (`thumbgen`, same freedesktop cache hashes as the Python version), **auto scheme detection** (`scheme-for-image`, no OpenCV/venv needed), and **fast Material 3 theming** (`apply-colors`, eliminating wallpaper/preset switching lag)
+- **Wallpaper thumbnails** (`thumbgen`, same freedesktop cache hashes as the Python version), **auto scheme detection** (`scheme-for-image`, no OpenCV/venv needed), **fast Material 3 theming** (`apply-colors`, eliminating wallpaper/preset switching lag), and **real-time audio BPM detection** (`beat-tracker` for BPM-synced Bongo Cat, with automatic `cava` QML fallback)
 - **Crash watchdog (optional):** `scripts/quickshell-watchdog.sh` supervises `qs -c qscrow` with automatic recovery and crash-loop protection.
 
 ```bash
@@ -471,6 +474,8 @@ Huge thanks to the people whose work made `qscrow` possible:
 - **[@rusnakdima](https://github.com/rusnakdima)** — for sharing his [end4-pC](https://github.com/rusnakdima/end4-pC) fork, which inspired and contributed several features and improvements ✨
 - **[@rubberpirate](https://github.com/rubberpirate)** — for [end4-enhanced](https://github.com/rubberpirate/end4-enhanced), the source of the Performance HUD overlay, Connected Devices & Screen Time desktop widgets, and Liquid Notification Bubbles 💧
 - **[@Satoxyan](https://github.com/Satoxyan)** — for [expressive-pC](https://github.com/Satoxyan/expressive-pC), which inspired and contributed Floating Desktop Lyrics, Blurred Clock Text, Lockscreen Media Player, Bar Pomodoro/Record indicators, Phone Webcam & Mic, Quick Accent Picker, Multi-Instance desktop media widgets, and Zerochan RSS Booru support ✨
+- **[@soramanew](https://github.com/soramanew) & [caelestia-dots/shell](https://github.com/caelestia-dots/shell)** — for inspiring and providing assets/designs for BPM-synced Bongo Cat, Kuru Kuru session mascot, Dino empty state, Rotating M3-shape radial cover visualiser, Wallpaper-blurred auto-hiding visualiser, Window Inspector, Recordings Browser, Liquid Battery Tank, GPU wallpaper transition shaders, Smart Idle Auto-Inhibit, Status Toasts, and Lockscreen Fetch Card 🌌
+- **[@LuYishan-4](https://github.com/LuYishan-4)** — for [caelestia-dots-kde](https://github.com/LuYishan-4/caelestia-dots-kde) and [caelestia-kde-plugins](https://github.com/LuYishan-4/caelestia-kde-plugins), the source of the authentic Bad Apple wallpaper cutout shader (`badapple.frag` + `nutrition` apple toggle) and the liftable pizza-thinking Shimeji Cat (`shimeji-cat`) 🍎🐱
 - **[@P3DROVFX](https://github.com/P3DROVFX)** — for [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx), used as the reference for the phone integration feature 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — for providing the weather API integration that made the weather widget possible 🙌
 - **[@StarS2112](https://github.com/StarS2112)** — for showcasing `end4-pC` 🙌

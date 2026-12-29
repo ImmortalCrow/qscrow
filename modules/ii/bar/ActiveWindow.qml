@@ -84,4 +84,14 @@ Item {
                 (root.biggestWindow?.title) ?? `${Translation.tr("Workspace")} ${WM.activeWorkspaceForMonitor(monitor?.name)?.id ?? 1}`
         }
     }
+
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.RightButton | Qt.MiddleButton
+        cursorShape: Qt.PointingHandCursor
+        onClicked: {
+            const addr = root.activeWindowAddress || root.biggestWindow?.address || "";
+            GlobalStates.openWindowInfo(addr);
+        }
+    }
 }

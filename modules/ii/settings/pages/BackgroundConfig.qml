@@ -281,6 +281,17 @@ ContentPage {
                         { displayName: Translation.tr("Glitch"), icon: "bug_report", value: "glitch" },
                         { displayName: Translation.tr("Ripple"), icon: "water", value: "ripple" },
                         { displayName: Translation.tr("Shatter"), icon: "broken_image", value: "shatter" },
+                        { displayName: Translation.tr("Ink Splash"), icon: "ink_highlighter", value: "inkSplash" },
+                        { displayName: Translation.tr("Inkwell Drop"), icon: "water_drop", value: "inkwellDrop" },
+                        { displayName: Translation.tr("Voronoi Shatter"), icon: "grid_on", value: "voronoiShatter" },
+                        { displayName: Translation.tr("Chromatic Bloom"), icon: "flare", value: "chromaticBloom" },
+                        { displayName: Translation.tr("Heat Melt"), icon: "local_fire_department", value: "heatMelt" },
+                        { displayName: Translation.tr("Plasma Flow"), icon: "waves", value: "plasmaFlow" },
+                        { displayName: Translation.tr("Zoom Blur Pull"), icon: "zoom_in", value: "zoomBlurPull" },
+                        { displayName: Translation.tr("Smoke"), icon: "cloud", value: "smoke" },
+                        { displayName: Translation.tr("Perlin"), icon: "filter_drama", value: "perlin" },
+                        { displayName: Translation.tr("Polka Dots"), icon: "blur_circular", value: "polkaDots" },
+                        { displayName: Translation.tr("Iris"), icon: "camera", value: "iris" },
                         { displayName: Translation.tr("Random"), icon: "shuffle", value: "random" },
                     ]
                     currentValue: Config.options.background.wallpaperAnimation
@@ -1202,7 +1213,7 @@ ContentPage {
             title: Translation.tr("Visualizer")
 
             readonly property var entry: Config.options.background.widgets.visualizer
-            readonly property bool bandStyle: ["mirror", "aurora", "dots"].includes(entry.style)
+            readonly property bool bandStyle: ["mirror", "aurora", "dots", "blurred"].includes(entry.style)
 
             GroupedList {
                 ConfigSwitch {
@@ -1214,14 +1225,16 @@ ContentPage {
                         settingsVisualizer.entry.enable = checked;
                     }
                 }
-                ConfigSelectionArray {
+                ConfigComboBox {
+                    Layout.fillWidth: true
+                    buttonIcon: "style"
                     text: Translation.tr("Style")
-                    icon: "style"
+                    fieldWidth: 160
                     currentValue: settingsVisualizer.entry.style
                     onSelected: newValue => {
                         settingsVisualizer.entry.style = newValue;
                     }
-                    options: [
+                    model: [
                         {
                             displayName: Translation.tr("Classic"),
                             icon: "bar_chart",
@@ -1246,8 +1259,23 @@ ContentPage {
                             displayName: Translation.tr("Dots"),
                             icon: "grid_on",
                             value: "dots"
+                        },
+                        {
+                            displayName: Translation.tr("Blurred"),
+                            icon: "blur_on",
+                            value: "blurred"
                         }
                     ]
+                }
+
+                ConfigSwitch {
+                    Layout.fillWidth: true
+                    buttonIcon: "visibility_off"
+                    text: Translation.tr("Auto-hide when a tiled window is open")
+                    checked: settingsVisualizer.entry.autoHide
+                    onCheckedChanged: {
+                        settingsVisualizer.entry.autoHide = checked;
+                    }
                 }
 
                 ConfigSelectionArray {

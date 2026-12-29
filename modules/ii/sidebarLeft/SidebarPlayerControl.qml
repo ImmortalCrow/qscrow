@@ -1,4 +1,5 @@
 pragma ComponentBehavior: Bound
+import qs
 import qs.modules.common
 import qs.modules.common.models
 import qs.modules.common.widgets
@@ -153,17 +154,31 @@ Item {
                 Layout.preferredWidth: Math.min(parent.width * 1, parent.height * 0.45)
                 Layout.preferredHeight: Layout.preferredWidth
 
-                property bool useShape: root.shapeArt && (Config.options.sidebar.media.artShape ?? "Rectangle") !== "Rectangle"
+                property bool useRadial: Config.options?.media?.radialCover?.enable ?? false
+                property bool useShape: !useRadial && root.shapeArt && (Config.options.sidebar.media.artShape ?? "Rectangle") !== "Rectangle"
                 property int materialShape: ShapeUtils.getShape(Config.options.sidebar.media.artShape)
+
+                Loader {
+                    anchors.fill: parent
+                    active: artBackground.useRadial
+                    visible: active
+                    sourceComponent: RadialCoverVisualiser {
+                        imageSource: root.displayedArtFilePath
+                        playing: root.player?.isPlaying ?? false
+                        accentColor: blendedColors.colPrimary
+                        containerColor: Appearance.colors.colPrimaryContainer
+                        visualizerPoints: GlobalStates.visualizerPoints
+                    }
+                }
 
                 Rectangle {
                     id: artRect
                     anchors.fill: parent
-                    visible: !artBackground.useShape
+                    visible: !artBackground.useShape && !artBackground.useRadial
                     radius: Appearance.rounding.normal
                     color: Appearance.colors.colPrimaryContainer
 
-                    layer.enabled: !artBackground.useShape
+                    layer.enabled: !artBackground.useShape && !artBackground.useRadial
                     layer.effect: OpacityMask {
                         maskSource: Rectangle {
                             width: artRect.width
@@ -448,6 +463,7 @@ Item {
                             Layout.fillWidth: true
 
                             StyledText {
+                                Layout.alignment: Qt.AlignVCenter
                                 font.pixelSize: Appearance.font.pixelSize.normal
                                 color: blendedColors.colSubtext
                                 font.letterSpacing: -0.4
@@ -457,7 +473,59 @@ Item {
 
                             Item { Layout.fillWidth: true }
 
+                            // BPM-synced Bongo Cat (or custom GIF) right in the Left Sidebar player
+                            Loader {
+                                id: leftBongoLoader
+                                Layout.alignment: Qt.AlignVCenter
+                                Layout.preferredWidth: active ? 76 : 0
+                                Layout.preferredHeight: active ? 48 : 0
+                                active: (Config.options?.media?.bongoCat?.enable ?? true) && root.visible
+                                visible: active
+
+                                sourceComponent: Item {
+                                    id: leftBongoWrap
+                                    anchors.fill: parent
+
+                                    Component.onCompleted: BeatTracker.registerConsumer()
+                                    Component.onDestruction: BeatTracker.unregisterConsumer()
+
+                                    readonly property string customPath: String(Config.options?.media?.bongoCat?.gifPath ?? "").trim()
+                                    readonly property string defaultPath: FileUtils.trimFileProtocol(Quickshell.shellPath("assets/mascots/bongocat.gif"))
+                                    readonly property url resolvedSource: customPath.length > 0
+                                        ? (customPath.startsWith("file://") ? customPath : `file://${customPath}`)
+                                        : `file://${defaultPath}`
+                                    readonly property real divisor: Math.max(30, Config.options?.media?.bongoCat?.speedDivisor ?? 120)
+
+                                    AnimatedImage {
+                                        anchors.fill: parent
+                                        source: leftBongoWrap.resolvedSource
+                                        playing: status === AnimatedImage.Ready && (root.player?.isPlaying ?? false)
+                                        paused: !(root.player?.isPlaying ?? false)
+                                        speed: Math.max(0.45, Math.min(2.6, BeatTracker.bpm / leftBongoWrap.divisor))
+                                        fillMode: Image.PreserveAspectFit
+                                        smooth: true
+                                    }
+
+                                    MouseArea {
+                                        id: leftBongoHover
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        acceptedButtons: Qt.NoButton
+                                    }
+
+                                    StyledToolTip {
+                                        extraVisibleCondition: leftBongoHover.containsMouse
+                                        text: (root.player?.isPlaying ?? false)
+                                            ? `${Math.round(BeatTracker.bpm)} BPM`
+                                            : Translation.tr("Paused")
+                                    }
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+
                             StyledText {
+                                Layout.alignment: Qt.AlignVCenter
                                 font.pixelSize: Appearance.font.pixelSize.normal
                                 color: blendedColors.colSubtext
                                 font.letterSpacing: -0.4

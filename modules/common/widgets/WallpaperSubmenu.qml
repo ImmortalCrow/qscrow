@@ -214,10 +214,13 @@ Item {
 
                 Repeater {
                     model: [
-                        { displayName: Translation.tr("Disable"),    icon: "block",        value: "" },
-                        { displayName: Translation.tr("Magic"),   icon: "auto_awesome", value: "magic" },
-                        { displayName: Translation.tr("Stripes"), icon: "texture_minus", value: "stripes" },
-                        { displayName: Translation.tr("Random"),  icon: "shuffle",      value: "random" },
+                        { displayName: Translation.tr("Disable"),       icon: "block",          value: "" },
+                        { displayName: Translation.tr("Magic"),         icon: "auto_awesome",   value: "magic" },
+                        { displayName: Translation.tr("Ink Splash"),    icon: "ink_highlighter", value: "inkSplash" },
+                        { displayName: Translation.tr("Voronoi"),       icon: "grid_on",        value: "voronoiShatter" },
+                        { displayName: Translation.tr("Chromatic"),     icon: "flare",          value: "chromaticBloom" },
+                        { displayName: Translation.tr("Plasma"),        icon: "waves",          value: "plasmaFlow" },
+                        { displayName: Translation.tr("Random"),        icon: "shuffle",        value: "random" },
                     ]
                     delegate: RippleButton {
                         id: transRow

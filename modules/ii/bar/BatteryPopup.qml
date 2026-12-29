@@ -23,56 +23,8 @@ StyledPopup {
     ColumnLayout {
         spacing: 10
 
-        RowLayout {
+        BatteryTankCard {
             Layout.fillWidth: true
-            Layout.leftMargin: 3
-            spacing: 7
-
-            MaterialShapeWrappedMaterialSymbol {
-                shape: MaterialShape.Shape.ClamShell
-                text: "battery_android_full"
-                iconSize: Appearance.font.pixelSize.large
-                implicitSize: 36
-                color: Appearance.colors.colPrimaryContainer
-                colSymbol: Appearance.colors.colPrimary
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: -3
-
-                StyledText {
-                    text: Translation.tr("Battery")
-                    font {
-                        weight: Font.Medium
-                        pixelSize: Appearance.font.pixelSize.normal
-                    }
-                    color: Appearance.colors.colOnSurfaceVariant
-                }
-
-                StyledText {
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: Appearance.colors.colOnSurfaceVariant
-                    opacity: 0.6
-                    text: {
-                        if (Battery.chargeState == 4)
-                            return Translation.tr("Fully charged")
-                        if (Battery.isCharging)
-                            return Translation.tr("Charging") + (root.showTime ? " · " + formatTime(Battery.timeToFull) : "")
-                        return Translation.tr("Time to empty") + (root.showTime ? " · " + formatTime(Battery.timeToEmpty) : "")
-                    }
-                }
-            }
-
-            Item { Layout.fillWidth: true }
-
-            StyledText {
-                Layout.rightMargin: 8
-                font.pixelSize: Appearance.font.pixelSize.huge
-                font.weight: Font.Bold
-                color: Appearance.colors.colPrimary
-                text: `${Math.round(Battery.percentage * 100)}`
-            }
         }
 
         RowLayout {

@@ -734,5 +734,81 @@ ContentPage {
                 }
             }
         }
+
+        ContentSection {
+            icon: "bedtime"
+            title: Translation.tr("Smart Idle & Status Toasts")
+            shape: MaterialShape.Shape.SoftBurst
+
+            ContentSubsection {
+                title: Translation.tr("Idle Auto-Inhibit")
+
+                GroupedList {
+                    ConfigSwitch {
+                        buttonIcon: "music_note"
+                        text: Translation.tr("Auto-inhibit idle while audio is playing")
+                        checked: Config.options.idle.inhibitWhenAudio
+                        onCheckedChanged: { Config.options.idle.inhibitWhenAudio = checked }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "battery_charging_full"
+                        text: Translation.tr("Auto-inhibit idle while plugged in")
+                        checked: Config.options.idle.inhibitWhenCharging
+                        onCheckedChanged: { Config.options.idle.inhibitWhenCharging = checked }
+                    }
+                    ConfigSpinBox {
+                        icon: "lock_clock"
+                        text: Translation.tr("Native lock timeout (s, 0 = use hypridle)")
+                        value: Config.options.idle.lockTimeoutSeconds
+                        from: 0; to: 3600; stepSize: 30
+                        onValueChanged: { Config.options.idle.lockTimeoutSeconds = value }
+                    }
+                    ConfigSpinBox {
+                        icon: "monitor_off"
+                        text: Translation.tr("Native DPMS off timeout (s, 0 = use hypridle)")
+                        value: Config.options.idle.dpmsTimeoutSeconds
+                        from: 0; to: 7200; stepSize: 60
+                        onValueChanged: { Config.options.idle.dpmsTimeoutSeconds = value }
+                    }
+                }
+            }
+
+            ContentSubsection {
+                title: Translation.tr("Status Toasts")
+
+                GroupedList {
+                    ConfigSwitch {
+                        buttonIcon: "notifications_active"
+                        text: Translation.tr("Enable transient status toasts")
+                        checked: Config.options.toasts.enable
+                        onCheckedChanged: { Config.options.toasts.enable = checked }
+                    }
+                    ConfigComboBox {
+                        Layout.fillWidth: true
+                        buttonIcon: "fullscreen"
+                        text: Translation.tr("Show toasts over fullscreen windows")
+                        fieldWidth: 160
+                        model: [
+                            { displayName: Translation.tr("Important only"), icon: "priority_high", value: "important" },
+                            { displayName: Translation.tr("All"), icon: "visibility", value: "all" },
+                            { displayName: Translation.tr("Never"), icon: "visibility_off", value: "none" }
+                        ]
+                        currentValue: Config.options.toasts.fullscreenPolicy
+                        onSelected: newValue => { Config.options.toasts.fullscreenPolicy = newValue }
+                    }
+                }
+
+                RippleButtonWithIcon {
+                    materialIcon: "campaign"
+                    mainText: Translation.tr("Test Status Toast")
+                    onClicked: ToastService.show(
+                        Translation.tr("Status toasts working"),
+                        Translation.tr("Fullscreen policy: %1").arg(Config.options.toasts.fullscreenPolicy),
+                        "check_circle",
+                        "success"
+                    )
+                }
+            }
+        }
     }
 }

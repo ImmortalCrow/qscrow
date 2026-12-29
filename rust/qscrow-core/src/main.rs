@@ -1,4 +1,5 @@
 mod apply_colors;
+mod beat_tracker;
 mod devices;
 mod floating;
 mod icons;
@@ -33,7 +34,8 @@ fn usage() {
          \x20 perf-monitor <run|watch>    Hardware & MangoHud FPS sampler for Performance HUD\n\
          \x20 thumbgen -d <dirs> [...]    Freedesktop thumbnail cache generator\n\
          \x20 scheme-for-image <img> [..] Pick Material scheme from image colorfulness\n\
-         \x20 apply-colors [flags...]     Fast in-memory terminal theme template expander"
+         \x20 apply-colors [flags...]     Fast in-memory terminal theme template expander\n\
+         \x20 beat-tracker                Stream real-time audio BPM & beat JSON from PipeWire/PulseAudio"
     );
 }
 
@@ -60,6 +62,7 @@ fn main() -> ExitCode {
         "thumbgen" => thumbgen::run(rest),
         "scheme-for-image" => scheme::run(rest),
         "apply-colors" => apply_colors::run(rest),
+        "beat-tracker" => beat_tracker::run(rest),
         "-h" | "--help" | "help" => {
             usage();
             0

@@ -907,6 +907,12 @@ Scope {
                 } else if (!searchField.activeFocus && (event.nativeScanCode === 35 || event.key === Qt.Key_BracketRight || event.key === Qt.Key_BraceRight)) {
                     root.movePinPriority(1);
                     event.accepted = true;
+                } else if (!searchField.activeFocus && (event.nativeScanCode === 31 || event.key === Qt.Key_I)) {
+                    const inspectAddr = root.selectedEntry?.address ?? "";
+                    root.cancel();
+                    if (inspectAddr)
+                        GlobalStates.openWindowInfo(inspectAddr);
+                    event.accepted = true;
                 } else if (!searchField.activeFocus && (event.nativeScanCode === 61 || event.key === Qt.Key_Slash || event.key === Qt.Key_Question)) {
                     root.locked = true;
                     safetyTimer.stop();
@@ -1519,7 +1525,8 @@ Scope {
                                 HintChip { keys: ["G"]; label: Translation.tr("view") }
                                 HintChip { visible: !root.overviewWindowsMode; keys: ["M"]; label: Translation.tr("monitors") }
                                 HintChip { keys: ["P"]; label: Translation.tr("pin app") }
-                                HintChip { keys: ["[", "]"]; label: Translation.tr("order"); joiner: "/" }
+                                HintChip { keys: ["[" , "]"]; label: Translation.tr("order"); joiner: "/" }
+                                HintChip { keys: ["I"]; label: Translation.tr("info") }
                                 HintChip { keys: ["+", "-"]; label: Translation.tr("zoom"); joiner: "/" }
                                 HintChip { keys: ["/"]; label: Translation.tr("filter") }
                                 HintChip { keys: ["Esc"]; label: Translation.tr("cancel") }

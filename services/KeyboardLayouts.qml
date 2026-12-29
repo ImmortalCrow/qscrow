@@ -54,6 +54,7 @@ Singleton {
         // Optimistically update pill & menu immediately; confirm from hyprctl devices -j.
         root.hyprlandCode = String(list[idx]).trim();
         Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", String(idx)]);
+        ToastService.show(Translation.tr("Keyboard layout"), root.hyprlandCode.toUpperCase(), "keyboard", "info", 1800);
         postSwitchRefreshTimer.restart();
         return [list[idx]];
     }

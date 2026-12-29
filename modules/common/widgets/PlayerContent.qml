@@ -8,6 +8,7 @@ import qs.modules.common.functions
 import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Services.Mpris
 
 Item {
@@ -73,6 +74,9 @@ Item {
         }
     }
 
+    readonly property bool radialCoverEnabled: (Config.options?.media?.radialCover?.enable ?? false) && root.t < 0.35
+    readonly property bool bongoCatEnabled: (Config.options?.media?.bongoCat?.enable ?? true) && root.t < 0.35
+
     Rectangle {
         id: artBackground
         x: root.pad
@@ -80,25 +84,42 @@ Item {
         width: root.artSize
         height: root.artSize
         radius: root.lerp(Appearance.rounding.verysmall, 16)
-        color: ColorUtils.transparentize(root.blendedColors.colLayer1, 0.5)
+        color: root.radialCoverEnabled ? "transparent" : ColorUtils.transparentize(root.blendedColors.colLayer1, 0.5)
 
-        layer.enabled: true
-        layer.effect: OpacityMask {
-            maskSource: Rectangle {
-                width: artBackground.width
-                height: artBackground.height
-                radius: artBackground.radius + 6 * (1 - root.t)
+        Loader {
+            anchors.fill: parent
+            active: root.radialCoverEnabled
+            visible: active
+            sourceComponent: RadialCoverVisualiser {
+                imageSource: root.displayedArtFilePath
+                playing: root.player?.isPlaying ?? false
+                accentColor: root.blendedColors.colPrimary
+                containerColor: ColorUtils.transparentize(root.blendedColors.colLayer1, 0.5)
+                visualizerPoints: GlobalStates.visualizerPoints
             }
         }
 
-        StyledImage {
+        Item {
             anchors.fill: parent
-            source: root.displayedArtFilePath
-            fillMode: Image.PreserveAspectCrop
-            cache: false
-            antialiasing: true
-            sourceSize.width: 150
-            sourceSize.height: 150
+            visible: !root.radialCoverEnabled
+            layer.enabled: !root.radialCoverEnabled
+            layer.effect: OpacityMask {
+                maskSource: Rectangle {
+                    width: artBackground.width
+                    height: artBackground.height
+                    radius: artBackground.radius + 6 * (1 - root.t)
+                }
+            }
+
+            StyledImage {
+                anchors.fill: parent
+                source: root.displayedArtFilePath
+                fillMode: Image.PreserveAspectCrop
+                cache: false
+                antialiasing: true
+                sourceSize.width: 150
+                sourceSize.height: 150
+            }
         }
 
         HoverHandler {
@@ -297,6 +318,58 @@ Item {
         TrackChangeButton {
             iconName: "equalizer"
             downAction: () => GlobalStates.equalizerOpen = !GlobalStates.equalizerOpen
+        }
+    }
+
+    // BPM-synced Bongo Cat (or custom GIF) mascot inspired by Caelestia
+    Loader {
+        id: bongoCatLoader
+        active: root.bongoCatEnabled && root.visible
+        visible: active
+        x: Math.max(root.textX, playPauseButton.x - width - 6)
+        y: root.rowY - height - 4
+        width: 46
+        height: 38
+        opacity: 0.96
+
+        sourceComponent: Item {
+            id: bongoWrap
+            anchors.fill: parent
+
+            Component.onCompleted: BeatTracker.registerConsumer()
+            Component.onDestruction: BeatTracker.unregisterConsumer()
+
+            readonly property string customPath: String(Config.options?.media?.bongoCat?.gifPath ?? "").trim()
+            readonly property string defaultPath: FileUtils.trimFileProtocol(Quickshell.shellPath("assets/mascots/bongocat.gif"))
+            readonly property url resolvedSource: customPath.length > 0
+                ? (customPath.startsWith("file://") ? customPath : `file://${customPath}`)
+                : `file://${defaultPath}`
+            readonly property real divisor: Math.max(30, Config.options?.media?.bongoCat?.speedDivisor ?? 120)
+
+            AnimatedImage {
+                id: bongoImg
+                anchors.fill: parent
+                source: bongoWrap.resolvedSource
+                playing: status === AnimatedImage.Ready && (root.player?.isPlaying ?? false)
+                paused: !(root.player?.isPlaying ?? false)
+                speed: Math.max(0.45, Math.min(2.6, BeatTracker.bpm / bongoWrap.divisor))
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+            }
+
+            MouseArea {
+                id: bongoHover
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.NoButton
+            }
+
+            StyledToolTip {
+                extraVisibleCondition: bongoHover.containsMouse
+                text: (root.player?.isPlaying ?? false)
+                    ? `${Math.round(BeatTracker.bpm)} BPM`
+                    : Translation.tr("Paused")
+            }
         }
     }
 

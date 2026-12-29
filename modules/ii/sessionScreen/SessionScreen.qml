@@ -84,7 +84,27 @@ Scope {
 
                 ColumnLayout {
                     Layout.alignment: Qt.AlignHCenter
-                    spacing: 0
+                    spacing: 4
+
+                    Loader {
+                        Layout.alignment: Qt.AlignHCenter
+                        active: Config.options?.session?.mascot?.enable ?? true
+                        visible: active
+                        sourceComponent: AnimatedImage {
+                            readonly property string customPath: String(Config.options?.session?.mascot?.gifPath ?? "").trim()
+                            readonly property string defaultPath: FileUtils.trimFileProtocol(Quickshell.shellPath("assets/mascots/kurukuru.gif"))
+                            source: customPath.length > 0
+                                ? (customPath.startsWith("file://") ? customPath : `file://${customPath}`)
+                                : `file://${defaultPath}`
+                            width: 72
+                            height: 72
+                            playing: status === AnimatedImage.Ready && sessionRoot.visible
+                            speed: Config.options?.session?.mascot?.speed ?? 1.0
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                        }
+                    }
+
                     StyledText {
                         // Title
                         Layout.alignment: Qt.AlignHCenter

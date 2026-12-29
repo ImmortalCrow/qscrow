@@ -242,18 +242,30 @@ Scope {
                         implicitWidth: placeholderLayout.implicitWidth + padding * 2
                         implicitHeight: placeholderLayout.implicitHeight + padding * 2
 
-                        ColumnLayout {
+                        RowLayout {
                             id: placeholderLayout
                             anchors.centerIn: parent
+                            spacing: 14
 
-                            StyledText {
-                                text: Translation.tr("No active player")
-                                font.pixelSize: Appearance.font.pixelSize.large
+                            Image {
+                                source: `file://${FileUtils.trimFileProtocol(Quickshell.shellPath("assets/mascots/dino.png"))}`
+                                Layout.preferredWidth: 52
+                                Layout.preferredHeight: 52
+                                fillMode: Image.PreserveAspectFit
+                                smooth: true
                             }
-                            StyledText {
-                                color: Appearance.colors.colSubtext
-                                text: Translation.tr("Make sure your player has MPRIS support\nor try turning off duplicate player filtering")
-                                font.pixelSize: Appearance.font.pixelSize.small
+
+                            ColumnLayout {
+                                spacing: 2
+                                StyledText {
+                                    text: Translation.tr("No active player")
+                                    font.pixelSize: Appearance.font.pixelSize.large
+                                }
+                                StyledText {
+                                    color: Appearance.colors.colSubtext
+                                    text: Translation.tr("Make sure your player has MPRIS support\nor try turning off duplicate player filtering")
+                                    font.pixelSize: Appearance.font.pixelSize.small
+                                }
                             }
                         }
                     }

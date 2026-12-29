@@ -58,6 +58,10 @@ Scope {
     PanelLoader { component: FindMouseOverlay {} }
     PanelLoader { component: MouseClickRipple {} }
     PanelLoader { component: WinterSnow {} }
+    PanelLoader { component: BadAppleOverlay {} }
+    PanelLoader { component: ShimejiCatOverlay {} }
+    PanelLoader { component: WindowInfoOverlay {} }
+    PanelLoader { component: StatusToasts {} }
     PanelLoader { component: ScreenRuler {} }
     PanelLoader { component: SessionScreen {} }
     PanelLoader { component: SidebarLeft {} }
