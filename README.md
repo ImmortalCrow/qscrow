@@ -57,7 +57,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 
 ## 🚀 What's New in `qscrow` vs `pctrade/end4-pC`
 
-`qscrow` keeps full compatibility with upstream presets while adding **35+ integrated features & shell overhauls** on top of [pctrade/end4-pC](https://github.com/pctrade/end4-pC):
+`qscrow` keeps full compatibility with upstream presets while adding **40+ integrated features & shell overhauls** on top of [pctrade/end4-pC](https://github.com/pctrade/end4-pC):
 
 | Category | Feature | Highlight |
 |---|---|---|
@@ -89,8 +89,11 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | 🐱 **Mascots & Fun** | **Shimeji Cat, Bongo Cat, Bad Apple & Dino Runner** | Liftable pizza-thinking Shimeji Cat (`1–5`), BPM Bongo Cat, Kuru Kuru session mascot, Bad Apple wallpaper cutout & playable Dino/Kuru Runner |
 | 🌊 **Visuals & HUD** | **Blurred Visualizer, 25 Shaders, Hex/Slice & Tank** | Wallpaper-blurred auto-hiding Visualizer, Rotating M3 radial cover, 11 extra GPU transitions, Hex/Slice wallpaper views & animated liquid Battery Tank |
 | 🎵 **Desktop & Bar** | **GitHub Heatmap, Greeter, Desktop Icons & Show Desktop** | Keyless GitHub Activity bar + desktop widget, Time-of-Day animated Greeter, opt-in `~/Desktop` icons & one-click Show Desktop bar button |
-| 🛠️ **Utilities & QoL** | **Window Inspector, Recordings, Sounds, GameMode & Solar** | Hyprland Window Inspector, Recordings Browser, 24 Notification chimes + per-app muting, Auto-GameMode targets, BT Auto-Reconnect, Solar Light/Dark, Idle Auto-Inhibit & Status Toasts |
+| 🛠️ **Utilities & QoL** | **Window Inspector, Recordings, Sounds, GameMode & Solar** | Hyprland Window Inspector (with `SIGKILL` Force Kill), Recordings Browser, 24 Notification chimes + per-app muting, Auto-GameMode targets, BT Auto-Reconnect, Solar Light/Dark, Idle Auto-Inhibit & Status Toasts |
 | 🛠️ **Utilities & QoL** | **Quick Accent Picker & Zerochan Booru** | PowerToys-style `Super + Ctrl + A` accent strip with instant armed indicator + fixed Zerochan RSS feed & tag autocomplete |
+| 🎬 **Media & Walls** | **ImageMagick Wallpaper Effects & Lo-Fi Radio** | 12 non-destructive ImageMagick filters + Reset (desktop menu & Wallpaper Selector) + Right Sidebar Lo-Fi / Online Radio & `~/Music` shuffle player (`mpv`) |
+| ⚡ **Launcher & Capture** | **Quake Dropdown Terminal & Per-Window XKB** | `Super + \`` floating scratchpad terminal (`special:qscrow_dropdown`) + optional per-window keyboard layout memory (`US`/`ARA`) |
+| 🛠️ **Utilities & QoL** | **Laptop Hardware, Monitor Profiles, Tiling & Rainbow Borders** | Airplane Mode (`rfkill`), Touchpad & Keyboard Backlight quick toggles, Multi-Monitor Profiles, live `Dwindle ↔ Master` switcher, Animated Rainbow Borders & 4 extra animation presets |
 
 ---
 
@@ -291,6 +294,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | `Super + Ctrl + T` | Wallpaper Selector (Local, **Live walls**, **MoeWalls**, Wallhaven, Unsplash, Pexels) |
 | `Super + Shift + U` | Screen Ruler overlay |
 | `Super + Alt + U` | Find My Mouse highlight rings |
+| ``Super + ` `` | Quake-style Dropdown Scratchpad Terminal |
 | `Super + Escape` | Toggle Settings overlay |
 
 ---
@@ -477,6 +481,7 @@ Huge thanks to the people whose work made `qscrow` possible:
 - **[@Satoxyan](https://github.com/Satoxyan)** — for [expressive-pC](https://github.com/Satoxyan/expressive-pC), which inspired and contributed Floating Desktop Lyrics, Blurred Clock Text, Lockscreen Media Player, Bar Pomodoro/Record indicators, Phone Webcam & Mic, Quick Accent Picker, Multi-Instance desktop media widgets, and Zerochan RSS Booru support ✨
 - **[@soramanew](https://github.com/soramanew) & [caelestia-dots/shell](https://github.com/caelestia-dots/shell)** — for inspiring and providing assets/designs for BPM-synced Bongo Cat, Kuru Kuru session mascot, Dino empty state, Rotating M3-shape radial cover visualiser, Wallpaper-blurred auto-hiding visualiser, Window Inspector, Recordings Browser, Liquid Battery Tank, GPU wallpaper transition shaders, Smart Idle Auto-Inhibit, Status Toasts, and Lockscreen Fetch Card 🌌
 - **[@LuYishan-4](https://github.com/LuYishan-4)** — for [caelestia-dots-kde](https://github.com/LuYishan-4/caelestia-dots-kde) and [caelestia-kde-plugins](https://github.com/LuYishan-4/caelestia-kde-plugins), the source of the Bad Apple wallpaper cutout shader (`badapple.frag` + `nutrition` toggle), liftable pizza-thinking Shimeji Cat (`shimeji-cat`), Dino/Kuru Runner sprites, Greeter GIFs, Notification sound pack, GitHub Activity, Desktop Icons, Auto-GameMode targets, Bluetooth Auto-Reconnect, Solar theme scheduling, Show Desktop, and Hex/Slice wallpaper views 🍎🐱🦖
+- **[@JaKooLit](https://github.com/JaKooLit)** — for [Hyprland-Dots](https://github.com/JaKooLit/Hyprland-Dots), which inspired the Quake Dropdown Terminal, ImageMagick Wallpaper Effects, Lo-Fi Radio & Local Beats player, Per-Window Keyboard Layout memory, Laptop Hardware quick toggles (Airplane Mode, Touchpad, Keyboard Backlight), Multi-Monitor Profiles, Live Tiling Layout switcher (`Dwindle ↔ Master`), Force-Kill action, Animated Rainbow Borders, and extra Hyprland animation presets 🌈📻💻
 - **[@P3DROVFX](https://github.com/P3DROVFX)** — for [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx), used as the reference for the phone integration feature 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — for providing the weather API integration that made the weather widget possible 🙌
 - **[@StarS2112](https://github.com/StarS2112)** — for showcasing `end4-pC` 🙌

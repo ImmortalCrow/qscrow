@@ -385,4 +385,100 @@ DelegateChooser {
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
     } }
+
+    DelegateChoice { roleValue: "airplaneMode"; AndroidAirplaneModeToggle {
+        required property int index
+        required property var modelData
+        buttonIndex: root.startingIndex + index
+        buttonData: modelData
+        editMode: root.editMode
+        gridRef: root.gridRef
+        expandedSize: modelData.size > 1
+        baseCellWidth: root.baseCellWidth
+        baseCellHeight: root.baseCellHeight
+        cellSpacing: root.spacing
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
+        dropIndicatorRef: root.dropIndicatorRef
+        isUnused: root.isUnused
+    } }
+
+    DelegateChoice { roleValue: "touchpad"; AndroidTouchpadToggle {
+        required property int index
+        required property var modelData
+        buttonIndex: root.startingIndex + index
+        buttonData: modelData
+        editMode: root.editMode
+        gridRef: root.gridRef
+        expandedSize: modelData.size > 1
+        baseCellWidth: root.baseCellWidth
+        baseCellHeight: root.baseCellHeight
+        cellSpacing: root.spacing
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
+        dropIndicatorRef: root.dropIndicatorRef
+        isUnused: root.isUnused
+    } }
+
+    DelegateChoice { roleValue: "kbdBacklight"; AndroidKbdBacklightToggle {
+        required property int index
+        required property var modelData
+        buttonIndex: root.startingIndex + index
+        buttonData: modelData
+        editMode: root.editMode
+        gridRef: root.gridRef
+        expandedSize: modelData.size > 1
+        baseCellWidth: root.baseCellWidth
+        baseCellHeight: root.baseCellHeight
+        cellSpacing: root.spacing
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
+        dropIndicatorRef: root.dropIndicatorRef
+        isUnused: root.isUnused
+    } }
+
+    DelegateChoice { roleValue: "dropdownTerm"; AndroidDropdownTermToggle {
+        required property int index
+        required property var modelData
+        buttonIndex: root.startingIndex + index
+        buttonData: modelData
+        editMode: root.editMode
+        gridRef: root.gridRef
+        expandedSize: modelData.size > 1
+        baseCellWidth: root.baseCellWidth
+        baseCellHeight: root.baseCellHeight
+        cellSpacing: root.spacing
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
+        dropIndicatorRef: root.dropIndicatorRef
+        isUnused: root.isUnused
+    } }
+
+    DelegateChoice { roleValue: "tilingLayout"; AndroidTilingLayoutToggle {
+        required property int index
+        required property var modelData
+        buttonIndex: root.startingIndex + index
+        buttonData: modelData
+        editMode: root.editMode
+        gridRef: root.gridRef
+        expandedSize: modelData.size > 1
+        baseCellWidth: root.baseCellWidth
+        baseCellHeight: root.baseCellHeight
+        cellSpacing: root.spacing
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
+        dropIndicatorRef: root.dropIndicatorRef
+        isUnused: root.isUnused
+    } }
+
+    DelegateChoice { roleValue: "rainbowBorders"; AndroidRainbowBordersToggle {
+        required property int index
+        required property var modelData
+        buttonIndex: root.startingIndex + index
+        buttonData: modelData
+        editMode: root.editMode
+        gridRef: root.gridRef
+        expandedSize: modelData.size > 1
+        baseCellWidth: root.baseCellWidth
+        baseCellHeight: root.baseCellHeight
+        cellSpacing: root.spacing
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
+        dropIndicatorRef: root.dropIndicatorRef
+        isUnused: root.isUnused
+    } }
 }

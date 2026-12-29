@@ -637,11 +637,14 @@ MouseArea {
                     MouseArea {
                         id: sortMenuDismissArea
                         anchors.fill: parent
-                        visible: sortMenuPopup.open
+                        visible: sortMenuPopup.open || effectsMenuPopup.open
                         z: 9
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        onClicked: sortMenuPopup.open = false
+                        onClicked: {
+                            sortMenuPopup.open = false;
+                            effectsMenuPopup.open = false;
+                        }
                     }
 
                     BouncyPopup {
@@ -740,6 +743,125 @@ MouseArea {
                         }
                     }
 
+                    BouncyPopup {
+                        id: effectsMenuPopup
+                        transformOrigin: Item.Bottom
+                        z: 10
+                        anchors.bottom: extraOptions.top
+                        anchors.horizontalCenter: extraOptions.horizontalCenter
+                        anchors.bottomMargin: 8
+                        implicitWidth: effectsMenuContent.implicitWidth + 24
+                        implicitHeight: effectsMenuContent.implicitHeight + 20
+
+                        StyledRectangularShadow {
+                            target: effectsMenuBackground
+                        }
+
+                        Rectangle {
+                            id: effectsMenuBackground
+                            anchors.fill: parent
+                            radius: Appearance.rounding.normal
+                            color: Appearance.m3colors.m3surfaceContainer
+                            border.width: 1
+                            border.color: Appearance.colors.colLayer0Border
+
+                            ColumnLayout {
+                                id: effectsMenuContent
+                                anchors.centerIn: parent
+                                spacing: 6
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 4
+                                    Layout.rightMargin: 4
+                                    spacing: 8
+                                    StyledText {
+                                        Layout.fillWidth: true
+                                        text: WallpaperEffects.busy
+                                            ? Translation.tr("Rendering effect...")
+                                            : Translation.tr("Wallpaper Effects (ImageMagick)")
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        color: Appearance.colors.colSubtext
+                                    }
+                                    RippleButton {
+                                        visible: WallpaperEffects.hasEffectApplied
+                                        implicitHeight: 24
+                                        implicitWidth: resetEffRow.implicitWidth + 12
+                                        buttonRadius: 12
+                                        colBackground: Appearance.colors.colSecondaryContainer
+                                        colBackgroundHover: Appearance.colors.colSecondaryContainerHover
+                                        onClicked: {
+                                            WallpaperEffects.reset();
+                                            effectsMenuPopup.open = false;
+                                        }
+                                        contentItem: Row {
+                                            id: resetEffRow
+                                            anchors.centerIn: parent
+                                            spacing: 4
+                                            MaterialSymbol {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: "undo"
+                                                iconSize: 13
+                                                color: Appearance.colors.colOnSecondaryContainer
+                                            }
+                                            StyledText {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: Translation.tr("Reset")
+                                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                                color: Appearance.colors.colOnSecondaryContainer
+                                            }
+                                        }
+                                    }
+                                }
+
+                                GridLayout {
+                                    columns: 3
+                                    rowSpacing: 4
+                                    columnSpacing: 4
+
+                                    Repeater {
+                                        model: WallpaperEffects.effects
+                                        delegate: RippleButton {
+                                            id: effMenuBtn
+                                            required property var modelData
+                                            implicitHeight: 32
+                                            implicitWidth: 112
+                                            enabled: !WallpaperEffects.busy
+                                            buttonRadius: Appearance.rounding.small
+                                            toggled: WallpaperEffects.activeEffect === effMenuBtn.modelData.id
+                                            colBackground: Appearance.colors.colLayer2
+                                            colBackgroundHover: Appearance.colors.colLayer2Hover
+                                            colBackgroundToggled: Appearance.colors.colSecondaryContainer
+                                            colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
+                                            onClicked: {
+                                                WallpaperEffects.applyEffect(effMenuBtn.modelData.id);
+                                                effectsMenuPopup.open = false;
+                                            }
+                                            contentItem: RowLayout {
+                                                anchors.fill: parent
+                                                anchors.leftMargin: 8
+                                                anchors.rightMargin: 8
+                                                spacing: 6
+                                                MaterialSymbol {
+                                                    text: effMenuBtn.modelData.icon
+                                                    iconSize: 16
+                                                    color: effMenuBtn.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                                                }
+                                                StyledText {
+                                                    Layout.fillWidth: true
+                                                    text: effMenuBtn.modelData.name
+                                                    elide: Text.ElideRight
+                                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                                    color: effMenuBtn.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     RowLayout {
                         id: extraOptions
                         anchors {
@@ -810,10 +932,25 @@ MouseArea {
                                 IconToolbarButton {
                                     implicitWidth: height
                                     toggled: sortMenuPopup.open
-                                    onClicked: sortMenuPopup.open = !sortMenuPopup.open
+                                    onClicked: {
+                                        effectsMenuPopup.open = false;
+                                        sortMenuPopup.open = !sortMenuPopup.open;
+                                    }
                                     text: "sort"
                                     StyledToolTip {
                                         text: Translation.tr("Sort wallpapers")
+                                    }
+                                }
+                                IconToolbarButton {
+                                    implicitWidth: height
+                                    toggled: effectsMenuPopup.open || WallpaperEffects.hasEffectApplied
+                                    onClicked: {
+                                        sortMenuPopup.open = false;
+                                        effectsMenuPopup.open = !effectsMenuPopup.open;
+                                    }
+                                    text: "auto_fix_high"
+                                    StyledToolTip {
+                                        text: Translation.tr("Wallpaper effects (ImageMagick)")
                                     }
                                 }
                                 ToolbarTextField {
@@ -1155,6 +1292,7 @@ MouseArea {
                     root.forceActiveFocus()
             } else if (!GlobalStates.wallpaperSelectorOpen) {
                 sortMenuPopup.open = false;
+                effectsMenuPopup.open = false;
                 Wallpapers.stopPreview();
                 WallhavenSearch.clearQuery();
             }

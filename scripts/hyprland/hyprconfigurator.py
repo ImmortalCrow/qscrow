@@ -89,6 +89,72 @@ hl.animation({ leaf = "workspaces",          enabled = true, speed = 6, bezier =
 hl.animation({ leaf = "specialWorkspaceIn",  enabled = true, speed = 4, bezier = "niri_wobble", style = "slidevert" })
 hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = 4, bezier = "niri_accel",  style = "slidevert" })
 """,
+    "ml4w_fast": """\
+-- Inspired by JaKooLit / ML4W Fast preset
+hl.curve("ml4w_linear", { type = "bezier", points = { {0.0,  0.0},  {1.0,  1.0}  } })
+hl.curve("ml4w_snappy", { type = "bezier", points = { {0.05, 0.9},  {0.1,  1.02} } })
+hl.animation({ leaf = "windowsIn",           enabled = true, speed = 3,   bezier = "ml4w_snappy", style = "popin 85%" })
+hl.animation({ leaf = "windowsOut",          enabled = true, speed = 2.5, bezier = "ml4w_snappy", style = "popin 85%" })
+hl.animation({ leaf = "windowsMove",         enabled = true, speed = 3,   bezier = "ml4w_snappy", style = "slide"     })
+hl.animation({ leaf = "fadeIn",              enabled = true, speed = 3,   bezier = "ml4w_linear"                        })
+hl.animation({ leaf = "fadeOut",             enabled = true, speed = 2.5, bezier = "ml4w_linear"                        })
+hl.animation({ leaf = "border",              enabled = true, speed = 5,   bezier = "ml4w_linear"                        })
+hl.animation({ leaf = "layersIn",            enabled = true, speed = 2.5, bezier = "ml4w_snappy", style = "fade"      })
+hl.animation({ leaf = "layersOut",           enabled = true, speed = 2,   bezier = "ml4w_snappy", style = "fade"      })
+hl.animation({ leaf = "workspaces",          enabled = true, speed = 4,   bezier = "ml4w_snappy", style = "slide"     })
+hl.animation({ leaf = "specialWorkspaceIn",  enabled = true, speed = 3,   bezier = "ml4w_snappy", style = "slidevert" })
+hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = 2.5, bezier = "ml4w_snappy", style = "slidevert" })
+""",
+    "hyde_optimized": """\
+-- Inspired by JaKooLit / HyDE Optimized preset
+hl.curve("hyde_wind",    { type = "bezier", points = { {0.05, 0.9},  {0.1,  1.05} } })
+hl.curve("hyde_winIn",   { type = "bezier", points = { {0.1,  1.1},  {0.1,  1.1}  } })
+hl.curve("hyde_winOut",  { type = "bezier", points = { {0.3, -0.3},  {0.0,  1.0}  } })
+hl.curve("hyde_linear",  { type = "bezier", points = { {1.0,  1.0},  {1.0,  1.0}  } })
+hl.animation({ leaf = "windowsIn",           enabled = true, speed = 5, bezier = "hyde_winIn",  style = "slide"     })
+hl.animation({ leaf = "windowsOut",          enabled = true, speed = 4, bezier = "hyde_winOut", style = "slide"     })
+hl.animation({ leaf = "windowsMove",         enabled = true, speed = 5, bezier = "hyde_wind",   style = "slide"     })
+hl.animation({ leaf = "fadeIn",              enabled = true, speed = 4, bezier = "hyde_wind"                        })
+hl.animation({ leaf = "fadeOut",             enabled = true, speed = 4, bezier = "hyde_winOut"                      })
+hl.animation({ leaf = "border",              enabled = true, speed = 8, bezier = "hyde_linear"                      })
+hl.animation({ leaf = "layersIn",            enabled = true, speed = 4, bezier = "hyde_winIn",  style = "popin 88%" })
+hl.animation({ leaf = "layersOut",           enabled = true, speed = 3, bezier = "hyde_winOut", style = "popin 92%" })
+hl.animation({ leaf = "workspaces",          enabled = true, speed = 5, bezier = "hyde_wind",   style = "slide"     })
+hl.animation({ leaf = "specialWorkspaceIn",  enabled = true, speed = 4, bezier = "hyde_winIn",  style = "slidevert" })
+hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = 4, bezier = "hyde_winOut", style = "slidevert" })
+""",
+    "snappy_dynamic": """\
+-- Inspired by JaKooLit Dynamic & Snappy preset
+hl.curve("dyn_overshoot", { type = "bezier", points = { {0.05, 0.9},  {0.1,  1.1}  } })
+hl.curve("dyn_smoothIn",  { type = "bezier", points = { {0.25, 1.0},  {0.5,  1.0}  } })
+hl.curve("dyn_smoothOut", { type = "bezier", points = { {0.36, 0.0},  {0.66, -0.56} } })
+hl.animation({ leaf = "windowsIn",           enabled = true, speed = 4.5, bezier = "dyn_overshoot", style = "popin 75%" })
+hl.animation({ leaf = "windowsOut",          enabled = true, speed = 3.5, bezier = "dyn_smoothOut", style = "popin 80%" })
+hl.animation({ leaf = "windowsMove",         enabled = true, speed = 4.5, bezier = "dyn_overshoot", style = "slide"     })
+hl.animation({ leaf = "fadeIn",              enabled = true, speed = 3.5, bezier = "dyn_smoothIn"                         })
+hl.animation({ leaf = "fadeOut",             enabled = true, speed = 3,   bezier = "dyn_smoothOut"                        })
+hl.animation({ leaf = "border",              enabled = true, speed = 6,   bezier = "dyn_smoothIn"                         })
+hl.animation({ leaf = "layersIn",            enabled = true, speed = 3.5, bezier = "dyn_overshoot", style = "slide"     })
+hl.animation({ leaf = "layersOut",           enabled = true, speed = 3,   bezier = "dyn_smoothOut", style = "slide"     })
+hl.animation({ leaf = "workspaces",          enabled = true, speed = 5,   bezier = "dyn_overshoot", style = "slidefade 20%" })
+hl.animation({ leaf = "specialWorkspaceIn",  enabled = true, speed = 3.5, bezier = "dyn_overshoot", style = "slidevert" })
+hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = 3,   bezier = "dyn_smoothOut", style = "slidevert" })
+""",
+    "minimal": """\
+-- Minimal / Ultra-crisp low-motion preset
+hl.curve("min_ease", { type = "bezier", points = { {0.2, 0.0}, {0.0, 1.0} } })
+hl.animation({ leaf = "windowsIn",           enabled = true, speed = 1.8, bezier = "min_ease", style = "popin 96%" })
+hl.animation({ leaf = "windowsOut",          enabled = true, speed = 1.5, bezier = "min_ease", style = "popin 96%" })
+hl.animation({ leaf = "windowsMove",         enabled = true, speed = 2,   bezier = "min_ease", style = "slide"     })
+hl.animation({ leaf = "fadeIn",              enabled = true, speed = 1.8, bezier = "min_ease"                       })
+hl.animation({ leaf = "fadeOut",             enabled = true, speed = 1.5, bezier = "min_ease"                       })
+hl.animation({ leaf = "border",              enabled = true, speed = 3,   bezier = "min_ease"                       })
+hl.animation({ leaf = "layersIn",            enabled = true, speed = 1.5, bezier = "min_ease", style = "fade"      })
+hl.animation({ leaf = "layersOut",           enabled = true, speed = 1.5, bezier = "min_ease", style = "fade"      })
+hl.animation({ leaf = "workspaces",          enabled = true, speed = 2.2, bezier = "min_ease", style = "fade"      })
+hl.animation({ leaf = "specialWorkspaceIn",  enabled = true, speed = 2,   bezier = "min_ease", style = "fade"      })
+hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = 1.8, bezier = "min_ease", style = "fade"      })
+""",
 }
 
 
@@ -217,6 +283,7 @@ hl.bind("SUPER + SHIFT + S", hl.dsp.global("quickshell:regionScreenshot"), {{ de
 hl.bind("SUPER + SHIFT + V", hl.dsp.global("quickshell:advancedPaste"), {{ description = "Utilities: Advanced Paste" }})
 hl.bind("SUPER + SHIFT + U", hl.dsp.global("quickshell:screenRuler"), {{ description = "Utilities: Screen Ruler" }})
 hl.bind("SUPER + ALT + U", hl.dsp.global("quickshell:findMouse"), {{ description = "Utilities: Find My Mouse" }})
+hl.bind("SUPER + grave", hl.dsp.global("quickshell:dropdownTerminalToggle"), {{ description = "Utilities: Dropdown Terminal" }})
 hl.bind("mouse:272", hl.dsp.global("quickshell:mouseClickRipple:left"), {{ non_consuming = true }}) -- [hidden]
 hl.bind("mouse:273", hl.dsp.global("quickshell:mouseClickRipple:right"), {{ non_consuming = true }}) -- [hidden]
 --##! Media
@@ -246,6 +313,9 @@ hl.layer_rule({{ match = {{ namespace = "quickshell:notificationBubble" }}, blur
 hl.layer_rule({{ match = {{ namespace = "quickshell:accentPicker" }}, blur = false, no_anim = true }})
 hl.layer_rule({{ match = {{ namespace = "quickshell:advancedPaste" }}, blur = false, no_anim = true }})
 hl.layer_rule({{ match = {{ namespace = "quickshell:windowSwitcher" }}, blur = false }})
+hl.window_rule({{ match = {{ class = "^qscrow-dropdown-term$" }}, float = true }})
+hl.window_rule({{ match = {{ class = "^qscrow-dropdown-term$" }}, center = true }})
+hl.window_rule({{ match = {{ class = "^qscrow-dropdown-term$" }}, size = {{ "(monitor_w*0.64)", "(monitor_h*0.54)" }} }})
 {LAYER_RULES_END}
 """
 

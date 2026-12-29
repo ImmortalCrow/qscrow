@@ -1171,6 +1171,145 @@ ContentPage {
             }
         }
 
+        // Monitor Profiles
+        ContentSection {
+            icon: "monitor"
+            shape: MaterialShape.Shape.Pill
+            title: Translation.tr("Monitor Profiles")
+            Layout.fillWidth: true
+
+            GroupedList {
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    MaterialSymbol {
+                        text: "desktop_windows"
+                        iconSize: Appearance.font.pixelSize.large
+                        color: Appearance.colors.colPrimary
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: {
+                            const mons = MonitorProfiles.monitors ?? [];
+                            if (mons.length === 0) return Translation.tr("No monitors detected");
+                            return mons.map(m => `${m.name} (${m.disabled ? Translation.tr("off") : `${m.width}×${m.height}`})`).join("  ·  ");
+                        }
+                        elide: Text.ElideRight
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        color: Appearance.colors.colOnLayer1
+                    }
+                    RippleButtonWithIcon {
+                        materialIcon: "refresh"
+                        mainText: Translation.tr("Scan")
+                        onClicked: MonitorProfiles.refresh()
+                    }
+                }
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                Layout.topMargin: 8
+                spacing: 8
+
+                Repeater {
+                    model: [
+                        { id: "laptop_only",   label: Translation.tr("Laptop Only"),   icon: "laptop_mac" },
+                        { id: "external_only", label: Translation.tr("External Only"), icon: "monitor" },
+                        { id: "extend_right",  label: Translation.tr("Extend Right"),  icon: "view_column_2" },
+                        { id: "extend_left",   label: Translation.tr("Extend Left"),   icon: "view_column_2" },
+                        { id: "mirror",        label: Translation.tr("Mirror"),        icon: "cast_connected" },
+                        { id: "reset_all",     label: Translation.tr("Reset Auto"),    icon: "restart_alt" },
+                    ]
+                    delegate: RippleButtonWithIcon {
+                        required property var modelData
+                        materialIcon: modelData.icon
+                        mainText: modelData.label
+                        toggled: MonitorProfiles.activePreset === modelData.id
+                        onClicked: MonitorProfiles.applyPreset(modelData.id)
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: 10
+                spacing: 8
+
+                MaterialTextField {
+                    id: monitorProfileNameField
+                    Layout.fillWidth: true
+                    placeholderText: Translation.tr("Save current layout as profile (e.g. Desk, TV)...")
+                    onAccepted: saveMonitorProfileBtn.clicked()
+                }
+                RippleButtonWithIcon {
+                    id: saveMonitorProfileBtn
+                    materialIcon: "save"
+                    mainText: Translation.tr("Save")
+                    onClicked: {
+                        const name = monitorProfileNameField.text.trim();
+                        if (!name) return;
+                        MonitorProfiles.saveCurrentProfile(name);
+                        monitorProfileNameField.text = "";
+                    }
+                }
+            }
+
+            Flow {
+                visible: (MonitorProfiles.customProfiles?.length ?? 0) > 0
+                Layout.fillWidth: true
+                Layout.topMargin: 6
+                spacing: 6
+
+                Repeater {
+                    model: MonitorProfiles.customProfiles
+                    delegate: Rectangle {
+                        id: customProfChip
+                        required property var modelData
+                        implicitHeight: 32
+                        implicitWidth: chipRow.implicitWidth + 12
+                        radius: 16
+                        color: Appearance.colors.colSecondaryContainer
+
+                        Row {
+                            id: chipRow
+                            anchors.centerIn: parent
+                            spacing: 4
+
+                            RippleButton {
+                                implicitHeight: 28
+                                implicitWidth: applyChipText.implicitWidth + 12
+                                buttonRadius: 14
+                                colBackground: "transparent"
+                                onClicked: MonitorProfiles.applyCustomProfile(customProfChip.modelData.name)
+                                contentItem: StyledText {
+                                    id: applyChipText
+                                    anchors.centerIn: parent
+                                    text: customProfChip.modelData.name
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    color: Appearance.colors.colOnSecondaryContainer
+                                }
+                            }
+                            RippleButton {
+                                implicitWidth: 22
+                                implicitHeight: 22
+                                anchors.verticalCenter: parent.verticalCenter
+                                buttonRadius: 11
+                                colBackground: "transparent"
+                                colBackgroundHover: Appearance.colors.colErrorContainer
+                                onClicked: MonitorProfiles.deleteCustomProfile(customProfChip.modelData.name)
+                                contentItem: MaterialSymbol {
+                                    anchors.centerIn: parent
+                                    text: "close"
+                                    iconSize: 14
+                                    color: Appearance.colors.colOnSecondaryContainer
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Autostart Apps
         ContentSection {
             icon: "app_registration"
@@ -1195,33 +1334,63 @@ ContentPage {
                         if (checked === Config.options.hyprland.animations.enable) return
                         Config.options.hyprland.animations.enable = checked
                         HyprlandConfig.set("animations:enabled", checked ? 1 : 0)
+                        Quickshell.execDetached([
+                            "hyprctl", "eval",
+                            `hl.config({ animations = { enabled = ${checked ? "true" : "false"} } })`
+                        ])
                     }
                 }
-                ConfigSelectionArray {
-                    text: Translation.tr("Presets")
-                    icon: "present_to_all"
+                ConfigComboBox {
+                    Layout.fillWidth: true
+                    buttonIcon: "present_to_all"
+                    text: Translation.tr("Animation Preset")
+                    fieldWidth: 190
                     currentValue: Config.options.hyprland.animations.animation
+                    model: [
+                        { displayName: Translation.tr("Elastic"),        icon: "move_selection_right", value: "fast"           },
+                        { displayName: Translation.tr("Normal"),         icon: "animation",            value: "normal"         },
+                        { displayName: Translation.tr("Niri Like"),      icon: "mobiledata_arrows",    value: "niri"           },
+                        { displayName: Translation.tr("ML4W Fast"),      icon: "bolt",                 value: "ml4w_fast"      },
+                        { displayName: Translation.tr("HyDE Optimized"), icon: "speed",                value: "hyde_optimized" },
+                        { displayName: Translation.tr("Snappy Dynamic"), icon: "auto_awesome",         value: "snappy_dynamic" },
+                        { displayName: Translation.tr("Minimal"),        icon: "minimize",             value: "minimal"        },
+                    ]
                     onSelected: newValue => {
                         Config.options.hyprland.animations.animation = newValue
+                        saveAnimProc.selectedPreset = newValue
                         saveAnimProc.command = [
-                            "python3",
+                            "bash", "-c",
+                            'python3 "$1" --anim-preset "$2" --anim-file "$3" && hyprctl reload',
+                            "_",
                             HyprlandConfig.configuratorScriptPath,
-                            "--anim-preset", newValue
+                            newValue,
+                            HyprlandConfig.animOverridesPath
                         ]
                         saveAnimProc.running = true
                     }
-                    options: [
-                        { displayName: Translation.tr("Elastic"),   icon: "move_selection_right", value: "fast"   },
-                        { displayName: Translation.tr("Normal"),    icon: "animation",            value: "normal" },
-                        { displayName: Translation.tr("Niri Like"), icon: "mobiledata_arrows",    value: "niri"   },
-                    ]
+                }
+                ConfigSwitch {
+                    buttonIcon: "gradient"
+                    text: Translation.tr("Animated Rainbow Borders")
+                    checked: Persistent.states.rainbowBorders.enable
+                    onCheckedChanged: {
+                        if (checked === Persistent.states.rainbowBorders.enable) return
+                        Persistent.states.rainbowBorders.enable = checked
+                    }
+                }
+                ConfigSpinBox {
+                    icon: "timer"
+                    text: Translation.tr("Rainbow cycle interval (ms)")
+                    value: Config.options.rainbowBorders.speed
+                    from: 50; to: 500; stepSize: 10
+                    onValueChanged: { Config.options.rainbowBorders.speed = value }
                 }
             }
 
             NoticeBox {
                 Layout.fillWidth: true
-                Layout.topMargin: 15
-                text: Translation.tr("Animation presets require a require line in your hyprland.lua. Add the following line to enable presets:") + '\n\nrequire("hyprland/shellOverrides/animations")'
+                Layout.topMargin: 12
+                text: Translation.tr("Animation presets require this line in your hyprland.lua:") + '  require("hyprland/shellOverrides/animations")'
 
                 Item { Layout.fillWidth: true }
 
@@ -1250,11 +1419,18 @@ ContentPage {
 
             Process {
                 id: saveAnimProc
-                onRunningChanged: if (!running) reloadAnimProc.running = true
-            }
-            Process {
-                id: reloadAnimProc
-                command: ["hyprctl", "reload"]
+                property string selectedPreset: ""
+                onExited: (exitCode, exitStatus) => {
+                    if (exitCode === 0) {
+                        ToastService.show(
+                            Translation.tr("Animation Preset Applied"),
+                            saveAnimProc.selectedPreset,
+                            "animation",
+                            "success",
+                            2000
+                        )
+                    }
+                }
             }
         }
     }

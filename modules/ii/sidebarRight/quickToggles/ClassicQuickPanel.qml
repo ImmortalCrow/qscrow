@@ -45,5 +45,11 @@ AbstractQuickPanel {
         MouseClickRippleToggle {}
         BadAppleToggle {}
         ShimejiCatToggle {}
+        AirplaneModeToggle {}
+        TouchpadToggle {}
+        KbdBacklightToggle {}
+        DropdownTermToggle {}
+        TilingLayoutToggle {}
+        RainbowBordersToggle {}
     }
 }

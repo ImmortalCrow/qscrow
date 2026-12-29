@@ -55,6 +55,12 @@ Rectangle {
             "icon": "sports_esports",
             "widget": "dino/DinoTabWidget.qml"
         },
+        {
+            "type": "radio",
+            "name": Translation.tr("Radio"),
+            "icon": "radio",
+            "widget": "radio/RadioTabWidget.qml"
+        },
     ]
 
     Behavior on implicitHeight {

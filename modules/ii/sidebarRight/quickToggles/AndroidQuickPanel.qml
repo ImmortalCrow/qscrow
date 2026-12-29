@@ -29,8 +29,8 @@ AbstractQuickPanel {
     readonly property real baseCellHeight: 56
 
     readonly property list<string> availableToggleTypes: {
-        const base = ["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "winterSnow", "mouseClickRipple", "badApple", "shimejiCat"]
-        return WM.compositor === "hyprland" ? base : base.filter(t => t !== "gameMode")
+        const base = ["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "winterSnow", "mouseClickRipple", "badApple", "shimejiCat", "airplaneMode", "touchpad", "kbdBacklight", "dropdownTerm", "tilingLayout", "rainbowBorders"]
+        return WM.compositor === "hyprland" ? base : base.filter(t => t !== "gameMode" && t !== "tilingLayout" && t !== "rainbowBorders")
     }
     readonly property int columns: Math.max(3, Math.min(4, Config.options.sidebar.quickToggles.android.columns))
     readonly property bool networkConnected: Network.ethernet

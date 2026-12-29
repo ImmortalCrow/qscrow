@@ -85,6 +85,10 @@ Singleton {
                 property bool enable: false
             }
 
+            property JsonObject rainbowBorders: JsonObject {
+                property bool enable: false
+            }
+
             property JsonObject dino: JsonObject {
                 property int highScore: 0
                 property string skin: "dino"

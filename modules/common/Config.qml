@@ -309,7 +309,7 @@ Singleton {
             root.ready = true
             root._migrateLegacyMultiWidgets()
             // Strip removed/ghost toggle types (e.g. findMouse, dropShelf) that have no delegate and eat empty slots.
-            const validToggles = new Set(["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "winterSnow", "mouseClickRipple", "badApple", "shimejiCat"]);
+            const validToggles = new Set(["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "winterSnow", "mouseClickRipple", "badApple", "shimejiCat", "airplaneMode", "touchpad", "kbdBacklight", "dropdownTerm", "tilingLayout", "rainbowBorders"]);
             const curToggles = Array.from(configOptionsJsonAdapter.sidebar.quickToggles.android.toggles ?? []);
             const cleanedToggles = curToggles.filter(t => t && validToggles.has(t.type));
             if (cleanedToggles.length !== curToggles.length) {
@@ -520,6 +520,7 @@ Singleton {
 
             property JsonObject background: JsonObject {
                 property string lockWall: ""
+                property string originalWallpaperPath: ""
                 property bool widgetsLocked: false
                 property JsonObject collage: JsonObject {
                     property bool enable: false
@@ -1189,6 +1190,24 @@ Singleton {
             property JsonObject shimejiCat: JsonObject {
                 property int petCount: 1
                 property bool aboveWindows: true
+            }
+
+            property JsonObject keyboard: JsonObject {
+                property bool perWindowLayout: false
+                property bool resetNewWindowLayout: false
+            }
+
+            property JsonObject dropdownTerminal: JsonObject {
+                property string command: ""
+            }
+
+            property JsonObject radio: JsonObject {
+                property int volume: 65
+                property list<var> customStations: []
+            }
+
+            property JsonObject rainbowBorders: JsonObject {
+                property int speed: 120
             }
 
             property JsonObject toasts: JsonObject {

@@ -64,6 +64,13 @@ ShellRoot {
         void AutoGameMode.enabled
         void BluetoothReconnect.enabled
         void SolarThemeService.enabled
+        void DropdownTerminal.isOpen
+        void WallpaperEffects.busy
+        void RadioBeatsService.playing
+        void LaptopHardware.airplaneMode
+        void MonitorProfiles.hasExternal
+        void TilingLayout.layout
+        void RainbowBorders.enabled
     }
     
     PanelFamilyLoader {

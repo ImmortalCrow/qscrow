@@ -261,5 +261,121 @@ Item {
                 }
             }
         }
+
+        // Wallpaper Effects (ImageMagick)
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: effectsCol.implicitHeight + 16
+            radius: Appearance.rounding.verylarge
+            color: Appearance.colors.colUiBackground
+
+            WindowGlass {
+                anchors.fill: parent
+                cardRadius: parent.radius
+                tint: parent.color
+            }
+
+            ColumnLayout {
+                id: effectsCol
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+                spacing: 6
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 4
+                    Layout.rightMargin: 4
+                    spacing: 6
+
+                    MaterialSymbol {
+                        text: "auto_fix_high"
+                        iconSize: Appearance.font.pixelSize.normal
+                        color: Appearance.colors.colPrimary
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: WallpaperEffects.busy
+                            ? Translation.tr("Rendering effect...")
+                            : Translation.tr("Wallpaper Effects")
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: Font.Medium
+                        color: Appearance.colors.colOnLayer1
+                    }
+                    RippleButton {
+                        visible: WallpaperEffects.hasEffectApplied
+                        implicitHeight: 24
+                        implicitWidth: resetRow.implicitWidth + 12
+                        buttonRadius: 12
+                        colBackground: Appearance.colors.colSecondaryContainer
+                        colBackgroundHover: Appearance.colors.colSecondaryContainerHover
+                        onClicked: WallpaperEffects.reset()
+                        contentItem: Row {
+                            id: resetRow
+                            anchors.centerIn: parent
+                            spacing: 4
+                            MaterialSymbol {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "undo"
+                                iconSize: 13
+                                color: Appearance.colors.colOnSecondaryContainer
+                            }
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: Translation.tr("Reset")
+                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                color: Appearance.colors.colOnSecondaryContainer
+                            }
+                        }
+                    }
+                }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 3
+                    rowSpacing: 5
+                    columnSpacing: 5
+
+                    Repeater {
+                        model: WallpaperEffects.effects
+                        delegate: RippleButton {
+                            id: effTile
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 34
+                            enabled: !WallpaperEffects.busy
+                            toggled: WallpaperEffects.activeEffect === effTile.modelData.id
+                            buttonRadius: Appearance.rounding.normal
+                            colBackground: Appearance.colors.colSecondaryContainer
+                            colBackgroundHover: Appearance.colors.colSecondaryContainerHover
+                            colBackgroundToggled: Appearance.colors.colPrimary
+                            colBackgroundToggledHover: Appearance.colors.colPrimaryHover
+                            onClicked: WallpaperEffects.applyEffect(effTile.modelData.id)
+
+                            contentItem: Row {
+                                anchors.centerIn: parent
+                                spacing: 4
+                                MaterialSymbol {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: effTile.modelData.icon
+                                    iconSize: 15
+                                    color: effTile.toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
+                                }
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: effTile.modelData.name
+                                    font.pixelSize: Appearance.font.pixelSize.smallest
+                                    color: effTile.toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
+                                    elide: Text.ElideRight
+                                    width: Math.min(implicitWidth, 62)
+                                }
+                            }
+
+                            StyledToolTip {
+                                text: effTile.modelData.name
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

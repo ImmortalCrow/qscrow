@@ -47,6 +47,33 @@ Scope {
         ToastService.show(Translation.tr("Copied %1").arg(label), String(value), "content_copy", "success");
     }
 
+    function forceKillPid(pid, label) {
+        const num = parseInt(pid, 10);
+        if (!num || num <= 1) return;
+        Quickshell.execDetached(["kill", "-9", String(num)]);
+        ToastService.show(
+            Translation.tr("Force Killed"),
+            label ? `${label} (PID ${num})` : `PID ${num}`,
+            "dangerous",
+            "warning"
+        );
+    }
+
+    Process {
+        id: activeKillProc
+        command: ["hyprctl", "activewindow", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const parsed = JSON.parse(text);
+                    if (parsed && parsed.pid > 1) {
+                        root.forceKillPid(parsed.pid, parsed.class || parsed.title || "");
+                    }
+                } catch (e) {}
+            }
+        }
+    }
+
     IpcHandler {
         target: "windowInfo"
         function toggle(): void {
@@ -61,6 +88,9 @@ Scope {
         }
         function close(): void {
             GlobalStates.windowInfoOpen = false;
+        }
+        function forceKill(): void {
+            if (!activeKillProc.running) activeKillProc.running = true;
         }
     }
 
@@ -336,6 +366,16 @@ Scope {
                                 enabled: win.addr.length > 0
                                 onClicked: {
                                     WM.closeWindow(win.addr);
+                                    GlobalStates.windowInfoOpen = false;
+                                }
+                            }
+                            ActionPill {
+                                symbolName: "dangerous"
+                                label: Translation.tr("Force Kill")
+                                destructive: true
+                                enabled: (win.info?.pid ?? 0) > 1
+                                onClicked: {
+                                    root.forceKillPid(win.info.pid, win.winClass || win.winTitle);
                                     GlobalStates.windowInfoOpen = false;
                                 }
                             }

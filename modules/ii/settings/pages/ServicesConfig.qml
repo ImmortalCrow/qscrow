@@ -896,6 +896,51 @@ ContentPage {
                     }
                 }
             }
+
+            ContentSubsection {
+                title: Translation.tr("Per-Window Keyboard Layout & Dropdown Terminal")
+
+                GroupedList {
+                    ConfigSwitch {
+                        buttonIcon: "keyboard"
+                        text: Translation.tr("Remember keyboard layout per window")
+                        checked: Config.options.keyboard.perWindowLayout
+                        onCheckedChanged: { Config.options.keyboard.perWindowLayout = checked }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "restart_alt"
+                        text: Translation.tr("Reset new windows to default layout")
+                        enabled: Config.options.keyboard.perWindowLayout
+                        checked: Config.options.keyboard.resetNewWindowLayout
+                        onCheckedChanged: { Config.options.keyboard.resetNewWindowLayout = checked }
+                    }
+                    ConfigTextArea {
+                        buttonIcon: "terminal"
+                        text: Translation.tr("Dropdown terminal command (Super + `)")
+                        description: Translation.tr("Blank = auto-detect default terminal (kitty/foot/alacritty)")
+                        placeholderText: "kitty --class qscrow-dropdown-term"
+                        fieldWidth: 210
+                        colBackground: Appearance.colors.colLayer2
+                        value: Config.options.dropdownTerminal.command
+                        onValueChanged: { Config.options.dropdownTerminal.command = value.trim() }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    RippleButtonWithIcon {
+                        materialIcon: "terminal"
+                        mainText: Translation.tr("Toggle Dropdown Terminal")
+                        onClicked: DropdownTerminal.toggle()
+                    }
+                    RippleButtonWithIcon {
+                        materialIcon: TilingLayout.isMaster ? "view_sidebar" : "dashboard"
+                        mainText: Translation.tr("Layout: %1").arg(TilingLayout.isMaster ? "Master" : "Dwindle")
+                        onClicked: TilingLayout.toggle()
+                    }
+                }
+            }
         }
     }
 }
