@@ -71,6 +71,10 @@ ShellRoot {
         void MonitorProfiles.hasExternal
         void TilingLayout.layout
         void RainbowBorders.enabled
+        void RemindersService.count
+        void WindowPopout.toggle
+        void TerminalCwd.spawn
+        void FontSwitcher.loaded
     }
     
     PanelFamilyLoader {

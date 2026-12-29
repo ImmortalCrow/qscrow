@@ -34,7 +34,8 @@ QtObject {
         { id: "newsTicker", name: Translation.tr("News Ticker"), icon: "newspaper" },
         { id: "githubActivity", name: Translation.tr("GitHub Activity"), icon: "code" },
         { id: "greeter", name: Translation.tr("Greeter"), icon: "waving_hand" },
-        { id: "showDesktop", name: Translation.tr("Show Desktop"), icon: "desktop_windows" }
+        { id: "showDesktop", name: Translation.tr("Show Desktop"), icon: "desktop_windows" },
+        { id: "reminders", name: Translation.tr("Reminders"), icon: "alarm" }
     ]
 
     function byId(id) {

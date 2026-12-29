@@ -1969,6 +1969,128 @@ ContentPage {
                     }
                 }
             }
+
+            ContentSubsection {
+                title: Translation.tr("Retro / Matrix Screensaver")
+
+                GroupedList {
+                    ConfigComboBox {
+                        Layout.fillWidth: true
+                        buttonIcon: "auto_awesome_motion"
+                        text: Translation.tr("Screensaver style")
+                        fieldWidth: 180
+                        currentValue: Config.options.screensaver.style
+                        model: [
+                            { displayName: Translation.tr("Matrix Rain"),   icon: "terminal",      value: "matrix"     },
+                            { displayName: Translation.tr("ASCII Clock"),   icon: "schedule",      value: "asciiClock" },
+                            { displayName: Translation.tr("Warp Starfield"),icon: "auto_awesome",  value: "starfield"  },
+                            { displayName: Translation.tr("Bouncing Logo"), icon: "animation",     value: "bouncing"   }
+                        ]
+                        onSelected: newValue => { Config.options.screensaver.style = newValue }
+                    }
+                    ConfigTextArea {
+                        buttonIcon: "title"
+                        text: Translation.tr("Banner text")
+                        description: Translation.tr("Displayed in ASCII Clock, Matrix, and Bouncing modes")
+                        placeholderText: "QSCROW"
+                        fieldWidth: 160
+                        colBackground: Appearance.colors.colLayer2
+                        value: Config.options.screensaver.bannerText
+                        onValueChanged: { Config.options.screensaver.bannerText = value.trim() || "QSCROW" }
+                    }
+                    ConfigSpinBox {
+                        icon: "hourglass_bottom"
+                        text: Translation.tr("Auto-start after idle (min, 0 = manual only)")
+                        value: Config.options.screensaver.idleMinutes
+                        from: 0; to: 60; stepSize: 1
+                        onValueChanged: { Config.options.screensaver.idleMinutes = value }
+                    }
+                }
+
+                RippleButtonWithIcon {
+                    materialIcon: "play_arrow"
+                    mainText: Translation.tr("Launch Screensaver (Tab cycles styles)")
+                    onClicked: {
+                        GlobalStates.settingsOpen = false;
+                        GlobalStates.screensaverOpen = true;
+                    }
+                }
+            }
+
+            ContentSubsection {
+                title: Translation.tr("Live System Font Switcher")
+
+                GroupedList {
+                    ConfigComboBox {
+                        Layout.fillWidth: true
+                        buttonIcon: "font_download"
+                        text: Translation.tr("UI Font")
+                        fieldWidth: 210
+                        currentValue: Config.options.appearance.fonts.main
+                        model: (FontSwitcher.uiFonts ?? []).map(f => ({ displayName: f, icon: "text_fields", value: f }))
+                        onSelected: newValue => FontSwitcher.setUiFont(newValue)
+                    }
+                    ConfigComboBox {
+                        Layout.fillWidth: true
+                        buttonIcon: "code"
+                        text: Translation.tr("Monospace Font")
+                        fieldWidth: 210
+                        currentValue: Config.options.appearance.fonts.monospace
+                        model: (FontSwitcher.monoFonts ?? []).map(f => ({ displayName: f, icon: "terminal", value: f }))
+                        onSelected: newValue => FontSwitcher.setMonoFont(newValue, Config.options.fontSwitcher.syncKitty)
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "terminal"
+                        text: Translation.tr("Sync monospace font to Kitty terminal")
+                        checked: Config.options.fontSwitcher.syncKitty
+                        onCheckedChanged: { Config.options.fontSwitcher.syncKitty = checked }
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: fontPrevCol.implicitHeight + 16
+                    radius: Appearance.rounding.normal
+                    color: Appearance.colors.colLayer1
+
+                    ColumnLayout {
+                        id: fontPrevCol
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+                        spacing: 4
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: Translation.tr("UI Preview (%1) — The quick brown fox jumps over 123 lazy dogs.").arg(Appearance.font.family.main)
+                            font.family: Appearance.font.family.main
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            color: Appearance.colors.colOnLayer1
+                            wrapMode: Text.WordWrap
+                        }
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: `Mono (${Appearance.font.family.monospace}): fn main() => 0xDEAD_BEEF != 12345`
+                            font.family: Appearance.font.family.monospace
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: Appearance.colors.colPrimary
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    RippleButtonWithIcon {
+                        materialIcon: "refresh"
+                        mainText: Translation.tr("Rescan Fonts")
+                        onClicked: FontSwitcher.refresh()
+                    }
+                    RippleButtonWithIcon {
+                        materialIcon: "restart_alt"
+                        mainText: Translation.tr("Reset Default Fonts")
+                        onClicked: FontSwitcher.resetDefaults()
+                    }
+                }
+            }
         }
     }
 }

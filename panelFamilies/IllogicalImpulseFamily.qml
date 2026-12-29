@@ -61,6 +61,8 @@ Scope {
     PanelLoader { component: BadAppleOverlay {} }
     PanelLoader { component: ShimejiCatOverlay {} }
     PanelLoader { component: WindowInfoOverlay {} }
+    PanelLoader { component: RemindersOverlay {} }
+    PanelLoader { component: ScreensaverOverlay {} }
     PanelLoader { component: StatusToasts {} }
     PanelLoader { component: ScreenRuler {} }
     PanelLoader { component: SessionScreen {} }

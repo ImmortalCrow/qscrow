@@ -41,6 +41,8 @@ Singleton {
         root.windowInfoOpen = true;
     }
     property bool advancedPasteOpen: false
+    property bool remindersOpen: false
+    property bool screensaverOpen: false
     property bool regionSelectorOpen: false
     property bool screenshotEditorOpen: false
     property bool searchOpen: false

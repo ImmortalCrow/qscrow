@@ -481,4 +481,20 @@ DelegateChooser {
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
     } }
+
+    DelegateChoice { roleValue: "screensaver"; AndroidScreensaverToggle {
+        required property int index
+        required property var modelData
+        buttonIndex: root.startingIndex + index
+        buttonData: modelData
+        editMode: root.editMode
+        gridRef: root.gridRef
+        expandedSize: modelData.size > 1
+        baseCellWidth: root.baseCellWidth
+        baseCellHeight: root.baseCellHeight
+        cellSpacing: root.spacing
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
+        dropIndicatorRef: root.dropIndicatorRef
+        isUnused: root.isUnused
+    } }
 }

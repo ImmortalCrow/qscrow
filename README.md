@@ -94,6 +94,8 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | 🎬 **Media & Walls** | **ImageMagick Wallpaper Effects & Lo-Fi Radio** | 12 non-destructive ImageMagick filters + Reset (desktop menu & Wallpaper Selector) + Right Sidebar Lo-Fi / Online Radio & `~/Music` shuffle player (`mpv`) |
 | ⚡ **Launcher & Capture** | **Quake Dropdown Terminal & Per-Window XKB** | `Super + \`` floating scratchpad terminal (`special:qscrow_dropdown`) + optional per-window keyboard layout memory (`US`/`ARA`) |
 | 🛠️ **Utilities & QoL** | **Laptop Hardware, Monitor Profiles, Tiling & Rainbow Borders** | Airplane Mode (`rfkill`), Touchpad & Keyboard Backlight quick toggles, Multi-Monitor Profiles, live `Dwindle ↔ Master` switcher, Animated Rainbow Borders & 4 extra animation presets |
+| ⏱️ **Productivity & Shell** | **Quick Reminders, Sticky PiP, CWD Terminal & Firefox PWAs** | `Super + Alt + T` countdown reminders + bar pill, `Super + Shift + O` sticky floating PiP, `Super + Shift + Enter` terminal in active CWD & Firefox/Zen frameless Webapps |
+| 🌌 **Visuals & Styling** | **Retro/Matrix Screensaver & Live Font Switcher** | 4-style Material You fullscreen screensaver (*Matrix Rain, ASCII Clock, Warp Starfield, Bouncing Logo*) + live UI/Monospace font switcher with Kitty sync |
 
 ---
 
@@ -295,6 +297,9 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | `Super + Shift + U` | Screen Ruler overlay |
 | `Super + Alt + U` | Find My Mouse highlight rings |
 | ``Super + ` `` | Quake-style Dropdown Scratchpad Terminal |
+| `Super + Alt + T` | Quick Countdown Reminders (`15m Check oven`, `14:30 Call`, `+5m` snooze) |
+| `Super + Shift + O` | Pop-out / dock active window as sticky floating PiP across workspaces |
+| `Super + Shift + Enter` | Open new terminal in the active terminal's working directory (CWD) |
 | `Super + Escape` | Toggle Settings overlay |
 
 ---
@@ -482,6 +487,7 @@ Huge thanks to the people whose work made `qscrow` possible:
 - **[@soramanew](https://github.com/soramanew) & [caelestia-dots/shell](https://github.com/caelestia-dots/shell)** — for inspiring and providing assets/designs for BPM-synced Bongo Cat, Kuru Kuru session mascot, Dino empty state, Rotating M3-shape radial cover visualiser, Wallpaper-blurred auto-hiding visualiser, Window Inspector, Recordings Browser, Liquid Battery Tank, GPU wallpaper transition shaders, Smart Idle Auto-Inhibit, Status Toasts, and Lockscreen Fetch Card 🌌
 - **[@LuYishan-4](https://github.com/LuYishan-4)** — for [caelestia-dots-kde](https://github.com/LuYishan-4/caelestia-dots-kde) and [caelestia-kde-plugins](https://github.com/LuYishan-4/caelestia-kde-plugins), the source of the Bad Apple wallpaper cutout shader (`badapple.frag` + `nutrition` toggle), liftable pizza-thinking Shimeji Cat (`shimeji-cat`), Dino/Kuru Runner sprites, Greeter GIFs, Notification sound pack, GitHub Activity, Desktop Icons, Auto-GameMode targets, Bluetooth Auto-Reconnect, Solar theme scheduling, Show Desktop, and Hex/Slice wallpaper views 🍎🐱🦖
 - **[@JaKooLit](https://github.com/JaKooLit)** — for [Hyprland-Dots](https://github.com/JaKooLit/Hyprland-Dots), which inspired the Quake Dropdown Terminal, ImageMagick Wallpaper Effects, Lo-Fi Radio & Local Beats player, Per-Window Keyboard Layout memory, Laptop Hardware quick toggles (Airplane Mode, Touchpad, Keyboard Backlight), Multi-Monitor Profiles, Live Tiling Layout switcher (`Dwindle ↔ Master`), Force-Kill action, Animated Rainbow Borders, and extra Hyprland animation presets 🌈📻💻
+- **[@omacom](https://github.com/omacom) / [Omarchy](https://github.com/omacom/omarchy)** — for inspiring Quick Countdown Reminders, Pop-Out Sticky PiP windows, Retro / Matrix Quickshell Screensaver, Terminal-in-CWD spawning, Live System Font Switcher, and standalone Firefox/Zen frameless Web App support ⏱️🖥️✨
 - **[@P3DROVFX](https://github.com/P3DROVFX)** — for [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx), used as the reference for the phone integration feature 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — for providing the weather API integration that made the weather widget possible 🙌
 - **[@StarS2112](https://github.com/StarS2112)** — for showcasing `end4-pC` 🙌

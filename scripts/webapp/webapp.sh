@@ -3,17 +3,60 @@ set -u
 
 APPS="$HOME/.local/share/applications"
 ICONS="$HOME/.local/share/shell-webapps/icons"
+PROFILES="$HOME/.local/share/shell-webapps/profiles"
 PREFIX="shell-webapp-"
 
 find_browser() {
     local candidate
-    for candidate in chromium google-chrome-stable google-chrome chrome; do
+    if [ -n "${SHELL_WEBAPP_BROWSER:-}" ] && command -v "$SHELL_WEBAPP_BROWSER" >/dev/null 2>&1; then
+        command -v "$SHELL_WEBAPP_BROWSER"
+        return 0
+    fi
+    for candidate in chromium google-chrome-stable google-chrome chrome brave brave-browser vivaldi firefox zen-browser; do
         if command -v "$candidate" >/dev/null 2>&1; then
             command -v "$candidate"
             return 0
         fi
     done
     return 1
+}
+
+is_chromium_browser() {
+    case "$(basename "$1")" in
+        *chromium*|*chrome*|*brave*|*vivaldi*|*edge*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+ensure_firefox_profile() {
+    local profile="$1"
+    mkdir -p "$profile/chrome"
+    cat > "$profile/user.js" <<'USERJS'
+user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+user_pref("browser.tabs.inTitlebar", 0);
+user_pref("browser.startup.homepage_override.mstone", "ignore");
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("browser.aboutwelcome.enabled", false);
+USERJS
+    cat > "$profile/chrome/userChrome.css" <<'USERCSS'
+/* Frameless standalone Web App chrome for Firefox / Zen */
+#TabsToolbar, #PersonalToolbar, #sidebar-box, #zen-sidebar-top-buttons {
+    visibility: collapse !important;
+    display: none !important;
+}
+#nav-bar {
+    max-height: 0 !important;
+    min-height: 0 !important;
+    opacity: 0 !important;
+    overflow: hidden !important;
+    transition: max-height 120ms ease, opacity 120ms ease;
+}
+#navigator-toolbox:hover #nav-bar,
+#navigator-toolbox:focus-within #nav-bar {
+    max-height: 44px !important;
+    opacity: 1 !important;
+}
+USERCSS
 }
 
 normalize_url() {
@@ -155,8 +198,8 @@ fetch_icon() {
 }
 
 create_one() {
-    local raw="$1" browser url parsed slug name appid host icon file info site
-    browser="$(find_browser)" || { echo "ERR no chromium or chrome found"; return 1; }
+    local raw="$1" browser url parsed slug name appid host icon file info site exec_line wm_class profile=""
+    browser="$(find_browser)" || { echo "ERR no supported browser found (firefox, zen-browser, chromium, chrome)"; return 1; }
     url="$(normalize_url "$raw")" || { echo "ERR empty url"; return 1; }
     parsed="$(parse_url "$url")" || { echo "ERR invalid url: $raw"; return 1; }
     slug="$(printf '%s\n' "$parsed" | sed -n 1p)"
@@ -171,18 +214,29 @@ create_one() {
     [ -n "$site" ] && name="$site"
     fetch_icon "$url" "$host" "$icon" || icon="applications-internet"
 
+    if is_chromium_browser "$browser"; then
+        exec_line="$browser --app=$url"
+        wm_class="chrome-$appid-Default"
+    else
+        profile="$PROFILES/$slug"
+        ensure_firefox_profile "$profile"
+        wm_class="$PREFIX$slug"
+        exec_line="$browser --no-remote --class $wm_class --profile \"$profile\" \"$url\""
+    fi
+
     mkdir -p "$APPS"
     cat > "$file" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=$name
-Exec=$browser --app=$url
+Exec=$exec_line
 Icon=$icon
 Terminal=false
 Categories=Network;
-StartupWMClass=chrome-$appid-Default
+StartupWMClass=$wm_class
 X-Shell-Webapp=true
 X-Shell-Webapp-Url=$url
+X-Shell-Webapp-Profile=$profile
 DESKTOP
     echo "OK $slug"
 }
@@ -202,24 +256,35 @@ list_all() {
 }
 
 remove_one() {
-    local id="$1" file
+    local id="$1" file slug profile
     case "$id" in
         "$PREFIX"*) ;;
         *) echo "ERR not a shell webapp"; return 1 ;;
     esac
     file="$APPS/$id.desktop"
     [ -f "$file" ] && grep -q '^X-Shell-Webapp=true' "$file" || { echo "ERR not found"; return 1; }
-    rm -f "$file" "$ICONS/${id#"$PREFIX"}.png"
+    slug="${id#"$PREFIX"}"
+    profile="$PROFILES/$slug"
+    rm -f "$file" "$ICONS/$slug.png"
+    [ -d "$profile" ] && rm -rf "$profile"
     echo "OK $id"
 }
 
 open_one() {
-    local id="$1" file url browser
+    local id="$1" file url browser slug profile wm_class
     file="$APPS/$id.desktop"
     [ -f "$file" ] || { echo "ERR not found"; return 1; }
     url="$(sed -n 's/^X-Shell-Webapp-Url=//p' "$file" | head -n1)"
-    browser="$(find_browser)" || { echo "ERR no chromium or chrome found"; return 1; }
-    nohup "$browser" --app="$url" >/dev/null 2>&1 &
+    browser="$(find_browser)" || { echo "ERR no supported browser found"; return 1; }
+    if is_chromium_browser "$browser"; then
+        nohup "$browser" --app="$url" >/dev/null 2>&1 &
+    else
+        slug="${id#"$PREFIX"}"
+        profile="$PROFILES/$slug"
+        wm_class="$PREFIX$slug"
+        ensure_firefox_profile "$profile"
+        nohup "$browser" --no-remote --class "$wm_class" --profile "$profile" "$url" >/dev/null 2>&1 &
+    fi
 }
 
 command="${1:-}"

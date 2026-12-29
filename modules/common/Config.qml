@@ -309,7 +309,7 @@ Singleton {
             root.ready = true
             root._migrateLegacyMultiWidgets()
             // Strip removed/ghost toggle types (e.g. findMouse, dropShelf) that have no delegate and eat empty slots.
-            const validToggles = new Set(["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "winterSnow", "mouseClickRipple", "badApple", "shimejiCat", "airplaneMode", "touchpad", "kbdBacklight", "dropdownTerm", "tilingLayout", "rainbowBorders"]);
+            const validToggles = new Set(["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "winterSnow", "mouseClickRipple", "badApple", "shimejiCat", "airplaneMode", "touchpad", "kbdBacklight", "dropdownTerm", "tilingLayout", "rainbowBorders", "screensaver"]);
             const curToggles = Array.from(configOptionsJsonAdapter.sidebar.quickToggles.android.toggles ?? []);
             const cleanedToggles = curToggles.filter(t => t && validToggles.has(t.type));
             if (cleanedToggles.length !== curToggles.length) {
@@ -1208,6 +1208,16 @@ Singleton {
 
             property JsonObject rainbowBorders: JsonObject {
                 property int speed: 120
+            }
+
+            property JsonObject screensaver: JsonObject {
+                property string style: "matrix" // matrix | asciiClock | starfield | bouncing
+                property int idleMinutes: 0
+                property string bannerText: "QSCROW"
+            }
+
+            property JsonObject fontSwitcher: JsonObject {
+                property bool syncKitty: true
             }
 
             property JsonObject toasts: JsonObject {

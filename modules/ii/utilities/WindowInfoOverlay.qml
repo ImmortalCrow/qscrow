@@ -346,7 +346,7 @@ Scope {
                                 label: win.info?.pinned ? Translation.tr("Unpin") : Translation.tr("Pin")
                                 enabled: win.addr.length > 0
                                 onClicked: {
-                                    Hyprland.dispatch(`hl.dsp.pin({ window = "address:${win.addr}" })`);
+                                    Hyprland.dispatch(`hl.dsp.window.pin({ window = "address:${win.addr}" })`);
                                     Qt.callLater(HyprlandData.updateWindowList);
                                 }
                             }

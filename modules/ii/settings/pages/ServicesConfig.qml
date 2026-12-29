@@ -926,7 +926,7 @@ ContentPage {
                     }
                 }
 
-                RowLayout {
+                Flow {
                     Layout.fillWidth: true
                     spacing: 8
                     RippleButtonWithIcon {
@@ -938,6 +938,14 @@ ContentPage {
                         materialIcon: TilingLayout.isMaster ? "view_sidebar" : "dashboard"
                         mainText: Translation.tr("Layout: %1").arg(TilingLayout.isMaster ? "Master" : "Dwindle")
                         onClicked: TilingLayout.toggle()
+                    }
+                    RippleButtonWithIcon {
+                        materialIcon: "alarm"
+                        mainText: Translation.tr("Quick Reminders (Super+Alt+T)")
+                        onClicked: {
+                            GlobalStates.settingsOpen = false;
+                            GlobalStates.remindersOpen = true;
+                        }
                     }
                 }
             }

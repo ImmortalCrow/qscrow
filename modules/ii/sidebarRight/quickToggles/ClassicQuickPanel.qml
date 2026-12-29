@@ -51,5 +51,6 @@ AbstractQuickPanel {
         DropdownTermToggle {}
         TilingLayoutToggle {}
         RainbowBordersToggle {}
+        ScreensaverToggle {}
     }
 }

@@ -284,6 +284,9 @@ hl.bind("SUPER + SHIFT + V", hl.dsp.global("quickshell:advancedPaste"), {{ descr
 hl.bind("SUPER + SHIFT + U", hl.dsp.global("quickshell:screenRuler"), {{ description = "Utilities: Screen Ruler" }})
 hl.bind("SUPER + ALT + U", hl.dsp.global("quickshell:findMouse"), {{ description = "Utilities: Find My Mouse" }})
 hl.bind("SUPER + grave", hl.dsp.global("quickshell:dropdownTerminalToggle"), {{ description = "Utilities: Dropdown Terminal" }})
+hl.bind("SUPER + ALT + T", hl.dsp.global("quickshell:remindersToggle"), {{ description = "Utilities: Quick Reminders" }})
+hl.bind("SUPER + SHIFT + O", hl.dsp.global("quickshell:windowPopoutToggle"), {{ description = "Window: Pop-out sticky PiP" }})
+hl.bind("SUPER + SHIFT + Return", hl.dsp.global("quickshell:terminalCwd"), {{ description = "App: Terminal in active directory" }})
 hl.bind("mouse:272", hl.dsp.global("quickshell:mouseClickRipple:left"), {{ non_consuming = true }}) -- [hidden]
 hl.bind("mouse:273", hl.dsp.global("quickshell:mouseClickRipple:right"), {{ non_consuming = true }}) -- [hidden]
 --##! Media
@@ -313,6 +316,8 @@ hl.layer_rule({{ match = {{ namespace = "quickshell:notificationBubble" }}, blur
 hl.layer_rule({{ match = {{ namespace = "quickshell:accentPicker" }}, blur = false, no_anim = true }})
 hl.layer_rule({{ match = {{ namespace = "quickshell:advancedPaste" }}, blur = false, no_anim = true }})
 hl.layer_rule({{ match = {{ namespace = "quickshell:windowSwitcher" }}, blur = false }})
+hl.layer_rule({{ match = {{ namespace = "quickshell:screensaver" }}, blur = false, no_anim = true }})
+hl.layer_rule({{ match = {{ namespace = "quickshell:reminders" }}, blur = false }})
 hl.window_rule({{ match = {{ class = "^qscrow-dropdown-term$" }}, float = true }})
 hl.window_rule({{ match = {{ class = "^qscrow-dropdown-term$" }}, center = true }})
 hl.window_rule({{ match = {{ class = "^qscrow-dropdown-term$" }}, size = {{ "(monitor_w*0.64)", "(monitor_h*0.54)" }} }})
