@@ -13,6 +13,29 @@ Item {
     property bool scaleIcon: false
     property alias from: valueProgressBar.from
     property alias to: valueProgressBar.to
+    readonly property bool pressed: valueProgressBar.pressed
+    readonly property bool hovered: osdHover.hovered
+    readonly property bool interacting: pressed || hovered
+
+    signal userMoved(real newValue)
+
+    // Silky 60 FPS smoothed value for held-key / scroll changes; bypassed while
+    // dragging with the mouse so the handle tracks the cursor 1:1.
+    property real smoothValue: root.value
+    Behavior on smoothValue {
+        enabled: !valueProgressBar.pressed
+        SmoothedAnimation {
+            velocity: 2.2
+            maximumEasingTime: 140
+            reversingMode: SmoothedAnimation.Immediate
+        }
+    }
+
+    onPressedChanged: {
+        if (!pressed) {
+            root.smoothValue = Qt.binding(() => root.value);
+        }
+    }
 
     implicitWidth: Appearance.sizes.osdWidth + 4 * Appearance.sizes.elevationMargin + 80
     implicitHeight: valueIndicator.implicitHeight + 2 * Appearance.sizes.elevationMargin
@@ -34,7 +57,21 @@ Item {
         implicitWidth: valueRow.implicitWidth
         implicitHeight: valueRow.implicitHeight
 
-        RowLayout { 
+        HoverHandler {
+            id: osdHover
+        }
+
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => {
+                const step = (root.to - root.from) * 0.02;
+                const dir = event.angleDelta.y > 0 ? 1 : -1;
+                const next = Math.max(root.from, Math.min(root.to, root.value + dir * step));
+                root.userMoved(next);
+            }
+        }
+
+        RowLayout {
             id: valueRow
             anchors.fill: parent
             anchors.margins: 6
@@ -55,12 +92,9 @@ Item {
                     renderType: Text.QtRendering
                     text: root.icon
                     iconSize: 25
-                    rotation: 180 * (root.rotateIcon ? value : 0)
+                    rotation: 180 * (root.rotateIcon ? root.smoothValue : 0)
 
                     Behavior on iconSize {
-                        animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-                    }
-                    Behavior on rotation {
                         animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
                     }
                 }
@@ -73,7 +107,18 @@ Item {
                 Layout.alignment: Qt.AlignVCenter
                 configuration: StyledSlider.Configuration.M
                 stopIndicatorValues: []
-                value: root.value
+                onMoved: {
+                    root.smoothValue = valueProgressBar.value;
+                    root.userMoved(valueProgressBar.value);
+                }
+
+                Binding {
+                    target: valueProgressBar
+                    property: "value"
+                    value: root.smoothValue
+                    when: !valueProgressBar.pressed
+                    restoreMode: Binding.RestoreNone
+                }
             }
 
             Rectangle {
@@ -84,14 +129,14 @@ Item {
                 radius: height / 2
                 color: Appearance.colors.colTertiaryContainer
 
-                StyledText { 
+                StyledText {
                     id: valueText
                     anchors.centerIn: parent
                     color: Appearance.colors.colOnTertiaryContainer
                     font.pixelSize: Appearance.font.pixelSize.normal
                     font.features: { "tnum": 1 }
                     font.letterSpacing: 0.2
-                    text: Math.round(root.value * 100)
+                    text: Math.round((valueProgressBar.pressed ? valueProgressBar.value : root.smoothValue) * 100)
                 }
             }
         }

@@ -56,22 +56,39 @@ Singleton {
     property PwNode source: Pipewire.defaultAudioSource ?? root.nodeByName(AudioDevices.defaultSourceName, false)
     readonly property real hardMaxValue: root.maxVolume
     property string audioTheme: Config.options.sounds.theme
-    // Device levels come from pactl; a PwNode is only a fallback while the
-    // first pactl refresh is still in flight. No device-name assumptions.
+    // Prefer live native PipeWire PwNode volume when the matching default sink
+    // is bound and ready (0ms latency for smooth held-key OSD updates), with
+    // throttled pactl AudioDevices as rock-solid fallback for idle/BT devices.
     property real value: {
+        const pwReady = sink && sink.ready && sink.audio && !isNaN(sink.audio.volume)
+            && (!AudioDevices.defaultSinkName || sink.name === AudioDevices.defaultSinkName);
+        if (pwReady) return Math.min(root.maxVolume, Math.max(0, sink.audio.volume));
         const dev = AudioDevices.sink(AudioDevices.defaultSinkName);
         const level = dev ? dev.volume / 100 : (sink?.audio?.volume ?? 0);
         return Math.min(root.maxVolume, Math.max(0, level));
     }
     property real inputValue: {
+        const pwReady = source && source.ready && source.audio && !isNaN(source.audio.volume)
+            && (!AudioDevices.defaultSourceName || source.name === AudioDevices.defaultSourceName);
+        if (pwReady) return Math.min(root.maxVolume, Math.max(0, source.audio.volume));
         const dev = AudioDevices.source(AudioDevices.defaultSourceName);
         const level = dev ? dev.volume / 100 : (source?.audio?.volume ?? 0);
         return Math.min(root.maxVolume, Math.max(0, level));
     }
-    property bool outputMuted: (AudioDevices.sink(AudioDevices.defaultSinkName)?.mute)
-        ?? (sink?.audio?.muted ?? false)
-    property bool inputMuted: (AudioDevices.source(AudioDevices.defaultSourceName)?.mute)
-        ?? (source?.audio?.muted ?? false)
+    property bool outputMuted: {
+        const pwReady = sink && sink.ready && sink.audio
+            && (!AudioDevices.defaultSinkName || sink.name === AudioDevices.defaultSinkName);
+        if (pwReady) return Boolean(sink.audio.muted);
+        return (AudioDevices.sink(AudioDevices.defaultSinkName)?.mute)
+            ?? (sink?.audio?.muted ?? false);
+    }
+    property bool inputMuted: {
+        const pwReady = source && source.ready && source.audio
+            && (!AudioDevices.defaultSourceName || source.name === AudioDevices.defaultSourceName);
+        if (pwReady) return Boolean(source.audio.muted);
+        return (AudioDevices.source(AudioDevices.defaultSourceName)?.mute)
+            ?? (source?.audio?.muted ?? false);
+    }
 
     function friendlyDeviceName(node) {
         // node.name as last resort: quickshell's property dict is partial

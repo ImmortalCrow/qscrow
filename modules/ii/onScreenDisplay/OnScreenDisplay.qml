@@ -32,9 +32,38 @@ Scope {
         },
     ]
 
+    property bool _windowKeepAlive: false
+    readonly property bool osdInteracting: osdLoader.item?.interacting ?? false
+
     function triggerOsd() {
+        hideAnimTimer.stop();
+        root._windowKeepAlive = true;
         GlobalStates.osdVolumeOpen = true;
-        osdTimeout.restart();
+        if (!root.osdInteracting) {
+            osdTimeout.restart();
+        }
+    }
+
+    onOsdInteractingChanged: {
+        if (root.osdInteracting) {
+            osdTimeout.stop();
+            hideAnimTimer.stop();
+        } else if (GlobalStates.osdVolumeOpen) {
+            // Wait the full timeout AFTER the user stops holding/hovering the OSD bar.
+            osdTimeout.restart();
+        }
+    }
+
+    Connections {
+        target: GlobalStates
+        function onOsdVolumeOpenChanged() {
+            if (GlobalStates.osdVolumeOpen) {
+                hideAnimTimer.stop();
+                root._windowKeepAlive = true;
+            } else {
+                hideAnimTimer.restart();
+            }
+        }
     }
 
     Timer {
@@ -43,8 +72,20 @@ Scope {
         repeat: false
         running: false
         onTriggered: {
+            if (root.osdInteracting) return;
             GlobalStates.osdVolumeOpen = false;
             root.protectionMessage = "";
+        }
+    }
+
+    Timer {
+        id: hideAnimTimer
+        interval: 220
+        repeat: false
+        onTriggered: {
+            if (!GlobalStates.osdVolumeOpen) {
+                root._windowKeepAlive = false;
+            }
         }
     }
 
@@ -95,11 +136,18 @@ Scope {
 
     Loader {
         id: osdLoader
-        active: GlobalStates.osdVolumeOpen
+        active: GlobalStates.osdVolumeOpen || root._windowKeepAlive
 
         sourceComponent: PanelWindow {
             id: osdRoot
             color: "transparent"
+            property bool shown: false
+            readonly property bool interacting: osdIndicatorLoader.item?.interacting ?? false
+            Component.onCompleted: {
+                Qt.callLater(() => {
+                    osdRoot.shown = Qt.binding(() => GlobalStates.osdVolumeOpen);
+                });
+            }
 
             Connections {
                 target: root
@@ -139,11 +187,20 @@ Scope {
                     implicitHeight: contentColumnLayout.implicitHeight
                     implicitWidth: contentColumnLayout.implicitWidth
                     clip: true
+                    opacity: osdRoot.shown ? 1 : 0
+                    scale: osdRoot.shown ? 1.0 : 0.94
+                    transform: Translate {
+                        y: osdRoot.shown ? 0 : (Config.options.bar.bottom ? 10 : -10)
+                        Behavior on y {
+                            NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                        }
+                    }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onEntered: GlobalStates.osdVolumeOpen = false
+                    Behavior on opacity {
+                        NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                    }
+                    Behavior on scale {
+                        NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
                     }
 
                     Column {

@@ -44,9 +44,10 @@ Singleton {
     property string defaultSourceName: ""
     property bool ready: false
 
-    // Kinds pending for the next debounced refresh:
+    // Kinds pending for the next throttled refresh:
     // "cards" | "sinks" | "sources" | "defaults".
     property var pendingKinds: ({})
+    property double _lastFlushMs: 0
 
     // ------------------------------------------------------------- parsing
 
@@ -212,7 +213,16 @@ Singleton {
         } else {
             root.pendingKinds[kind] = true;
         }
-        debounce.restart();
+        // Leading + trailing throttle: never starve updates while holding
+        // volume keys (key repeat ~33ms used to reset a 100ms debounce forever)
+        // and never kill an in-flight pactl refresh mid-read.
+        if (listProc.running) return;
+        const now = Date.now();
+        if (!debounce.running && (now - root._lastFlushMs) >= 35) {
+            root.flush();
+        } else if (!debounce.running) {
+            debounce.start();
+        }
     }
 
     function defaultsCmd() {
@@ -220,9 +230,11 @@ Singleton {
     }
 
     function flush() {
+        if (listProc.running) return;
         const kinds = Object.keys(root.pendingKinds);
         root.pendingKinds = ({});
         if (kinds.length === 0) return;
+        root._lastFlushMs = Date.now();
         listProc.kinds = kinds;
         if (kinds.length === 1 && kinds[0] === "defaults") {
             listProc.command = ["bash", "-c", root.defaultsCmd()];
@@ -233,7 +245,6 @@ Singleton {
                 .map(k => k === "defaults" ? root.defaultsCmd() : `pactl list ${k}`)
                 .join("; ")];
         }
-        listProc.running = false;
         listProc.running = true;
     }
 
@@ -374,6 +385,10 @@ Singleton {
                 root.requestRefresh("defaults");
             }
             root.ready = true;
+            // Trailing flush if new events arrived while pactl was running.
+            if (Object.keys(root.pendingKinds).length > 0 && !debounce.running) {
+                debounce.start();
+            }
         }
     }
 
@@ -421,7 +436,7 @@ Singleton {
 
     Timer {
         id: debounce
-        interval: 100
+        interval: 25
         onTriggered: root.flush()
     }
 
