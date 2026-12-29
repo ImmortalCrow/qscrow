@@ -4,6 +4,7 @@ import qs.modules.common
 import qs.services
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Hyprland
 import Quickshell.Services.SystemTray
 
@@ -11,12 +12,121 @@ Singleton {
     id: root
 
     property bool smartTray: Config.options.tray.filterPassive
-    property list<var> itemsInUserList: SystemTray.items.values.filter(i => (Config.options.tray.pinnedItems.includes(i.id) && (!smartTray || i.status !== Status.Passive)))
-    property list<var> itemsNotInUserList: SystemTray.items.values.filter(i => (!Config.options.tray.pinnedItems.includes(i.id) && (!smartTray || i.status !== Status.Passive)))
+    // Live D-Bus StatusNotifierItem IDs verified against StatusNotifierWatcher.
+    // null = probe not yet completed (don't hide items before first probe).
+    property var liveSniIds: null
+    property var dismissedIds: []
+
+    function _isItemAlive(item) {
+        if (!item) return false;
+        const id = String(item.id ?? "");
+        if (!id) return false;
+        if (root.dismissedIds.includes(id)) return false;
+        if (root.liveSniIds !== null && !root.liveSniIds.includes(id)) return false;
+        return true;
+    }
+
+    property list<var> liveItems: SystemTray.items.values.filter(i => root._isItemAlive(i) && (!smartTray || i.status !== Status.Passive))
+    property list<var> itemsInUserList: root.liveItems.filter(i => Config.options.tray.pinnedItems.includes(i.id))
+    property list<var> itemsNotInUserList: root.liveItems.filter(i => !Config.options.tray.pinnedItems.includes(i.id))
 
     property bool invertPins: Config.options.tray.invertPinnedItems
     property list<var> pinnedItems: invertPins ? itemsNotInUserList : itemsInUserList
     property list<var> unpinnedItems: invertPins ? itemsInUserList : itemsNotInUserList
+
+    function dismissItem(itemId) {
+        const id = String(itemId ?? "");
+        if (!id || root.dismissedIds.includes(id)) return;
+        root.dismissedIds = root.dismissedIds.concat([id]);
+    }
+
+    function refreshLiveItems() {
+        if (SystemTray.items.values.length === 0) {
+            root.liveSniIds = [];
+            return;
+        }
+        if (!sniProbeProc.running) {
+            sniProbeProc.running = true;
+        }
+    }
+
+    Connections {
+        target: SystemTray.items
+        function onValuesChanged() {
+            // Clear any manually dismissed ID if the app freshly re-registered,
+            // then verify all currently registered items against live D-Bus owners.
+            const presentIds = SystemTray.items.values.map(i => String(i?.id ?? ""));
+            if (root.dismissedIds.length > 0) {
+                root.dismissedIds = root.dismissedIds.filter(id => presentIds.includes(id));
+            }
+            sniProbeDebounce.restart();
+        }
+    }
+
+    Timer {
+        id: sniProbeDebounce
+        interval: 300
+        repeat: false
+        onTriggered: root.refreshLiveItems()
+    }
+
+    Timer {
+        id: sniHealthTimer
+        interval: 8000
+        repeat: true
+        running: SystemTray.items.values.length > 0
+        onTriggered: root.refreshLiveItems()
+    }
+
+    // Verifies which StatusNotifierItems actually have a live D-Bus owner in
+    // StatusNotifierWatcher, automatically filtering out dead/ghost icons left
+    // behind when an app exits or kded6 crashes without emitting Unregistered.
+    Process {
+        id: sniProbeProc
+        command: [
+            "python3", "-c",
+            "import json, subprocess\n"
+            + "def run(args):\n"
+            + "    return subprocess.check_output(args, text=True, stderr=subprocess.DEVNULL, timeout=2)\n"
+            + "try:\n"
+            + "    raw = run(['busctl', '--user', '-j', 'get-property', 'org.kde.StatusNotifierWatcher', '/StatusNotifierWatcher', 'org.kde.StatusNotifierWatcher', 'RegisteredStatusNotifierItems'])\n"
+            + "    entries = json.loads(raw).get('data', [])\n"
+            + "except Exception:\n"
+            + "    print('null'); raise SystemExit(0)\n"
+            + "ids = []\n"
+            + "for entry in entries:\n"
+            + "    s = str(entry)\n"
+            + "    if '/' in s:\n"
+            + "        svc, path = s.split('/', 1)\n"
+            + "        path = '/' + path\n"
+            + "    else:\n"
+            + "        svc, path = s, '/StatusNotifierItem'\n"
+            + "    try:\n"
+            + "        id_raw = run(['busctl', '--user', '-j', 'get-property', svc, path, 'org.kde.StatusNotifierItem', 'Id'])\n"
+            + "        item_id = str(json.loads(id_raw).get('data', '')).strip()\n"
+            + "        if item_id:\n"
+            + "            ids.append(item_id)\n"
+            + "    except Exception:\n"
+            + "        pass\n"
+            + "print(json.dumps(list(dict.fromkeys(ids))))\n"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const raw = text.trim();
+                if (!raw || raw === "null") return;
+                try {
+                    const arr = JSON.parse(raw);
+                    if (Array.isArray(arr)) {
+                        root.liveSniIds = arr;
+                    }
+                } catch (e) {}
+            }
+        }
+    }
+
+    Component.onCompleted: {
+        sniProbeDebounce.restart();
+    }
 
     function getTooltipForItem(item) {
         var result = item.tooltipTitle.length > 0 ? item.tooltipTitle

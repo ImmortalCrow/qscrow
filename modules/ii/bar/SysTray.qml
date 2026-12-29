@@ -21,7 +21,7 @@ Item {
     readonly property bool isOnLeft: Config.options.bar.layouts.leftLayout.includes("sysTray")
     readonly property bool isMaterial: Config.options.bar.cornerStyle === 3 || Config.options.bar.cornerStyle === 4
 
-    visible: SystemTray.items.values.length > 0
+    visible: root.pinnedItems.length > 0 || root.unpinnedItems.length > 0
     implicitWidth: vertical ? Appearance.sizes.verticalBarWidth : (isMaterial ? pill.implicitWidth - 4 : gridLayout.implicitWidth)
     implicitHeight: vertical ? gridLayout.implicitHeight + 6 : Appearance.sizes.barHeight
 
@@ -137,7 +137,10 @@ Item {
         }
 
         Repeater {
-            model: ScriptModel { values: root.pinnedItems }
+            model: ScriptModel {
+                values: root.pinnedItems
+                objectProp: "id"
+            }
             delegate: SysTrayItem {
                 required property SystemTrayItem modelData
                 item: modelData

@@ -217,6 +217,44 @@ PopupWindow {
             }
         }
 
+        RippleButton {
+            id: dismissStaleEntry
+            buttonRadius: popupBackground.radius - popupBackground.padding
+            horizontalPadding: 12
+            implicitWidth: contentItem.implicitWidth + horizontalPadding * 2
+            implicitHeight: 36
+            Layout.fillWidth: true
+            visible: root.trayItemId !== undefined && root.trayItemId.length > 0 && stackView.depth === 1 && menuOpener.children.values.length === 0
+            releaseAction: () => {
+                TrayService.dismissItem(root.trayItemId);
+                TrayService.refreshLiveItems();
+                root.close();
+            }
+
+            contentItem: RowLayout {
+                anchors {
+                    verticalCenter: parent.verticalCenter
+                    left: parent.left
+                    right: parent.right
+                    leftMargin: dismissStaleEntry.horizontalPadding
+                    rightMargin: dismissStaleEntry.horizontalPadding
+                }
+                spacing: 8
+
+                MaterialSymbol {
+                    iconSize: 18
+                    text: "delete_outline"
+                    color: Appearance.colors.colError
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: Translation.tr("Dismiss stale icon")
+                    color: Appearance.colors.colError
+                }
+            }
+        }
+
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 1
