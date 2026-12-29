@@ -75,6 +75,9 @@ ShellRoot {
         void WindowPopout.toggle
         void TerminalCwd.spawn
         void FontSwitcher.loaded
+        void ScreenShaders.active
+        void WorkflowModes.currentMode
+        void SafeCloseGuard.enabled
     }
     
     PanelFamilyLoader {

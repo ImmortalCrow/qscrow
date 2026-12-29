@@ -949,6 +949,111 @@ ContentPage {
                     }
                 }
             }
+
+            ContentSubsection {
+                title: Translation.tr("Clipboard Favorites / Pinned Snippets")
+
+                GroupedList {
+                    ConfigTextArea {
+                        id: clipFavLabelField
+                        buttonIcon: "label"
+                        text: Translation.tr("Snippet label (optional)")
+                        placeholderText: "My Email, SSH Command..."
+                        fieldWidth: 200
+                        colBackground: Appearance.colors.colLayer2
+                    }
+                    ConfigTextArea {
+                        id: clipFavContentField
+                        buttonIcon: "content_paste"
+                        text: Translation.tr("Snippet text")
+                        placeholderText: "Text copied when selected in Overview -> Clipboard"
+                        fieldWidth: 220
+                        colBackground: Appearance.colors.colLayer2
+                    }
+                }
+
+                RippleButtonWithIcon {
+                    materialIcon: "keep"
+                    mainText: Translation.tr("Pin Snippet to Clipboard Favorites")
+                    onClicked: {
+                        if (Cliphist.addFavorite(clipFavLabelField.value, clipFavContentField.value)) {
+                            ToastService.show(Translation.tr("Clipboard Favorite Added"), clipFavLabelField.value || clipFavContentField.value.slice(0, 32), "keep", "success", 2000);
+                            clipFavLabelField.value = "";
+                            clipFavContentField.value = "";
+                        }
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    visible: (Config.options.search.clipboardPins ?? []).length > 0
+
+                    Repeater {
+                        model: Config.options.search.clipboardPins ?? []
+                        delegate: Rectangle {
+                            id: favRow
+                            required property var modelData
+                            Layout.fillWidth: true
+                            implicitHeight: 36
+                            radius: Appearance.rounding.small
+                            color: Appearance.colors.colLayer1
+
+                            RowLayout {
+                                anchors { fill: parent; leftMargin: 10; rightMargin: 6 }
+                                spacing: 8
+                                MaterialSymbol {
+                                    text: "keep"
+                                    iconSize: 15
+                                    color: Appearance.colors.colPrimary
+                                }
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    text: favRow.modelData?.text || favRow.modelData?.content || ""
+                                    elide: Text.ElideRight
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    color: Appearance.colors.colOnLayer1
+                                }
+                                RippleButton {
+                                    implicitWidth: 24
+                                    implicitHeight: 24
+                                    buttonRadius: 12
+                                    colBackground: Appearance.colors.colLayer2
+                                    onClicked: {
+                                        const payload = (favRow.modelData?.content && favRow.modelData.content !== "")
+                                            ? favRow.modelData.content
+                                            : (favRow.modelData?.text ?? "");
+                                        if (payload) {
+                                            Quickshell.clipboardText = payload;
+                                            ToastService.show(Translation.tr("Copied Favorite"), favRow.modelData?.text || payload.slice(0, 28), "content_copy", "success", 1500);
+                                        }
+                                    }
+                                    contentItem: MaterialSymbol {
+                                        anchors.centerIn: parent
+                                        text: "content_copy"
+                                        iconSize: 13
+                                        color: Appearance.colors.colOnLayer2
+                                    }
+                                }
+                                RippleButton {
+                                    implicitWidth: 24
+                                    implicitHeight: 24
+                                    buttonRadius: 12
+                                    colBackground: "transparent"
+                                    colBackgroundHover: Appearance.colors.colErrorContainer
+                                    onClicked: Cliphist.removePin(favRow.modelData)
+                                    contentItem: MaterialSymbol {
+                                        anchors.centerIn: parent
+                                        text: "delete"
+                                        iconSize: 14
+                                        color: Appearance.colors.colSubtext
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

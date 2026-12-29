@@ -43,31 +43,15 @@ Singleton {
         if (matched && !root.autoActive) {
             root.autoActive = true;
             root.activeMatch = matched;
-            HyprlandConfig.setMany({
-                "animations:enabled": 0,
-                "decoration:shadow:enabled": 0,
-                "decoration:blur:enabled": 0,
-                "general:gaps_in": 0,
-                "general:gaps_out": 0,
-                "general:border_size": 1,
-                "decoration:rounding": 0,
-                "general:allow_tearing": 1
-            });
+            WorkflowModes.setMode("gaming", true);
             ToastService.show(Translation.tr("Auto Game Mode ON"), matched, "sports_esports", "info", 2200);
         } else if (!matched && root.autoActive) {
             const prev = root.activeMatch;
             root.autoActive = false;
             root.activeMatch = "";
-            HyprlandConfig.resetMany([
-                "animations:enabled",
-                "decoration:shadow:enabled",
-                "decoration:blur:enabled",
-                "general:gaps_in",
-                "general:gaps_out",
-                "general:border_size",
-                "decoration:rounding",
-                "general:allow_tearing"
-            ]);
+            if (WorkflowModes.isGaming) {
+                WorkflowModes.setMode("default", true);
+            }
             ToastService.show(Translation.tr("Auto Game Mode OFF"), prev, "sports_esports", "info", 2000);
         }
     }

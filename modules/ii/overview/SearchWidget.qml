@@ -440,12 +440,65 @@ Item { // Wrapper
                     }
                 }
 
-                // Compact icon-only Emoji Grid (no text descriptions, dense rows)
+                // Compact Emojis / Unicode & Nerd Font Glyphs switcher
+                Row {
+                    id: emojiModeBar
+                    visible: root.isEmojiMode
+                    anchors {
+                        top: parent.top
+                        horizontalCenter: parent.horizontalCenter
+                        topMargin: 6
+                    }
+                    spacing: 6
+
+                    Repeater {
+                        model: [
+                            { id: "emojis", label: Translation.tr("Emojis"), icon: "add_reaction" },
+                            { id: "glyphs", label: Translation.tr("Glyphs & Symbols"), icon: "code" }
+                        ]
+                        delegate: RippleButton {
+                            id: subModeBtn
+                            required property var modelData
+                            implicitHeight: 26
+                            implicitWidth: subModeRow.implicitWidth + 18
+                            buttonRadius: 13
+                            toggled: LauncherSearch.emojiSubMode === subModeBtn.modelData.id
+                            colBackground: Appearance.colors.colLayer2
+                            colBackgroundHover: Appearance.colors.colLayer2Hover
+                            colBackgroundToggled: Appearance.colors.colSecondaryContainer
+                            colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
+                            onClicked: LauncherSearch.emojiSubMode = subModeBtn.modelData.id
+                            contentItem: Row {
+                                id: subModeRow
+                                anchors.centerIn: parent
+                                spacing: 5
+                                MaterialSymbol {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: subModeBtn.modelData.icon
+                                    iconSize: 14
+                                    color: subModeBtn.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer2
+                                }
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: subModeBtn.modelData.label
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    color: subModeBtn.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer2
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Compact icon-only Emoji & Glyph Grid (no text descriptions, dense rows)
                 GridView {
                     id: emojiGrid
                     anchors {
-                        fill: parent
+                        left: parent.left
+                        right: parent.right
+                        top: emojiModeBar.bottom
+                        bottom: parent.bottom
                         margins: 8
+                        topMargin: 4
                     }
                     clip: true
                     visible: root.isEmojiMode && resultModel.values.length > 0
@@ -476,7 +529,11 @@ Item { // Wrapper
                             StyledText {
                                 anchors.centerIn: parent
                                 text: emojiTile.modelData?.iconName ?? ""
-                                font.pixelSize: 20
+                                font.family: LauncherSearch.emojiSubMode === "glyphs"
+                                    ? Appearance.font.family.monospace
+                                    : Appearance.font.family.main
+                                font.pixelSize: LauncherSearch.emojiSubMode === "glyphs" ? 18 : 20
+                                color: emojiTile.selected ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer0
                             }
                         }
 

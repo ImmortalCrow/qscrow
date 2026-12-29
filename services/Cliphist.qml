@@ -117,13 +117,26 @@ Singleton {
     }
 
     function missingPins(search) {
-        if (root.entries.length === 0) return [];
         const pins = Config.options.search.clipboardPins ?? [];
+        if (pins.length === 0) return [];
         const ids = new Set(root.entries.map(entry => root.entryId(entry)));
         const texts = new Set(root.entries.map(entry => root.entryText(entry)));
         const query = (search ?? "").trim().toLowerCase();
-        return pins.filter(pin => pin.text && !ids.has(pin.id) && !texts.has(pin.text)
-            && (query === "" || pin.text.toLowerCase().includes(query)));
+        return pins.filter(pin => pin && pin.text && !ids.has(pin.id) && !texts.has(pin.text)
+            && (query === ""
+                || pin.text.toLowerCase().includes(query)
+                || String(pin.content ?? "").toLowerCase().includes(query)));
+    }
+
+    function addFavorite(label, content) {
+        const cleanContent = String(content ?? "").trim();
+        const cleanLabel = String(label ?? "").trim() || cleanContent.slice(0, 64);
+        if (!cleanContent) return false;
+        const pins = (Config.options.search.clipboardPins ?? []).slice();
+        const id = `fav_${Date.now()}`;
+        pins.unshift({ id: id, text: cleanLabel, content: cleanContent, favorite: true });
+        Config.options.search.clipboardPins = pins;
+        return true;
     }
 
     function removePin(pin) {

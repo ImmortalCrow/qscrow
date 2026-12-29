@@ -326,6 +326,14 @@ hl.window_rule({{ match = {{ class = "^qscrow-dropdown-term$" }}, size = {{ "(mo
 
 ACCENT_PICKER_START = "-- >>> qscrow accentPicker binds"
 ACCENT_PICKER_END = "-- <<< qscrow accentPicker binds"
+SAFE_CLOSE_START = "-- >>> qscrow safeClose binds"
+SAFE_CLOSE_END = "-- <<< qscrow safeClose binds"
+SAFE_CLOSE_BLOCK = f"""{SAFE_CLOSE_START}
+--##! Window
+if hl.unbind then hl.unbind("SUPER + Q") end
+hl.bind("SUPER + Q", hl.dsp.global("quickshell:safeCloseWindow"), {{ description = "Window: Safe Close (protects background apps)" }})
+{SAFE_CLOSE_END}
+"""
 _ACCENT_LETTERS = "abcdefghijklmnopqrstuvwxyz"
 _ACCENT_DIGITS = "0123456789"
 _ACCENT_BIND_LINES = "\n".join(
@@ -442,6 +450,23 @@ def set_accent_picker_binds(file_path, enabled):
     print(f"Accent picker binds {'enabled' if enabled else 'disabled'} -> {file_path}")
 
 
+def set_safe_close_binds(file_path, enabled):
+    try:
+        with open(file_path) as f:
+            lines = f.readlines()
+    except FileNotFoundError:
+        lines = []
+
+    new_lines = _strip_block(lines, SAFE_CLOSE_START, SAFE_CLOSE_END)
+    if new_lines and not new_lines[-1].endswith("\n"):
+        new_lines[-1] += "\n"
+    if enabled:
+        new_lines.append(SAFE_CLOSE_BLOCK)
+
+    write_atomic(file_path, "".join(new_lines))
+    print(f"Safe close binds {'enabled' if enabled else 'disabled'} -> {file_path}")
+
+
 def save_preset(anim_file, preset_name):
     content = ANIM_PRESETS.get(preset_name)
     if not content:
@@ -461,6 +486,7 @@ if __name__ == "__main__":
     p.add_argument("--window-switcher-binds", choices=["on", "off"])
     p.add_argument("--layer-rules", choices=["on", "off"])
     p.add_argument("--accent-picker-binds", choices=["on", "off"])
+    p.add_argument("--safe-close-binds", choices=["on", "off"])
     args = p.parse_args()
 
     if args.anim_preset:
@@ -475,6 +501,9 @@ if __name__ == "__main__":
     if args.accent_picker_binds:
         set_accent_picker_binds(os.path.expanduser(args.file), args.accent_picker_binds == "on")
 
+    if args.safe_close_binds:
+        set_safe_close_binds(os.path.expanduser(args.file), args.safe_close_binds == "on")
+
     raw_sets   = args.set or []
     reset_keys = args.reset or []
     set_pairs  = []
@@ -486,5 +515,5 @@ if __name__ == "__main__":
 
     if set_pairs or reset_keys:
         edit_lua(os.path.expanduser(args.file), set_pairs, reset_keys)
-    elif not args.anim_preset and not args.window_switcher_binds and not args.layer_rules and not args.accent_picker_binds:
+    elif not args.anim_preset and not args.window_switcher_binds and not args.layer_rules and not args.accent_picker_binds and not args.safe_close_binds:
         print("Error: specify --set, --reset, --anim-preset, --window-switcher-binds, --layer-rules, or --accent-picker-binds")

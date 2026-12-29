@@ -393,13 +393,21 @@ ContentPage {
                     uniform: true
                     ConfigSpinBox {
                         icon: "charger"
-                        text: Translation.tr("Full warning")
+                        text: Translation.tr("Charge limit / Full warning (101 = off)")
                         value: Config.options.battery.full
                         from: 0
                         to: 101
                         stepSize: 5
                         onValueChanged: {
                             Config.options.battery.full = value;
+                        }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "battery_saver"
+                        text: Translation.tr("Auto Power Saver on low battery")
+                        checked: Config.options.battery.autoPowerSaverOnLow
+                        onCheckedChanged: {
+                            Config.options.battery.autoPowerSaverOnLow = checked;
                         }
                     }
                 }

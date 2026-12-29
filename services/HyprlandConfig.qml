@@ -109,28 +109,31 @@ Singleton {
         return KeyboardLayouts.switchToLayout(code, availableCodes)
     }
 
-    // Single atomic invocation updating both windowSwitcher & accentPicker blocks so
-    // two startup processes never race writing shellOverrides/main.lua.
+    // Single atomic invocation updating windowSwitcher, accentPicker, and safeClose blocks so
+    // startup processes never race writing shellOverrides/main.lua.
     function applyAllOverrideBinds(shouldReload = false) {
         if (WM.compositor !== "hyprland" || !Config.ready) return
         const wsEnabled = Config.options?.windowSwitcher?.enable ?? true
         const apEnabled = Config.options?.accentPicker?.enable ?? false
+        const scEnabled = Config.options?.safeClose?.enable ?? false
         if (shouldReload) {
             Quickshell.execDetached([
                 "bash", "-c",
-                'python3 "$1" --file "$2" --window-switcher-binds "$3" --accent-picker-binds "$4" && hyprctl reload',
+                'python3 "$1" --file "$2" --window-switcher-binds "$3" --accent-picker-binds "$4" --safe-close-binds "$5" && hyprctl reload',
                 "qscrow-binds",
                 root.configuratorScriptPath,
                 root.shellOverridesPath,
                 wsEnabled ? "on" : "off",
-                apEnabled ? "on" : "off"
+                apEnabled ? "on" : "off",
+                scEnabled ? "on" : "off"
             ])
         } else {
             Quickshell.execDetached([
                 "python3", root.configuratorScriptPath,
                 "--file", root.shellOverridesPath,
                 "--window-switcher-binds", wsEnabled ? "on" : "off",
-                "--accent-picker-binds", apEnabled ? "on" : "off"
+                "--accent-picker-binds", apEnabled ? "on" : "off",
+                "--safe-close-binds", scEnabled ? "on" : "off"
             ])
         }
     }
@@ -172,6 +175,13 @@ Singleton {
         target: Config.options.windowSwitcher
         function onEnableChanged() {
             root.applyWindowSwitcherBinds()
+        }
+    }
+
+    Connections {
+        target: Config.options.safeClose
+        function onEnableChanged() {
+            root.applyAllOverrideBinds(true)
         }
     }
 

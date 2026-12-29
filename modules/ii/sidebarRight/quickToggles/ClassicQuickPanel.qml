@@ -52,5 +52,6 @@ AbstractQuickPanel {
         TilingLayoutToggle {}
         RainbowBordersToggle {}
         ScreensaverToggle {}
+        ScreenShaderToggle {}
     }
 }

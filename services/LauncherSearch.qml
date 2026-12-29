@@ -73,6 +73,7 @@ Singleton {
 
     readonly property bool emojiTabActive: root.tabbedSearchActive && root.activeCategory === "emojis"
     readonly property bool clipboardTabActive: root.tabbedSearchActive && root.activeCategory === "clipboard"
+    property string emojiSubMode: "emojis" // "emojis" | "glyphs"
     readonly property bool linksTabActive: root.tabbedSearchActive && root.activeCategory === "links"
     readonly property bool settingsTabActive: root.tabbedSearchActive && root.activeCategory === "settings"
 
@@ -924,21 +925,26 @@ Singleton {
             }));
             return tagCategory([...lostPins, ...clipboardResults.filter(result => result.pinned), ...clipboardResults.filter(result => !result.pinned)], "clipboard", true);
         } else if (root.hasPrefix(root.resultQuery, Config.options.search.prefix.emojis) || root.emojiTabActive) {
-            // Emojis
+            // Emojis & Unicode / Nerd Font Glyphs
             const searchString = root.hasPrefix(root.resultQuery, Config.options.search.prefix.emojis)
                 ? StringUtils.cleanPrefix(root.resultQuery, Config.options.search.prefix.emojis)
                 : root.resultQuery;
-            return tagCategory(Emojis.fuzzyQuery(searchString).map(entry => {
-                const emoji = entry.match(/^\s*(\S+)/)?.[1] || "";
+            const useGlyphs = root.emojiSubMode === "glyphs";
+            const sourceList = useGlyphs
+                ? Glyphs.fuzzyQuery(searchString)
+                : Emojis.fuzzyQuery(searchString);
+            return tagCategory(sourceList.map(entry => {
+                const glyph = entry.match(/^\s*(\S+)/)?.[1] || "";
                 return () => resultComp.createObject(null, {
                     rawValue: entry,
                     name: entry.replace(/^\s*\S+\s+/, ""),
-                    iconName: emoji,
+                    iconName: glyph,
                     iconType: LauncherSearchResult.IconType.Text,
+                    fontType: useGlyphs ? LauncherSearchResult.FontType.Monospace : LauncherSearchResult.FontType.Normal,
                     verb: Translation.tr("Copy"),
-                    type: Translation.tr("Emoji"),
+                    type: useGlyphs ? Translation.tr("Glyph") : Translation.tr("Emoji"),
                     execute: () => {
-                        Quickshell.clipboardText = entry.match(/^\s*(\S+)/)?.[1];
+                        Quickshell.clipboardText = glyph;
                     }
                 });
             }).filter(Boolean), "emojis", true);

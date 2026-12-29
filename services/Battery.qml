@@ -23,6 +23,8 @@ Singleton {
     property bool isCritical: available && (percentage <= Config.options.battery.critical / 100)
     property bool isSuspending: available && (percentage <= Config.options.battery.suspend / 100)
     property bool isFull: available && (percentage >= Config.options.battery.full / 100)
+    readonly property bool autoPowerSaverOnLow: Config.options?.battery?.autoPowerSaverOnLow ?? false
+    property bool _autoSwitchedPowerSaver: false
 
     property bool isLowAndNotCharging: isLow && !isCharging
     property bool isCriticalAndNotCharging: isCritical && !isCharging
@@ -74,6 +76,10 @@ Singleton {
         ])
 
         if (root.soundEnabled) Audio.playSystemSound("dialog-warning");
+        if (root.autoPowerSaverOnLow && WorkflowModes.currentMode === "default") {
+            root._autoSwitchedPowerSaver = true;
+            WorkflowModes.setMode("power_saver", false);
+        }
     }
 
     onIsCriticalAndNotChargingChanged: {
@@ -98,9 +104,17 @@ Singleton {
 
     onIsFullAndChargingChanged: {
         if (!root.available || !isFullAndCharging) return;
+        const pct = Math.round(root.percentage * 100);
+        ToastService.show(
+            Translation.tr("Battery Charge Limit (%1%)").arg(pct),
+            Translation.tr("Unplug charger to protect battery health"),
+            "battery_charging_full",
+            "info",
+            6000
+        );
         Quickshell.execDetached([
             "notify-send",
-            Translation.tr("Battery full"),
+            Translation.tr("Battery reached %1%").arg(pct),
             Translation.tr("Please unplug the charger"),
             "-a", "Shell",
             "--hint=int:transient:1",
@@ -110,7 +124,12 @@ Singleton {
     }
 
     onIsPluggedInChanged: {
-        if (!root.available || !root.soundEnabled) return;
+        if (!root.available) return;
+        if (isPluggedIn && root._autoSwitchedPowerSaver && WorkflowModes.currentMode === "power_saver") {
+            root._autoSwitchedPowerSaver = false;
+            WorkflowModes.setMode("default", false);
+        }
+        if (!root.soundEnabled) return;
         if (isPluggedIn) {
             Audio.playSystemSound("power-plug")
         } else {

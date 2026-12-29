@@ -1,39 +1,18 @@
 import QtQuick
-import Quickshell
-import Quickshell.Services.UPower
-import qs
 import qs.services
 import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
 
+/**
+ * Unified Power Profile & Desktop Workflow quick toggle.
+ * Cycles: Balanced -> Power Saver -> Focus -> Game Mode -> Presentation.
+ * Right-click resets immediately to Balanced.
+ */
 QuickToggleModel {
-    name: Translation.tr("Power Profile")
-    toggled: PowerProfiles.profile !== PowerProfile.Balanced
-    icon: switch(PowerProfiles.profile) {
-        case PowerProfile.PowerSaver: return "energy_savings_leaf"
-        case PowerProfile.Balanced: return "airwave"
-        case PowerProfile.Performance: return "local_fire_department"
-    }
-    statusText: switch(PowerProfiles.profile) {
-        case PowerProfile.PowerSaver: return "Power Saver"
-        case PowerProfile.Balanced: return "Balanced"
-        case PowerProfile.Performance: return "Performance"
-    }
-    
-    mainAction: () => {
-        if (PowerProfiles.hasPerformanceProfile) {
-            switch(PowerProfiles.profile) {
-                case PowerProfile.PowerSaver: PowerProfiles.profile = PowerProfile.Balanced
-                break;
-                case PowerProfile.Balanced: PowerProfiles.profile = PowerProfile.Performance
-                break;
-                case PowerProfile.Performance: PowerProfiles.profile = PowerProfile.PowerSaver
-                break;
-            }
-        } else {
-            PowerProfiles.profile = PowerProfiles.profile == PowerProfile.Balanced ? PowerProfile.PowerSaver : PowerProfile.Balanced
-        }
-    }
-    tooltipText: Translation.tr("Click to cycle through power profiles")
+    name: Translation.tr("Power & Mode")
+    toggled: WorkflowModes.isCustomMode
+    icon: WorkflowModes.activeSpec?.icon ?? "airwave"
+    statusText: WorkflowModes.activeSpec?.name ?? Translation.tr("Balanced")
+    mainAction: () => WorkflowModes.cycle()
+    altAction: () => WorkflowModes.setMode("default", false)
+    tooltipText: Translation.tr("Cycle Power & Workflow Mode (Balanced / Power Saver / Focus / Game Mode / Presentation · right-click resets)")
 }

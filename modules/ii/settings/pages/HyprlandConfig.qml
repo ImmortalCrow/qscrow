@@ -1320,6 +1320,72 @@ ContentPage {
             AutostartApps {}
         }
 
+        // Screen Shaders, Workflows & Safe Close
+        ContentSection {
+            icon: "palette"
+            shape: MaterialShape.Shape.Gem
+            title: Translation.tr("Screen Shaders, Workflows & Safe Close")
+            Layout.fillWidth: true
+
+            GroupedList {
+                ConfigComboBox {
+                    Layout.fillWidth: true
+                    buttonIcon: "palette"
+                    text: Translation.tr("Live Hyprland Screen Shader")
+                    fieldWidth: 200
+                    currentValue: ScreenShaders.activeId
+                    model: ScreenShaders.shaders.map(s => ({
+                        displayName: s.name,
+                        icon: s.icon,
+                        value: s.id
+                    }))
+                    onSelected: newValue => ScreenShaders.apply(newValue, false)
+                }
+                ConfigSwitch {
+                    buttonIcon: "shield"
+                    text: Translation.tr("Safe Close Guard (hide protected apps on Super+Q)")
+                    checked: Config.options.safeClose.enable
+                    onCheckedChanged: {
+                        if (checked === Config.options.safeClose.enable) return
+                        Config.options.safeClose.enable = checked
+                    }
+                }
+                ConfigTextArea {
+                    buttonIcon: "apps"
+                    text: Translation.tr("Protected app classes")
+                    description: Translation.tr("Comma-separated classes hidden to background instead of killed")
+                    placeholderText: "steam, vesktop, discord"
+                    fieldWidth: 200
+                    colBackground: Appearance.colors.colLayer2
+                    enabled: Config.options.safeClose.enable
+                    value: (Config.options.safeClose.protectedApps ?? []).join(", ")
+                    onValueChanged: {
+                        Config.options.safeClose.protectedApps = value
+                            .split(",")
+                            .map(s => s.trim())
+                            .filter(s => s.length > 0);
+                    }
+                }
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                Layout.topMargin: 8
+                spacing: 8
+
+                Repeater {
+                    model: WorkflowModes.modes
+                    delegate: RippleButtonWithIcon {
+                        required property var modelData
+                        materialIcon: modelData.icon
+                        mainText: modelData.name
+                        toggled: WorkflowModes.currentMode === modelData.id
+                        onClicked: WorkflowModes.setMode(modelData.id, false)
+                    }
+                }
+            }
+        }
+
         // Animations
         ContentSection {
             icon: "animation"

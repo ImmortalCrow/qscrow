@@ -309,7 +309,7 @@ Singleton {
             root.ready = true
             root._migrateLegacyMultiWidgets()
             // Strip removed/ghost toggle types (e.g. findMouse, dropShelf) that have no delegate and eat empty slots.
-            const validToggles = new Set(["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "winterSnow", "mouseClickRipple", "badApple", "shimejiCat", "airplaneMode", "touchpad", "kbdBacklight", "dropdownTerm", "tilingLayout", "rainbowBorders", "screensaver"]);
+            const validToggles = new Set(["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "winterSnow", "mouseClickRipple", "badApple", "shimejiCat", "airplaneMode", "touchpad", "kbdBacklight", "dropdownTerm", "tilingLayout", "rainbowBorders", "screensaver", "screenShader"]);
             const curToggles = Array.from(configOptionsJsonAdapter.sidebar.quickToggles.android.toggles ?? []);
             const cleanedToggles = curToggles.filter(t => t && validToggles.has(t.type));
             if (cleanedToggles.length !== curToggles.length) {
@@ -1020,6 +1020,7 @@ Singleton {
                 property int peripheralLow: 20
                 property int peripheralCritical: 5
                 property bool peripheralNotify: true
+                property bool autoPowerSaverOnLow: false
             }
 
             property JsonObject calendar: JsonObject {
@@ -1218,6 +1219,15 @@ Singleton {
 
             property JsonObject fontSwitcher: JsonObject {
                 property bool syncKitty: true
+            }
+
+            property JsonObject screenShader: JsonObject {
+                property string active: "off"
+            }
+
+            property JsonObject safeClose: JsonObject {
+                property bool enable: false
+                property list<string> protectedApps: ["steam", "vesktop", "discord"]
             }
 
             property JsonObject toasts: JsonObject {
