@@ -322,6 +322,15 @@ Variants {
                 onVisibleChanged: if (!visible) transitionEffect.time = 0.0
             }
 
+            // Kazahana-inspired Living Reactive Procedural Wallpaper (opt-in)
+            Loader {
+                anchors.fill: parent
+                active: String(Config.options?.background?.livingScene ?? "").length > 0
+                    && Config.options.background.livingScene !== "off"
+                    && !bgRoot.videoRevealed
+                sourceComponent: LivingWallpaperScene {}
+            }
+
             Loader {
                 id: blurLoader
                 // The blur is invisible while the centered wallpaper is active

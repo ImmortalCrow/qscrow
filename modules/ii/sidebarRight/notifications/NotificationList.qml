@@ -65,6 +65,29 @@ Item {
             onClicked: () => {
                 Notifications.silent = !Notifications.silent;
             }
+            altAction: () => {
+                TimedDnd.cycle();
+            }
+            StyledToolTip {
+                text: Translation.tr("Toggle Silent · Right-click for Timed DND (30m / 1h / 2h / 07:00)")
+            }
+        }
+        NotificationStatusButton {
+            Layout.fillWidth: false
+            buttonIcon: "timer"
+            buttonText: TimedDnd.timedActive ? TimedDnd.remainingText : ""
+            toggled: TimedDnd.timedActive
+            onClicked: () => {
+                TimedDnd.cycle();
+            }
+            altAction: () => {
+                TimedDnd.cancel();
+            }
+            StyledToolTip {
+                text: TimedDnd.timedActive
+                    ? Translation.tr("Timed DND (%1 left) · Click to cycle · Right-click to cancel").arg(TimedDnd.remainingText)
+                    : Translation.tr("Timed DND · Click to mute for 30m / 1h / 2h / until 07:00")
+            }
         }
         NotificationStatusButton {
             enabled: false

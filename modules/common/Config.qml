@@ -309,7 +309,7 @@ Singleton {
             root.ready = true
             root._migrateLegacyMultiWidgets()
             // Strip removed/ghost toggle types (e.g. findMouse, dropShelf) that have no delegate and eat empty slots.
-            const validToggles = new Set(["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "winterSnow", "mouseClickRipple", "badApple", "shimejiCat", "airplaneMode", "touchpad", "kbdBacklight", "dropdownTerm", "tilingLayout", "rainbowBorders", "screensaver", "screenShader"]);
+            const validToggles = new Set(["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "winterSnow", "livingScene", "mouseClickRipple", "badApple", "shimejiCat", "airplaneMode", "touchpad", "kbdBacklight", "dropdownTerm", "tilingLayout", "rainbowBorders", "screensaver", "screenShader"]);
             const curToggles = Array.from(configOptionsJsonAdapter.sidebar.quickToggles.android.toggles ?? []);
             const cleanedToggles = curToggles.filter(t => t && validToggles.has(t.type));
             if (cleanedToggles.length !== curToggles.length) {
@@ -363,6 +363,7 @@ Singleton {
             property JsonObject appearance: JsonObject {
                 property string uiBackground: "themed"
                 property bool extraBackgroundTint: true
+                property bool accentSplash: true
                 property int fakeScreenRounding: 2 // 0: None | 1: Always | 2: When not fullscreen
                 property list<string> matugenDisabled: []
                 property JsonObject solarTheme: JsonObject {
@@ -521,6 +522,7 @@ Singleton {
             property JsonObject background: JsonObject {
                 property string lockWall: ""
                 property string originalWallpaperPath: ""
+                property string livingScene: "" // "" | "garyu" | "nagisa" | "yoake" | "susuki"
                 property JsonObject slideshow: JsonObject {
                     property bool enable: false
                     property int intervalMinutes: 15
@@ -1245,6 +1247,10 @@ Singleton {
                 property int widthPercent: 42
             }
 
+            property JsonObject winter: JsonObject {
+                property string style: "snow" // snow | sakura | bubbles | fireflies | leaves
+            }
+
             property JsonObject toasts: JsonObject {
                 property bool enable: true
                 property string fullscreenPolicy: "important" // all | important | none
@@ -1505,6 +1511,8 @@ Singleton {
                 property list<string> excludedSites: ["quora.com", "facebook.com"]
                 property list<var> clipboardPins: []
                 property bool clipboardPreviewPopup: true
+                property bool clipboardPrivacyGuard: true
+                property list<string> clipboardNeverKeptApps: ["keepassxc", "bitwarden", "1password", "keepass", "enpass"]
                 property bool sloppy: false // Uses levenshtein distance based scoring instead of fuzzy sort. Very weird.
                 property JsonObject prefix: JsonObject {
                     property bool showDefaultActionsWithoutPrefix: true
@@ -1669,6 +1677,8 @@ Singleton {
                 property bool battery: false
                 property bool pomodoro: false
                 property string theme: "freedesktop"
+                property bool uiMicroSounds: false
+                property real uiMicroVolume: 0.45
             }
 
             property JsonObject time: JsonObject {

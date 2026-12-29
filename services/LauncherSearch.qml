@@ -875,6 +875,16 @@ Singleton {
                     const ctxDesc = root.clipboardContextAction(entry);
                     const actions = [pinAction];
                     if (ctxDesc) actions.push(resultComp.createObject(null, ctxDesc));
+                    if (Cliphist.entryIsImage(entry)) {
+                        actions.push(resultComp.createObject(null, {
+                            name: Translation.tr("Shrink to WebP"),
+                            iconName: "compress",
+                            iconType: LauncherSearchResult.IconType.Material,
+                            execute: () => {
+                                Cliphist.shrinkImageToWebp(entry);
+                            }
+                        }));
+                    }
                     if (mediaPath && Cliphist.entryIsVideo(entry)) {
                         const playPath = StringUtils.shellSingleQuoteEscape(mediaPath);
                         actions.push(resultComp.createObject(null, {

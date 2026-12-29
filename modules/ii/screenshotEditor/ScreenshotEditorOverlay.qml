@@ -215,9 +215,14 @@ PanelWindow {
             } else if (event.key === Qt.Key_BracketRight) {
                 ScreenshotEditor.brushSize = Math.min(32, ScreenshotEditor.brushSize + 1);
             } else if (!ctrl) {
-                const tools = { P: "pen", H: "highlighter", E: "eraser", L: "line", A: "arrow", R: "rect", O: "ellipse" };
-                const chosen = tools[String.fromCharCode(event.key).toUpperCase()];
-                if (chosen) ScreenshotEditor.tool = chosen;
+                const ch = String.fromCharCode(event.key).toUpperCase();
+                if (ch === "G") {
+                    ScreenshotEditor.prettyBackdrop = !ScreenshotEditor.prettyBackdrop;
+                } else {
+                    const tools = { P: "pen", H: "highlighter", E: "eraser", L: "line", A: "arrow", R: "rect", O: "ellipse", N: "step", S: "spotlight", M: "magnifier" };
+                    const chosen = tools[ch];
+                    if (chosen) ScreenshotEditor.tool = chosen;
+                }
             }
             event.accepted = true;
         }

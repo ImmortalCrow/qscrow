@@ -17,13 +17,16 @@ Toolbar {
     signal closeRequested()
 
     readonly property var tools: [
-        { icon: "edit", tool: "pen" },
-        { icon: "highlight", tool: "highlighter" },
-        { icon: "ink_eraser", tool: "eraser" },
-        { icon: "show_chart", tool: "line" },
-        { icon: "arrow_forward", tool: "arrow" },
-        { icon: "crop_square", tool: "rect" },
-        { icon: "circle", tool: "ellipse" }
+        { icon: "edit", tool: "pen", tip: Translation.tr("Pen (P)") },
+        { icon: "highlight", tool: "highlighter", tip: Translation.tr("Highlighter (H)") },
+        { icon: "ink_eraser", tool: "eraser", tip: Translation.tr("Eraser (E)") },
+        { icon: "show_chart", tool: "line", tip: Translation.tr("Line (L)") },
+        { icon: "arrow_forward", tool: "arrow", tip: Translation.tr("Arrow (A)") },
+        { icon: "crop_square", tool: "rect", tip: Translation.tr("Rectangle (R)") },
+        { icon: "circle", tool: "ellipse", tip: Translation.tr("Ellipse (O)") },
+        { icon: "looks_one", tool: "step", tip: Translation.tr("Step Number (N)") },
+        { icon: "highlight_alt", tool: "spotlight", tip: Translation.tr("Spotlight (S)") },
+        { icon: "zoom_in", tool: "magnifier", tip: Translation.tr("Magnifier Loupe (M)") }
     ]
 
     Repeater {
@@ -33,8 +36,15 @@ Toolbar {
             text: modelData.icon
             toggled: ScreenshotEditor.tool === modelData.tool
             onClicked: ScreenshotEditor.tool = modelData.tool
-            StyledToolTip { text: modelData.tool }
+            StyledToolTip { text: modelData.tip }
         }
+    }
+
+    IconToolbarButton {
+        text: "wallpaper"
+        toggled: ScreenshotEditor.prettyBackdrop
+        onClicked: ScreenshotEditor.prettyBackdrop = !ScreenshotEditor.prettyBackdrop
+        StyledToolTip { text: Translation.tr("Pretty Backdrop Frame (G)") }
     }
 
     Rectangle {

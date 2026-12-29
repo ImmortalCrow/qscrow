@@ -42,6 +42,7 @@ AbstractQuickPanel {
         EasyEffectsToggle {}
         CloudflareWarp {}
         WinterSnowToggle {}
+        LivingSceneToggle {}
         MouseClickRippleToggle {}
         BadAppleToggle {}
         ShimejiCatToggle {}

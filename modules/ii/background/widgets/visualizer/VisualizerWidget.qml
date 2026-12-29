@@ -24,9 +24,10 @@ AbstractBackgroundWidget {
     // and the others are shaders/<style>.frag.qsb
     readonly property string style: configEntry.style ?? "bars"
     readonly property bool isBlurred: style === "blurred"
+    readonly property bool isUneri: style === "uneri"
     readonly property bool shaderStyle: ["aurora", "ring", "dots", "mirror"].includes(style)
-    readonly property bool isRing: style === "ring"
-    readonly property bool useCoverColors: shaderStyle && (configEntry.colorSource ?? "theme") === "cover"
+    readonly property bool isRing: style === "ring" || style === "uneri"
+    readonly property bool useCoverColors: (shaderStyle || isUneri) && (configEntry.colorSource ?? "theme") === "cover"
     readonly property bool autoHide: configEntry.autoHide ?? false
     readonly property bool hasTiledWindow: {
         if (!root.autoHide) return false;
@@ -137,6 +138,12 @@ AbstractBackgroundWidget {
 
     Loader {
         anchors.fill: parent
+        active: root.isUneri && !root.hiddenByTiled
+        sourceComponent: UneriFluidRingVisualizer {}
+    }
+
+    Loader {
+        anchors.fill: parent
         active: root.shaderStyle && !root.hiddenByTiled
         sourceComponent: Item {
             // Ring: the cover is rendered into a texture so the shader gets it already cropped
@@ -189,6 +196,152 @@ AbstractBackgroundWidget {
     }
 
     // Caelestia-style wallpaper-blurred edge visualizer (part of the single Visualizer widget)
+    component UneriFluidRingVisualizer: Item {
+        id: uVis
+        anchors.fill: parent
+        readonly property real sens: root.configEntry.sensitivity ?? 1.0
+
+        Canvas {
+            id: uneriCanvas
+            anchors.fill: parent
+            property real phase: 0
+            property real bass: 0
+            property real mid: 0
+            property real treble: 0
+            property real energy: 0
+            property var bands: []
+            property var droplets: []
+
+            Connections {
+                target: GlobalStates
+                function onVisualizerPointsChanged() {
+                    const pts = GlobalStates.visualizerPoints ?? [];
+                    const n = pts.length;
+                    if (n === 0) return;
+                    let b = 0, m = 0, t = 0;
+                    const c1 = Math.max(1, Math.floor(n * 0.25));
+                    const c2 = Math.max(c1 + 1, Math.floor(n * 0.65));
+                    for (let i = 0; i < n; i++) {
+                        const v = Math.min(1, Math.max(0, ((pts[i] ?? 0) * uVis.sens) / 85.0));
+                        if (i < c1) b += v;
+                        else if (i < c2) m += v;
+                        else t += v;
+                    }
+                    b /= c1;
+                    m /= Math.max(1, c2 - c1);
+                    t /= Math.max(1, n - c2);
+
+                    const prevBass = uneriCanvas.bass;
+                    uneriCanvas.bass = uneriCanvas.bass * 0.55 + b * 0.45;
+                    uneriCanvas.mid = uneriCanvas.mid * 0.60 + m * 0.40;
+                    uneriCanvas.treble = uneriCanvas.treble * 0.55 + t * 0.45;
+                    uneriCanvas.energy = Math.max(uneriCanvas.bass, uneriCanvas.mid, uneriCanvas.treble);
+                    uneriCanvas.phase += 0.055 + uneriCanvas.energy * 0.08;
+
+                    // Spawn fluid droplets on punchy bass hits
+                    if (b - prevBass > 0.16 && b > 0.35 && uneriCanvas.droplets.length < 18) {
+                        const nextDrops = uneriCanvas.droplets.slice();
+                        for (let k = 0; k < 2; k++) {
+                            nextDrops.push({
+                                ang: Math.random() * Math.PI * 2,
+                                dist: 0,
+                                vel: 1.6 + b * 4.2,
+                                r: 3.5 + Math.random() * 5.5,
+                                life: 1.0
+                            });
+                        }
+                        uneriCanvas.droplets = nextDrops;
+                    }
+
+                    // Advance droplets (spring outward then pull back in)
+                    if (uneriCanvas.droplets.length > 0) {
+                        const alive = [];
+                        for (const d of uneriCanvas.droplets) {
+                            d.dist += d.vel;
+                            d.vel -= 0.18;
+                            d.life -= 0.032;
+                            if (d.life > 0 && d.dist > -6) alive.push(d);
+                        }
+                        uneriCanvas.droplets = alive;
+                    }
+
+                    if (uneriCanvas.energy > 0.015 || uneriCanvas.droplets.length > 0) {
+                        uneriCanvas.requestPaint();
+                    }
+                }
+            }
+
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                const w = width;
+                const h = height;
+                if (w <= 0 || h <= 0) return;
+                if (uneriCanvas.energy < 0.015 && uneriCanvas.droplets.length === 0) return;
+
+                const cx = w / 2;
+                const cy = h / 2;
+                const baseR = Math.min(w, h) * 0.34;
+                const col1 = root.visualizerColors[0] ?? Appearance.colors.colPrimary;
+                const col2 = root.visualizerColors[1] ?? Appearance.colors.colTertiary;
+
+                // Soft outer aura
+                const aura = ctx.createRadialGradient(cx, cy, baseR * 0.65, cx, cy, baseR * 1.38);
+                aura.addColorStop(0.0, "rgba(0,0,0,0)");
+                aura.addColorStop(0.6, Qt.rgba(col1.r, col1.g, col1.b, 0.22 * uneriCanvas.energy));
+                aura.addColorStop(1.0, "rgba(0,0,0,0)");
+                ctx.fillStyle = aura;
+                ctx.beginPath();
+                ctx.arc(cx, cy, baseR * 1.38, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Organic thick liquid oil ring: bass warps bottom, treble ripples top
+                const steps = 72;
+                ctx.beginPath();
+                for (let i = 0; i <= steps; i++) {
+                    const ang = (i / steps) * Math.PI * 2;
+                    const bottomWeight = Math.max(0, Math.sin(ang));
+                    const topWeight = Math.max(0, -Math.sin(ang));
+                    const swell =
+                        bottomWeight * uneriCanvas.bass * 34 * Math.cos(ang * 3 + uneriCanvas.phase)
+                        + topWeight * uneriCanvas.treble * 24 * Math.sin(ang * 6 - uneriCanvas.phase * 1.6)
+                        + uneriCanvas.mid * 14 * Math.sin(ang * 4 + uneriCanvas.phase * 1.1);
+                    const r = baseR + swell;
+                    const px = cx + Math.cos(ang) * r;
+                    const py = cy + Math.sin(ang) * r;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+
+                const ringGrad = ctx.createLinearGradient(0, 0, w, h);
+                ringGrad.addColorStop(0.0, Qt.rgba(col2.r, col2.g, col2.b, 0.94));
+                ringGrad.addColorStop(0.5, Qt.rgba(col1.r, col1.g, col1.b, 0.96));
+                ringGrad.addColorStop(1.0, Qt.rgba(col2.r, col2.g, col2.b, 0.94));
+                ctx.strokeStyle = ringGrad;
+                ctx.lineWidth = 10 + uneriCanvas.bass * 12;
+                ctx.lineJoin = "round";
+                ctx.stroke();
+
+                // Glossy inner specular rim
+                ctx.strokeStyle = Qt.rgba(1, 1, 1, 0.28 + uneriCanvas.energy * 0.25);
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                // Orbiting flung droplets
+                for (const d of uneriCanvas.droplets) {
+                    const dr = baseR + Math.max(0, d.dist);
+                    const dx = cx + Math.cos(d.ang) * dr;
+                    const dy = cy + Math.sin(d.ang) * dr;
+                    ctx.fillStyle = Qt.rgba(col2.r, col2.g, col2.b, Math.min(1, d.life * 0.92));
+                    ctx.beginPath();
+                    ctx.arc(dx, dy, d.r * d.life, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+    }
+
     component BlurredBarsVisualizer: Item {
         id: bVis
         anchors.fill: parent

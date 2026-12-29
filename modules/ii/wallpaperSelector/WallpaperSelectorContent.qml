@@ -501,9 +501,10 @@ MouseArea {
                             spacing: 4
                             Repeater {
                                 model: [
-                                    { mode: "grid",  icon: "grid_view",    tip: Translation.tr("Grid view") },
-                                    { mode: "hex",   icon: "hexagon",      tip: Translation.tr("Hexagonal view") },
-                                    { mode: "slice", icon: "view_carousel", tip: Translation.tr("Diagonal slice view") }
+                                    { mode: "grid",    icon: "grid_view",     tip: Translation.tr("Grid view") },
+                                    { mode: "hex",     icon: "hexagon",       tip: Translation.tr("Hexagonal view") },
+                                    { mode: "slice",   icon: "view_carousel", tip: Translation.tr("Diagonal slice view") },
+                                    { mode: "bubbles", icon: "bubble_chart",  tip: Translation.tr("Shabon soap bubbles view") }
                                 ]
                                 delegate: RippleButton {
                                     required property var modelData
@@ -569,6 +570,7 @@ MouseArea {
                                 const vm = Config.options.wallpaperSelector.viewMode ?? "grid";
                                 if (vm === "hex") return hexGridComponent;
                                 if (vm === "slice") return sliceGridComponent;
+                                if (vm === "bubbles") return bubbleGridComponent;
                                 return localGridComponent;
                             }
                             if (root.source === "moewalls") return moeWallsGridComponent;
@@ -588,6 +590,13 @@ MouseArea {
                     Component {
                         id: sliceGridComponent
                         SliceWallpaperView {
+                            onWallpaperSelected: path => root.selectWallpaperPath(path)
+                        }
+                    }
+
+                    Component {
+                        id: bubbleGridComponent
+                        BubbleWallpaperView {
                             onWallpaperSelected: path => root.selectWallpaperPath(path)
                         }
                     }

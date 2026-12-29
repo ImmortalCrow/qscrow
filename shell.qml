@@ -82,6 +82,8 @@ ShellRoot {
         void SidepadService.isOpen
         void DockControl.toggleVisible
         void SystemMaintenance.busy
+        void TimedDnd.timedActive
+        void SuikinAudio.enabled
     }
     
     PanelFamilyLoader {

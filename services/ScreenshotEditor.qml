@@ -41,6 +41,17 @@ Singleton {
     property string tool: Config.options.screenshotEditor.defaultTool
     property color color: Appearance.colors.colPrimary
     property real brushSize: Config.options.screenshotEditor.brushSize
+    property bool prettyBackdrop: false
+
+    function nextStepNumber() {
+        let maxN = 0;
+        for (const s of root.strokes) {
+            if (s && s.tool === "step" && (s.stepNumber ?? 0) > maxN) {
+                maxN = s.stepNumber;
+            }
+        }
+        return maxN + 1;
+    }
 
     // --- Export -----------------------------------------------------------
 
@@ -182,7 +193,8 @@ Singleton {
             width: width,
             points: points ?? [],
             start: start ?? null,
-            end: end ?? null
+            end: end ?? null,
+            stepNumber: tool === "step" ? root.nextStepNumber() : 0
         };
     }
 

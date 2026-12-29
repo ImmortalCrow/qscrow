@@ -143,6 +143,66 @@ Singleton {
         Config.options.search.clipboardPins = (Config.options.search.clipboardPins ?? []).filter(item => item.id !== pin.id);
     }
 
+    // Kazahana-inspired Clipboard Privacy Guard: purge entries copied from
+    // protected apps (e.g. password managers) automatically.
+    property string _lastPurgedId: ""
+    function _checkPrivacyGuard() {
+        if (!Config.ready || !(Config.options?.search?.clipboardPrivacyGuard ?? true)) return;
+        if (root.entries.length === 0) return;
+        const blocked = Config.options?.search?.clipboardNeverKeptApps ?? [];
+        if (blocked.length === 0) return;
+        const active = HyprlandData.activeWindow;
+        if (!active) return;
+        const haystack = `${active.class ?? ""} ${active.initialClass ?? ""}`.toLowerCase();
+        const matched = blocked.some(app => {
+            const tok = String(app ?? "").trim().toLowerCase();
+            return tok.length > 0 && haystack.includes(tok);
+        });
+        if (!matched) return;
+        const newest = root.entries[0];
+        const nid = root.entryId(newest);
+        if (nid && nid !== root._lastPurgedId) {
+            root._lastPurgedId = nid;
+            root.deleteEntry(newest);
+        }
+    }
+
+    onEntriesChanged: root._checkPrivacyGuard()
+
+    // Compress a clipboard image entry to WebP (<=1920px, q=82) and copy it back
+    function shrinkImageToWebp(entry) {
+        const id = root.entryId(entry);
+        if (!id || shrinkProc.running) return;
+        shrinkProc.command = ["bash", "-c",
+            'id="$1"; bin="$2"; tmp="/tmp/qscrow-clip-shrink.webp"; '
+            + 'if command -v magick >/dev/null 2>&1; then conv=magick; '
+            + 'elif command -v convert >/dev/null 2>&1; then conv=convert; '
+            + 'else echo "NO_MAGICK"; exit 127; fi; '
+            + '"$bin" decode "$id" | "$conv" - -strip -resize "1920x1920>" -quality 82 "webp:$tmp" && '
+            + 'wl-copy --type image/webp < "$tmp" && '
+            + 'stat -c%s "$tmp"; rm -f "$tmp"',
+            "_", id, root.cliphistBinary];
+        shrinkProc.running = true;
+    }
+
+    Process {
+        id: shrinkProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const out = text.trim();
+                if (out === "NO_MAGICK") {
+                    ToastService.show(Translation.tr("Clipboard Compress"), Translation.tr("Install ImageMagick (`magick`) to compress images"), "compress", "warning");
+                    return;
+                }
+                const bytes = parseInt(out, 10) || 0;
+                if (bytes > 0) {
+                    const kb = Math.max(1, Math.round(bytes / 1024));
+                    ToastService.show(Translation.tr("Shrunk to WebP"), Translation.tr("Copied compressed image (%1 KB)").arg(kb), "compress", "success", 2400);
+                }
+            }
+        }
+    }
+
     Process {
         id: pinContentProc
         property string pinId: ""

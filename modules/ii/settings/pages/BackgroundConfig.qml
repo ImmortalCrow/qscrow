@@ -1264,6 +1264,11 @@ ContentPage {
                             displayName: Translation.tr("Blurred"),
                             icon: "blur_on",
                             value: "blurred"
+                        },
+                        {
+                            displayName: Translation.tr("Uneri Fluid Ring"),
+                            icon: "water_drop",
+                            value: "uneri"
                         }
                     ]
                 }

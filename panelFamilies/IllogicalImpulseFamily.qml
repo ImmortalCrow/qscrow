@@ -63,6 +63,7 @@ Scope {
     PanelLoader { component: WindowInfoOverlay {} }
     PanelLoader { component: RemindersOverlay {} }
     PanelLoader { component: ScreensaverOverlay {} }
+    PanelLoader { component: AccentSplashOverlay {} }
     PanelLoader { component: StatusToasts {} }
     PanelLoader { component: ScreenRuler {} }
     PanelLoader { component: SessionScreen {} }

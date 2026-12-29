@@ -935,9 +935,9 @@ ContentPage {
                         onClicked: DropdownTerminal.toggle()
                     }
                     RippleButtonWithIcon {
-                        materialIcon: TilingLayout.isMaster ? "view_sidebar" : "dashboard"
-                        mainText: Translation.tr("Layout: %1").arg(TilingLayout.isMaster ? "Master" : "Dwindle")
-                        onClicked: TilingLayout.toggle()
+                        materialIcon: TilingLayout.activeSpec?.icon ?? "dashboard"
+                        mainText: Translation.tr("Layout: %1").arg(TilingLayout.activeSpec?.name ?? "Dwindle")
+                        onClicked: TilingLayout.cycle()
                     }
                     RippleButtonWithIcon {
                         materialIcon: "alarm"
@@ -951,9 +951,31 @@ ContentPage {
             }
 
             ContentSubsection {
-                title: Translation.tr("Clipboard Favorites / Pinned Snippets")
+                title: Translation.tr("Clipboard Favorites & Privacy Guard")
 
                 GroupedList {
+                    ConfigSwitch {
+                        buttonIcon: "shield"
+                        text: Translation.tr("Auto-purge copies from password managers")
+                        checked: Config.options.search.clipboardPrivacyGuard
+                        onCheckedChanged: { Config.options.search.clipboardPrivacyGuard = checked }
+                    }
+                    ConfigTextArea {
+                        buttonIcon: "visibility_off"
+                        text: Translation.tr("Never-kept app classes")
+                        description: Translation.tr("Comma-separated classes auto-purged from cliphist")
+                        placeholderText: "keepassxc, bitwarden, 1password"
+                        fieldWidth: 210
+                        colBackground: Appearance.colors.colLayer2
+                        enabled: Config.options.search.clipboardPrivacyGuard
+                        value: (Config.options.search.clipboardNeverKeptApps ?? []).join(", ")
+                        onValueChanged: {
+                            Config.options.search.clipboardNeverKeptApps = value
+                                .split(",")
+                                .map(s => s.trim())
+                                .filter(s => s.length > 0);
+                        }
+                    }
                     ConfigTextArea {
                         id: clipFavLabelField
                         buttonIcon: "label"

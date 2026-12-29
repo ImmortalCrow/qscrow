@@ -2091,6 +2091,65 @@ ContentPage {
                     }
                 }
             }
+
+            ContentSubsection {
+                title: Translation.tr("Kazahana Visuals (Living Scenes, Particles & Accent Splash)")
+
+                GroupedList {
+                    ConfigComboBox {
+                        Layout.fillWidth: true
+                        buttonIcon: "landscape"
+                        text: Translation.tr("Living reactive wallpaper scene")
+                        fieldWidth: 200
+                        currentValue: Config.options.background.livingScene
+                        model: [
+                            { displayName: Translation.tr("Off (Normal wallpaper)"), icon: "block",          value: "" },
+                            { displayName: Translation.tr("Garyu (Dragon & Embers)"),icon: "local_fire_department", value: "garyu" },
+                            { displayName: Translation.tr("Nagisa (Sand & Waves)"),  icon: "waves",          value: "nagisa" },
+                            { displayName: Translation.tr("Yoake (Misty Lake)"),     icon: "water",          value: "yoake" },
+                            { displayName: Translation.tr("Susuki (Silver Grass)"),  icon: "grass",          value: "susuki" }
+                        ]
+                        onSelected: newValue => { Config.options.background.livingScene = newValue }
+                    }
+                    ConfigComboBox {
+                        Layout.fillWidth: true
+                        buttonIcon: "ac_unit"
+                        text: Translation.tr("Ambient particle style (Winter Snow toggle)")
+                        fieldWidth: 200
+                        currentValue: Config.options.winter.style
+                        model: [
+                            { displayName: Translation.tr("Winter Snow"),        icon: "ac_unit",      value: "snow" },
+                            { displayName: Translation.tr("Kazahana Sakura"),    icon: "filter_vintage",value: "sakura" },
+                            { displayName: Translation.tr("Soap Bubbles"),       icon: "bubble_chart", value: "bubbles" },
+                            { displayName: Translation.tr("Fireflies"),          icon: "flare",        value: "fireflies" },
+                            { displayName: Translation.tr("Autumn Leaves"),      icon: "eco",          value: "leaves" }
+                        ]
+                        onSelected: newValue => { Config.options.winter.style = newValue }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "water_drop"
+                        text: Translation.tr("Shibuki accent-change liquid splash burst")
+                        checked: Config.options.appearance.accentSplash
+                        onCheckedChanged: { Config.options.appearance.accentSplash = checked }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    RippleButtonWithIcon {
+                        materialIcon: "water_drop"
+                        mainText: Translation.tr("Preview Accent Splash")
+                        onClicked: Quickshell.execDetached(["qs", "-c", "qscrow", "ipc", "call", "accentSplash", "trigger"])
+                    }
+                    RippleButtonWithIcon {
+                        materialIcon: "ac_unit"
+                        mainText: Persistent.states.winter.enable ? Translation.tr("Particles: ON") : Translation.tr("Particles: OFF")
+                        toggled: Persistent.states.winter.enable
+                        onClicked: Persistent.states.winter.enable = !Persistent.states.winter.enable
+                    }
+                }
+            }
         }
     }
 }

@@ -452,6 +452,29 @@ ContentPage {
                         }
                     }
                 }
+                ConfigRow {
+                    uniform: true
+                    ConfigSwitch {
+                        buttonIcon: "water_drop"
+                        text: Translation.tr("Suikin procedural UI water-drop sounds")
+                        checked: Config.options.sounds.uiMicroSounds
+                        onCheckedChanged: {
+                            Config.options.sounds.uiMicroSounds = checked;
+                        }
+                    }
+                    ConfigSpinBox {
+                        enabled: Config.options.sounds.uiMicroSounds
+                        icon: "volume_down"
+                        text: Translation.tr("UI sound volume (%)")
+                        value: Math.round((Config.options.sounds.uiMicroVolume ?? 0.45) * 100)
+                        from: 10
+                        to: 100
+                        stepSize: 5
+                        onValueChanged: {
+                            Config.options.sounds.uiMicroVolume = value / 100.0;
+                        }
+                    }
+                }
             }
         }
 

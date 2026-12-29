@@ -4,9 +4,10 @@ import qs.modules.common
 
 QuickToggleModel {
     name: Translation.tr("Layout")
-    toggled: TilingLayout.isMaster
-    icon: TilingLayout.isMaster ? "view_sidebar" : "dashboard"
-    statusText: TilingLayout.isMaster ? Translation.tr("Master") : Translation.tr("Dwindle")
-    mainAction: () => TilingLayout.toggle()
-    tooltipText: Translation.tr("Switch Hyprland tiling layout (Dwindle / Master)")
+    toggled: TilingLayout.isCustom
+    icon: TilingLayout.activeSpec?.icon ?? "dashboard"
+    statusText: TilingLayout.activeSpec?.name ?? Translation.tr("Dwindle")
+    mainAction: () => TilingLayout.cycle()
+    altAction: () => TilingLayout.setLayout("dwindle")
+    tooltipText: Translation.tr("Cycle Hyprland layout (Dwindle / Master / Scrolling / Monocle · right-click resets to Dwindle)")
 }

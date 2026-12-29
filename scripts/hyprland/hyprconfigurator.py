@@ -321,6 +321,7 @@ hl.layer_rule({{ match = {{ namespace = "quickshell:accentPicker" }}, blur = fal
 hl.layer_rule({{ match = {{ namespace = "quickshell:advancedPaste" }}, blur = false, no_anim = true }})
 hl.layer_rule({{ match = {{ namespace = "quickshell:windowSwitcher" }}, blur = false }})
 hl.layer_rule({{ match = {{ namespace = "quickshell:screensaver" }}, blur = false, no_anim = true }})
+hl.layer_rule({{ match = {{ namespace = "quickshell:accentSplash" }}, blur = false, no_anim = true }})
 hl.layer_rule({{ match = {{ namespace = "quickshell:reminders" }}, blur = false }})
 hl.window_rule({{ match = {{ class = "^qscrow-dropdown-term$" }}, float = true }})
 hl.window_rule({{ match = {{ class = "^qscrow-dropdown-term$" }}, center = true }})
