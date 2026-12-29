@@ -94,7 +94,7 @@ Item {
 
                 NavigationRail {
                     id: navRail
-                    anchors { left: parent.left; top: parent.top; bottom: parent.bottom; leftMargin: 20 }
+                    anchors { left: parent.left; top: parent.top; bottom: parent.bottom; leftMargin: navRail.expanded ? 20 : 0 }
                     spacing: 10
                     expanded: root.width > 900
 

@@ -103,14 +103,14 @@ Singleton {
             const wsName = String(win.workspace?.name ?? "");
             const wsId = win.workspace?.id;
             if (wsName.startsWith("special:")) {
-                const specialName = wsName.slice("special:".length);
-                Hyprland.dispatch(`togglespecialworkspace ${specialName}`);
+                const specialName = wsName.slice("special:".length).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+                Hyprland.dispatch(`hl.dsp.workspace.toggle_special("${specialName}")`);
             } else if (wsId !== undefined && wsId !== null && wsId > 0) {
                 WM.switchWorkspace(wsId);
             }
             if (addr) {
-                Hyprland.dispatch(`focuswindow address:${addr}`);
-                Hyprland.dispatch(`bringactivetotop`);
+                Hyprland.dispatch(`hl.dsp.focus({ window = "address:${addr}" })`);
+                Hyprland.dispatch(`hl.dsp.window.bring_to_top({})`);
             }
             return true;
         }

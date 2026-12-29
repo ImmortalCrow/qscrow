@@ -233,45 +233,33 @@ Item {
         Component {
             id: perfM3
             UtilButton {
-                iconText: switch(PowerProfiles.profile) {
-                    case PowerProfile.PowerSaver: return "energy_savings_leaf"
-                    case PowerProfile.Balanced: return "airwave"
-                    case PowerProfile.Performance: return "local_fire_department"
-                }
-                onClicked: (e) => {
-                    if (PowerProfiles.hasPerformanceProfile) {
-                        switch(PowerProfiles.profile) {
-                            case PowerProfile.PowerSaver: PowerProfiles.profile = PowerProfile.Balanced; break;
-                            case PowerProfile.Balanced: PowerProfiles.profile = PowerProfile.Performance; break;
-                            case PowerProfile.Performance: PowerProfiles.profile = PowerProfile.PowerSaver; break;
-                        }
-                    } else {
-                        PowerProfiles.profile = PowerProfiles.profile == PowerProfile.Balanced ? PowerProfile.PowerSaver : PowerProfile.Balanced
+                iconText: {
+                    if (WorkflowModes.isCustomMode) return WorkflowModes.activeSpec.icon
+                    switch(PowerProfiles.profile) {
+                        case PowerProfile.PowerSaver: return "energy_savings_leaf"
+                        case PowerProfile.Balanced: return "airwave"
+                        case PowerProfile.Performance: return "local_fire_department"
                     }
+                    return "airwave"
                 }
+                onClicked: (e) => WorkflowModes.cycle()
             }
         }
         Component {
             id: legacyPerf
             CircleUtilButton {
-                onClicked: (e) => {
-                    if (PowerProfiles.hasPerformanceProfile) {
-                        switch(PowerProfiles.profile) {
-                            case PowerProfile.PowerSaver: PowerProfiles.profile = PowerProfile.Balanced; break;
-                            case PowerProfile.Balanced: PowerProfiles.profile = PowerProfile.Performance; break;
-                            case PowerProfile.Performance: PowerProfiles.profile = PowerProfile.PowerSaver; break;
-                        }
-                    } else {
-                        PowerProfiles.profile = PowerProfiles.profile == PowerProfile.Balanced ? PowerProfile.PowerSaver : PowerProfile.Balanced
-                    }
-                }
+                onClicked: (e) => WorkflowModes.cycle()
                 MaterialSymbol {
                     horizontalAlignment: Qt.AlignHCenter
                     fill: 0
-                    text: switch(PowerProfiles.profile) {
-                        case PowerProfile.PowerSaver: return "energy_savings_leaf"
-                        case PowerProfile.Balanced: return "airwave"
-                        case PowerProfile.Performance: return "local_fire_department"
+                    text: {
+                        if (WorkflowModes.isCustomMode) return WorkflowModes.activeSpec.icon
+                        switch(PowerProfiles.profile) {
+                            case PowerProfile.PowerSaver: return "energy_savings_leaf"
+                            case PowerProfile.Balanced: return "airwave"
+                            case PowerProfile.Performance: return "local_fire_department"
+                        }
+                        return "airwave"
                     }
                     iconSize: Appearance.font.pixelSize.large
                     color: root.contentColor

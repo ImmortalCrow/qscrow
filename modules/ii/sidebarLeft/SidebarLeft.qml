@@ -114,18 +114,20 @@ Scope { // Scope
     }
 
     onDetachChanged: {
-        if (!root.loaded) return;
+        if (!root.loaded || !sidebarContent) return;
         if (root.detach) {
-            GlobalFocusGrab.removeDismissable(sidebarLoader.item) // Remove sidebar from the focus grab system
+            if (sidebarLoader.item) GlobalFocusGrab.removeDismissable(sidebarLoader.item) // Remove sidebar from the focus grab system
             sidebarContent.parent = null; // Detach content from sidebar
             sidebarLoader.active = false; // Unload sidebar
             detachedSidebarLoader.active = true; // Load detached window
-            detachedSidebarLoader.item.contentParent.children = [sidebarContent];
+            if (detachedSidebarLoader.item?.contentParent)
+                detachedSidebarLoader.item.contentParent.children = [sidebarContent];
         } else {
             sidebarContent.parent = null; // Detach content from window
             detachedSidebarLoader.active = false; // Unload detached window
             sidebarLoader.active = true; // Load sidebar
-            sidebarLoader.item.contentParent.children = [sidebarContent];
+            if (sidebarLoader.item?.contentParent)
+                sidebarLoader.item.contentParent.children = [sidebarContent];
         }
     }
 

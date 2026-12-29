@@ -61,7 +61,7 @@ Singleton {
                     if (!win.floating) {
                         parts.push(`hl.dispatch(hl.dsp.window.float({ window = "address:${addr}" }))`);
                     }
-                    parts.push(`hl.dispatch(hl.dsp.window.resize({ exact = true, x = ${targetW}, y = ${targetH} }))`);
+                    parts.push(`hl.dispatch(hl.dsp.window.resize({ x = ${targetW}, y = ${targetH}, relative = false }))`);
                     parts.push(`hl.dispatch(hl.dsp.window.center({}))`);
                     parts.push(`hl.dispatch(hl.dsp.window.pin({ window = "address:${addr}" }))`);
                     parts.push(`hl.dispatch(hl.dsp.window.bring_to_top({}))`);

@@ -38,17 +38,21 @@ DashboardCard {
 
         Item { Layout.fillWidth: true }
 
+        readonly property var accentList: ColorSchemes.accentOptions()
+
         Repeater {
-            model: ColorSchemes.accentOptions()
+            model: accentRow.accentList.length
 
             delegate: DashboardSwatchDot {
-                required property var modelData
+                required property int index
+                readonly property var entry: accentRow.accentList[index] ?? null
 
-                swatchColor: modelData.color
-                selected: ColorSchemes.currentAccent(accentRow.slot) === modelData.value
+                swatchColor: entry ? entry.color : "transparent"
+                selected: entry ? (ColorSchemes.currentAccent(accentRow.slot) === entry.value) : false
                 ringColor: Appearance.colors.colOnLayer1
                 onClicked: {
-                    const value = modelData.value;
+                    if (!entry) return;
+                    const value = entry.value;
                     Qt.callLater(() => ColorSchemes.setAccent(accentRow.slot, value, false));
                 }
             }
@@ -228,15 +232,15 @@ DashboardCard {
                                     spacing: 5
 
                                     Repeater {
-                                        model: tile.dots
+                                        model: 3
 
                                         delegate: Rectangle {
-                                            required property var modelData
-
-                                            width: (parent.width - 5 * (tile.dots.length - 1)) / Math.max(1, tile.dots.length)
+                                            required property int index
+                                            visible: index < tile.dots.length
+                                            width: (parent.width - 5 * Math.max(0, tile.dots.length - 1)) / Math.max(1, tile.dots.length)
                                             height: parent.height
                                             radius: 11
-                                            color: modelData
+                                            color: tile.dots[index] ?? "transparent"
                                         }
                                     }
                                 }

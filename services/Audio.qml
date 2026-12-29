@@ -564,7 +564,7 @@ Singleton {
         }
     }
     Timer {
-        interval: 1000
+        interval: 15000
         repeat: true
         running: true
         onTriggered: root.bindDefaultNodes()

@@ -72,8 +72,8 @@ Singleton {
             parts.push(`hl.dispatch(hl.dsp.window.float({ window = "address:${match.address}" }))`);
         }
         parts.push(`hl.dispatch(hl.dsp.focus({ window = "address:${match.address}" }))`);
-        parts.push(`hl.dispatch(hl.dsp.window.resize({ exact = true, x = ${w}, y = ${h} }))`);
-        parts.push(`hl.dispatch(hl.dsp.window.move({ exact = true, x = ${x}, y = ${y}, window = "address:${match.address}" }))`);
+        parts.push(`hl.dispatch(hl.dsp.window.resize({ x = ${w}, y = ${h}, relative = false }))`);
+        parts.push(`hl.dispatch(hl.dsp.window.move({ x = ${x}, y = ${y}, relative = false, window = "address:${match.address}" }))`);
         parts.push(`hl.dispatch(hl.dsp.window.bring_to_top({}))`);
 
         Quickshell.execDetached(["hyprctl", "eval", parts.join("; ")]);

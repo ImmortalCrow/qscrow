@@ -124,13 +124,23 @@ NestableObject {
     function applyMonitor(m) {
         if (!m.name) return
 
-        const base = `${m.name},${m.currentMode},${m.x}x${m.y},${m.scale}`
-        applyProc.command = ["hyprctl", "keyword", "monitor",
-            m.disabled
-                ? `${m.name},disable`
-                : (m.transform && m.transform !== 0)
-                    ? `${base},transform,${m.transform}`
-                    : base]
+        const esc = s => String(s ?? "").replace(/\\/g, "\\\\").replace(/"/g, '\\"')
+        let lua
+        if (m.disabled) {
+            lua = `hl.monitor({ output = "${esc(m.name)}", disabled = true })`
+        } else {
+            const parts = [
+                `output = "${esc(m.name)}"`,
+                `mode = "${esc(m.currentMode)}"`,
+                `position = "${m.x}x${m.y}"`,
+                `scale = ${Number(m.scale) || 1}`
+            ]
+            if (m.transform && m.transform !== 0) {
+                parts.push(`transform = ${Number(m.transform)}`)
+            }
+            lua = `hl.monitor({ ${parts.join(", ")} })`
+        }
+        applyProc.command = ["hyprctl", "eval", lua]
         applyProc.running = true
     }
 

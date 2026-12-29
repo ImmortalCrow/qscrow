@@ -70,52 +70,63 @@ DashboardCard {
 
         Item { Layout.fillHeight: true }
 
-        RowLayout {
+        Flickable {
             Layout.fillWidth: true
-            spacing: 8
+            Layout.preferredHeight: Math.min(54, optionsRow.implicitHeight)
+            contentWidth: optionsRow.implicitWidth
+            contentHeight: optionsRow.implicitHeight
+            clip: true
+            flickableDirection: Flickable.HorizontalFlick
+            boundsBehavior: Flickable.StopAtBounds
 
-            Repeater {
-                model: root.control?.options ?? []
+            RowLayout {
+                id: optionsRow
+                width: Math.max(parent.width, implicitWidth)
+                spacing: 8
 
-                delegate: RippleButton {
-                    id: option
-                    required property var modelData
+                Repeater {
+                    model: root.control?.options ?? []
 
-                    readonly property bool selected: root.currentValue === modelData.value
+                    delegate: RippleButton {
+                        id: option
+                        required property var modelData
 
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: implicitWidth
-                    implicitHeight: 44
-                    horizontalPadding: 20
-                    buttonRadius: 22
-                    colBackground: selected ? Appearance.colors.colTertiary : Qt.rgba(1, 1, 1, 0.12)
-                    colBackgroundHover: selected ? Appearance.colors.colTertiary : Qt.rgba(1, 1, 1, 0.22)
-                    colRipple: Qt.rgba(1, 1, 1, 0.3)
-                    downAction: () => {
-                        const value = modelData.value;
-                        Qt.callLater(() => root.control.set(value));
-                    }
+                        readonly property bool selected: root.currentValue === modelData.value
 
-                    contentItem: Item {
-                        implicitWidth: optionRow.implicitWidth
-                        implicitHeight: optionRow.implicitHeight
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: implicitWidth
+                        implicitHeight: 42
+                        horizontalPadding: 14
+                        buttonRadius: 21
+                        colBackground: selected ? Appearance.colors.colTertiary : Qt.rgba(1, 1, 1, 0.12)
+                        colBackgroundHover: selected ? Appearance.colors.colTertiary : Qt.rgba(1, 1, 1, 0.22)
+                        colRipple: Qt.rgba(1, 1, 1, 0.3)
+                        downAction: () => {
+                            const value = modelData.value;
+                            Qt.callLater(() => root.control.set(value));
+                        }
 
-                        RowLayout {
-                            id: optionRow
-                            anchors.centerIn: parent
-                            spacing: 6
+                        contentItem: Item {
+                            implicitWidth: optionRow.implicitWidth
+                            implicitHeight: optionRow.implicitHeight
 
-                            MaterialSymbol {
-                                text: option.modelData.icon ?? ""
-                                iconSize: 18
-                                fill: option.selected ? 1 : 0
-                                color: option.selected ? Appearance.colors.colOnTertiary : Appearance.colors.colOnTertiaryContainer
-                            }
-                            StyledText {
-                                text: option.modelData.displayName
-                                font.pixelSize: Appearance.font.pixelSize.small
-                                font.weight: Font.Medium
-                                color: option.selected ? Appearance.colors.colOnTertiary : Appearance.colors.colOnTertiaryContainer
+                            RowLayout {
+                                id: optionRow
+                                anchors.centerIn: parent
+                                spacing: 6
+
+                                MaterialSymbol {
+                                    text: option.modelData.icon ?? ""
+                                    iconSize: 18
+                                    fill: option.selected ? 1 : 0
+                                    color: option.selected ? Appearance.colors.colOnTertiary : Appearance.colors.colOnTertiaryContainer
+                                }
+                                StyledText {
+                                    text: option.modelData.displayName
+                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.weight: Font.Medium
+                                    color: option.selected ? Appearance.colors.colOnTertiary : Appearance.colors.colOnTertiaryContainer
+                                }
                             }
                         }
                     }

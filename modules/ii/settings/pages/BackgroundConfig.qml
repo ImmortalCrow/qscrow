@@ -249,16 +249,74 @@ ContentPage {
                     }
                 }
 
+                ConfigSwitch {
+                    buttonIcon: "slideshow"
+                    text: Translation.tr("Automated wallpaper slideshow")
+                    checked: Config.options.background.slideshow.enable
+                    onCheckedChanged: { Config.options.background.slideshow.enable = checked; }
+                }
                 ConfigSpinBox {
-                    icon: "timer"
-                    text: Translation.tr("Wallpaper change interval (min)")
-                    value: Config.options.wallpaperSelector.changeInterval / 60000
-                    from: 0
-                    to: 1440
+                    icon: "schedule"
+                    text: Translation.tr("Slideshow interval (minutes)")
+                    enabled: Config.options.background.slideshow.enable
+                    value: Config.options.background.slideshow.intervalMinutes
+                    from: 1
+                    to: 180
                     stepSize: 5
-                    onValueChanged: {
-                        Config.options.wallpaperSelector.changeInterval = value * 60000;
+                    onValueChanged: { Config.options.background.slideshow.intervalMinutes = value; }
+                }
+                ConfigRow {
+                    uniform: true
+                    ConfigSwitch {
+                        buttonIcon: "shuffle"
+                        text: Translation.tr("Shuffle order")
+                        enabled: Config.options.background.slideshow.enable
+                        checked: Config.options.background.slideshow.shuffle
+                        onCheckedChanged: { Config.options.background.slideshow.shuffle = checked; }
                     }
+                    ConfigSwitch {
+                        buttonIcon: "fullscreen"
+                        text: Translation.tr("Pause on fullscreen")
+                        enabled: Config.options.background.slideshow.enable
+                        checked: Config.options.background.slideshow.pauseOnFullscreen
+                        onCheckedChanged: { Config.options.background.slideshow.pauseOnFullscreen = checked; }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "battery_saver"
+                        text: Translation.tr("Pause on battery")
+                        enabled: Config.options.background.slideshow.enable
+                        checked: Config.options.background.slideshow.pauseOnBattery
+                        onCheckedChanged: { Config.options.background.slideshow.pauseOnBattery = checked; }
+                    }
+                }
+                ConfigComboBox {
+                    Layout.fillWidth: true
+                    buttonIcon: "landscape"
+                    text: Translation.tr("Living atmosphere overlay")
+                    fieldWidth: 200
+                    currentValue: Config.options.background.livingScene
+                    model: [
+                        { displayName: Translation.tr("Off (Wallpaper only)"),     icon: "block",                 value: "" },
+                        { displayName: Translation.tr("Garyu (Embers)"),           icon: "local_fire_department", value: "garyu" },
+                        { displayName: Translation.tr("Nagisa (Shoreline Waves)"), icon: "waves",                 value: "nagisa" },
+                        { displayName: Translation.tr("Yoake (Drifting Mist)"),    icon: "water",                 value: "yoake" },
+                        { displayName: Translation.tr("Susuki (Silver Grass)"),    icon: "grass",                 value: "susuki" }
+                    ]
+                    onSelected: newValue => { Config.options.background.livingScene = newValue }
+                }
+                ConfigSwitch {
+                    buttonIcon: "folder"
+                    text: Translation.tr("Show ~/Desktop icons on wallpaper")
+                    checked: Config.options.background.desktopIcons.enable
+                    onCheckedChanged: { Config.options.background.desktopIcons.enable = checked; }
+                }
+                ConfigSpinBox {
+                    icon: "photo_size_select_large"
+                    text: Translation.tr("Desktop icon size (px)")
+                    enabled: Config.options.background.desktopIcons.enable
+                    value: Config.options.background.desktopIcons.iconSize
+                    from: 36; to: 84; stepSize: 4
+                    onValueChanged: { Config.options.background.desktopIcons.iconSize = value; }
                 }
 
                 ConfigComboBox {

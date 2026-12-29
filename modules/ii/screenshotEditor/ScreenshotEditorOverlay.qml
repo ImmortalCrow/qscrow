@@ -203,7 +203,7 @@ PanelWindow {
                 } else if (ScreenshotEditor.dirty) root.confirmDiscard = true;
                 else ScreenshotEditor.close();
             } else if (ctrl && event.key === Qt.Key_Z) {
-                event.shiftModifier ? ScreenshotEditor.redo() : ScreenshotEditor.undo();
+                ((event.modifiers & Qt.ShiftModifier) !== 0) ? ScreenshotEditor.redo() : ScreenshotEditor.undo();
             } else if (ctrl && event.key === Qt.Key_Y) {
                 ScreenshotEditor.redo();
             } else if (ctrl && event.key === Qt.Key_C) {

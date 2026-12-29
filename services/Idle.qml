@@ -1,6 +1,7 @@
 pragma Singleton
 import qs
 import qs.modules.common
+import qs.modules.common.functions
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -89,7 +90,8 @@ Singleton {
         respectInhibitors: true
         onIsIdleChanged: {
             if (WM.compositor === "hyprland") {
-                Quickshell.execDetached(["hyprctl", "dispatch", "dpms", isIdle ? "off" : "on"]);
+                const action = isIdle ? "disable" : "enable";
+                Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.dpms({ action = "${action}" })`]);
             }
         }
     }

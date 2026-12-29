@@ -98,6 +98,10 @@ Variants {
             || GlobalStates.settingsOpen
             || GlobalStates.sessionOpen
             || GlobalStates.wallpaperSelectorOpen
+            || GlobalStates.remindersOpen
+            || GlobalStates.windowInfoOpen
+            || GlobalStates.screensaverOpen
+            || ScreenshotEditor.open
         readonly property bool wantsDesktopKeyboardFocus: GlobalStates.desktopWidgetKeyboardFocus
             && !bgRoot.overlayTakesKeyboard
         property bool desktopKeyboardFocusActive: false
@@ -221,6 +225,7 @@ Variants {
             id: wallpaperChangeTimer
             interval: Config.options.wallpaperSelector.changeInterval
             running: Config.options.wallpaperSelector.changeInterval > 0
+                && !(Config.options?.background?.slideshow?.enable ?? false)
             repeat: true
             onTriggered: {
                 if (Wallpapers.folderModel.count > 0) {
@@ -322,15 +327,6 @@ Variants {
                 onVisibleChanged: if (!visible) transitionEffect.time = 0.0
             }
 
-            // Kazahana-inspired Living Reactive Procedural Wallpaper (opt-in)
-            Loader {
-                anchors.fill: parent
-                active: String(Config.options?.background?.livingScene ?? "").length > 0
-                    && Config.options.background.livingScene !== "off"
-                    && !bgRoot.videoRevealed
-                sourceComponent: LivingWallpaperScene {}
-            }
-
             Loader {
                 id: blurLoader
                 // The blur is invisible while the centered wallpaper is active
@@ -400,6 +396,15 @@ Variants {
                         }
                     }
                 }
+            }
+
+            /* Living Reactive Translucent Wallpaper Atmosphere (above blur so blur doesn't hide it) */
+            Loader {
+                anchors.fill: parent
+                active: String(Config.options?.background?.livingScene ?? "").length > 0
+                    && Config.options.background.livingScene !== "off"
+                    && !bgRoot.videoRevealed
+                sourceComponent: LivingWallpaperScene {}
             }
 
             /* Multiple wallpapers */

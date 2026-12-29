@@ -97,7 +97,7 @@ Item {
                 ctx.fillRect(0, h * 0.74, w, h * 0.26);
 
                 for (const pt of particles) {
-                    const px = ((pt.x + Math.sin(t * 0.55 + pt.p) * 0.035) % 1 + 1) * w;
+                    const px = ((((pt.x + Math.sin(t * 0.55 + pt.p) * 0.035) % 1) + 1) % 1) * w;
                     const py = ((1.0 - ((pt.y + t * 0.038 * pt.s) % 1.0)) * h);
                     const fadeTop = Math.min(1.0, py / (h * 0.35));
                     const glow = (0.35 + 0.65 * Math.abs(Math.sin(t * 2.0 + pt.p))) * fadeTop;
@@ -181,7 +181,7 @@ Item {
                     ctx.stroke();
                 }
                 for (const pt of particles) {
-                    const px = ((pt.x + t * 0.014 * pt.s + Math.sin(t * 0.6 + pt.p) * 0.03) % 1 + 1) * w;
+                    const px = ((((pt.x + t * 0.014 * pt.s + Math.sin(t * 0.6 + pt.p) * 0.03) % 1) + 1) % 1) * w;
                     const py = h * (0.35 + pt.y * 0.60);
                     const pulse = 0.25 + 0.75 * Math.abs(Math.sin(t * 2.0 + pt.p));
                     const c = root.darkMode ? ter : pri;

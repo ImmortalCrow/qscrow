@@ -139,7 +139,7 @@ Singleton {
     }
 
     function applyWindowSwitcherBinds() {
-        root.applyAllOverrideBinds(false)
+        root.applyAllOverrideBinds(true)
     }
 
     function applyAccentPickerBinds(shouldReload = false) {

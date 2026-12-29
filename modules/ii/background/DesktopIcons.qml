@@ -134,7 +134,7 @@ Item {
                         onDoubleClicked: mouse => {
                             if (mouse.button !== Qt.LeftButton) return;
                             if (tile.isDesktopFile) {
-                                Quickshell.execDetached(["gtk-launch", tile.fileName]);
+                                Quickshell.execDetached(["bash", "-c", 'gio launch "$1" 2>/dev/null || gtk-launch "$2"', "_", tile.filePath, tile.fileName]);
                             } else {
                                 Qt.openUrlExternally(`file://${tile.filePath}`);
                             }

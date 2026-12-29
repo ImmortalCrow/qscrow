@@ -217,29 +217,39 @@ AbstractBackgroundWidget {
                 function onVisualizerPointsChanged() {
                     const pts = GlobalStates.visualizerPoints ?? [];
                     const n = pts.length;
-                    if (n === 0) return;
                     let b = 0, m = 0, t = 0;
-                    const c1 = Math.max(1, Math.floor(n * 0.25));
-                    const c2 = Math.max(c1 + 1, Math.floor(n * 0.65));
-                    for (let i = 0; i < n; i++) {
-                        const v = Math.min(1, Math.max(0, ((pts[i] ?? 0) * uVis.sens) / 85.0));
-                        if (i < c1) b += v;
-                        else if (i < c2) m += v;
-                        else t += v;
+                    if (n > 0) {
+                        const c1 = Math.max(1, Math.floor(n * 0.25));
+                        const c2 = Math.max(c1 + 1, Math.floor(n * 0.65));
+                        for (let i = 0; i < n; i++) {
+                            const v = Math.min(1, Math.max(0, ((pts[i] ?? 0) * uVis.sens) / 85.0));
+                            if (i < c1) b += v;
+                            else if (i < c2) m += v;
+                            else t += v;
+                        }
+                        b /= c1;
+                        m /= Math.max(1, c2 - c1);
+                        t /= Math.max(1, n - c2);
                     }
-                    b /= c1;
-                    m /= Math.max(1, c2 - c1);
-                    t /= Math.max(1, n - c2);
 
                     const prevBass = uneriCanvas.bass;
                     uneriCanvas.bass = uneriCanvas.bass * 0.55 + b * 0.45;
                     uneriCanvas.mid = uneriCanvas.mid * 0.60 + m * 0.40;
                     uneriCanvas.treble = uneriCanvas.treble * 0.55 + t * 0.45;
                     uneriCanvas.energy = Math.max(uneriCanvas.bass, uneriCanvas.mid, uneriCanvas.treble);
+                    if (n === 0 && uneriCanvas.energy < 0.02) {
+                        uneriCanvas.bass = 0;
+                        uneriCanvas.mid = 0;
+                        uneriCanvas.treble = 0;
+                        uneriCanvas.energy = 0;
+                        uneriCanvas.droplets = [];
+                        uneriCanvas.requestPaint();
+                        return;
+                    }
                     uneriCanvas.phase += 0.055 + uneriCanvas.energy * 0.08;
 
                     // Spawn fluid droplets on punchy bass hits
-                    if (b - prevBass > 0.16 && b > 0.35 && uneriCanvas.droplets.length < 18) {
+                    if (n > 0 && b - prevBass > 0.16 && b > 0.35 && uneriCanvas.droplets.length < 18) {
                         const nextDrops = uneriCanvas.droplets.slice();
                         for (let k = 0; k < 2; k++) {
                             nextDrops.push({
@@ -265,9 +275,35 @@ AbstractBackgroundWidget {
                         uneriCanvas.droplets = alive;
                     }
 
-                    if (uneriCanvas.energy > 0.015 || uneriCanvas.droplets.length > 0) {
-                        uneriCanvas.requestPaint();
+                    uneriCanvas.requestPaint();
+                }
+            }
+
+            Timer {
+                interval: 40
+                repeat: true
+                running: (GlobalStates.visualizerPoints ?? []).length === 0
+                    && (uneriCanvas.energy > 0.015 || uneriCanvas.droplets.length > 0)
+                onTriggered: {
+                    uneriCanvas.bass *= 0.72;
+                    uneriCanvas.mid *= 0.72;
+                    uneriCanvas.treble *= 0.72;
+                    uneriCanvas.energy = Math.max(uneriCanvas.bass, uneriCanvas.mid, uneriCanvas.treble);
+                    if (uneriCanvas.energy < 0.015) {
+                        uneriCanvas.bass = 0;
+                        uneriCanvas.mid = 0;
+                        uneriCanvas.treble = 0;
+                        uneriCanvas.energy = 0;
+                        uneriCanvas.droplets = [];
+                    } else if (uneriCanvas.droplets.length > 0) {
+                        const alive = [];
+                        for (const d of uneriCanvas.droplets) {
+                            d.life -= 0.12;
+                            if (d.life > 0) alive.push(d);
+                        }
+                        uneriCanvas.droplets = alive;
                     }
+                    uneriCanvas.requestPaint();
                 }
             }
 

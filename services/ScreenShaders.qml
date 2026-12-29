@@ -46,6 +46,10 @@ Singleton {
         if (Config.ready && Config.options?.screenShader) {
             Config.options.screenShader.active = spec.id;
         }
+        // Coordinate cleanly with HyprlandAntiFlashbangShader (both share decoration:screen_shader)
+        if (HyprlandAntiFlashbangShader.enabled) {
+            HyprlandAntiFlashbangShader.disable();
+        }
         const path = root._shaderPath(spec.file).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
         Quickshell.execDetached([
             "hyprctl", "eval",

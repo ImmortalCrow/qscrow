@@ -21,7 +21,10 @@ Item {
     implicitWidth: vertical ? Appearance.sizes.verticalBarWidth : row.implicitWidth + 10
     implicitHeight: vertical ? 28 : Appearance.sizes.barHeight
 
-    readonly property int currentHour: parseInt(Qt.formatDateTime(DateTime.clock.date, "H")) || 12
+    readonly property int currentHour: {
+        const h = parseInt(Qt.formatDateTime(DateTime.clock.date, "H"), 10);
+        return isNaN(h) ? 12 : h;
+    }
     readonly property string period: {
         if (currentHour >= 5 && currentHour < 12) return "morning";
         if (currentHour >= 12 && currentHour < 17) return "afternoon";

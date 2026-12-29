@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs
 import qs.modules.common
 import qs.modules.common.functions
 import qs.services
@@ -122,5 +123,11 @@ Singleton {
         }
     }
 
-    Component.onCompleted: root.refresh()
+    // Lazy-loaded on first Settings open or manual refresh to avoid spawning Python + fc-list at startup.
+    Connections {
+        target: GlobalStates
+        function onSettingsOpenChanged() {
+            if (GlobalStates.settingsOpen && !root.loaded) root.refresh();
+        }
+    }
 }

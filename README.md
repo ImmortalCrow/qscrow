@@ -414,8 +414,9 @@ killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
 
 `qscrow` ships an optional zero-dependency Rust binary (`rust/qscrow-core`) that compiles offline in ~15 seconds and transparently accelerates hot-path helpers & background daemons (zero external crates, auto-detected at startup):
 
-- **Launcher** tab completions, `/path` file search, media search, and clipboard classification (`50–85×` faster cold-start)
-- **Performance HUD** continuous sampler (`perf-monitor`: native `dlopen` NVML + AMD/Intel sysfs, laptop dGPU runtime PM respect, MangoHud CSV tailer, network/ping)
+- **Launcher** tab completions, `/path` file search, media search, clipboard classification, Spotify history, and Firefox/Zen browser-history smart suggestions via `dlopen("libsqlite3.so.0")` (`50–85×` faster cold-start)
+- **Performance HUD & Multi-GPU** (`perf-monitor` + `gpu-usage`: native `dlopen` NVML + AMD/Intel sysfs, laptop dGPU runtime PM respect, MangoHud CSV tailer, network/ping — zero `bash`/`nvidia-smi` fork storms)
+- **Direct Hyprland UNIX socket daemons** (`rainbow-borders`, `cursor-stream` for Find My Mouse — zero `hyprctl` forks per frame)
 - **Screen Ruler** pixel edge detection (`grim -t ppm`), **Desktop Widget** smart placement (`least-busy-region`), and **Screen Translator** `text-color` detection (no Pillow/NumPy/OpenCV needed)
 - **Icon theme** path resolution, **Screen Time** tracker, **Connected Devices** list/event monitor, **Floating window** tracker, and **Touchpad tap ripple** (`evdev` `ioctl`, no `python-evdev` needed)
 - **Wallpaper thumbnails** (`thumbgen`, same freedesktop cache hashes as the Python version), **auto scheme detection** (`scheme-for-image`, no OpenCV/venv needed), **fast Material 3 theming** (`apply-colors`, eliminating wallpaper/preset switching lag), and **real-time audio BPM detection** (`beat-tracker` for BPM-synced Bongo Cat, with automatic `cava` QML fallback)

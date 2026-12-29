@@ -2,6 +2,7 @@ mod apply_colors;
 mod beat_tracker;
 mod devices;
 mod floating;
+mod hypr_ipc;
 mod icons;
 mod images;
 mod json;
@@ -24,7 +25,7 @@ fn usage() {
          \x20 screentime                  Run single-instance Hyprland screentime daemon\n\
          \x20 devices-list                Print JSON list of connected devices\n\
          \x20 devices-monitor             Wait for next Bluetooth/UPower/KDEConnect/USB event\n\
-         \x20 menu <cmd> [args...]        Fast launcher helper (complete, file-search, media-search, clipboard-classify)\n\
+         \x20 menu <cmd> [args...]        Fast launcher helper (complete, file-search, media-search, clipboard-classify, suggestions, spotify-history)\n\
          \x20 ruler-edges [flags...]      Screen Ruler edge-detection stdin/stdout worker\n\
          \x20 icon-resolve <theme> [...]  Resolve icon theme names to absolute paths\n\
          \x20 floating-tracker            Stream Hyprland active floating window title/position\n\
@@ -35,7 +36,10 @@ fn usage() {
          \x20 thumbgen -d <dirs> [...]    Freedesktop thumbnail cache generator\n\
          \x20 scheme-for-image <img> [..] Pick Material scheme from image colorfulness\n\
          \x20 apply-colors [flags...]     Fast in-memory terminal theme template expander\n\
-         \x20 beat-tracker                Stream real-time audio BPM & beat JSON from PipeWire/PulseAudio"
+         \x20 beat-tracker                Stream real-time audio BPM & beat JSON from PipeWire/PulseAudio\n\
+         \x20 gpu-usage                   Fast multi-GPU usage/VRAM/temp reporter (NVML + sysfs)\n\
+         \x20 rainbow-borders [speed_ms]  Zero-fork Hyprland UNIX socket rainbow border daemon\n\
+         \x20 cursor-stream [n] [ms]      Zero-fork Hyprland UNIX socket cursor coordinate stream"
     );
 }
 
@@ -63,6 +67,9 @@ fn main() -> ExitCode {
         "scheme-for-image" => scheme::run(rest),
         "apply-colors" => apply_colors::run(rest),
         "beat-tracker" => beat_tracker::run(rest),
+        "gpu-usage" => perf::run_gpu_usage(),
+        "rainbow-borders" => hypr_ipc::run_rainbow_borders(rest),
+        "cursor-stream" => hypr_ipc::run_cursor_stream(rest),
         "-h" | "--help" | "help" => {
             usage();
             0

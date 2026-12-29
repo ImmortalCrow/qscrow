@@ -57,7 +57,7 @@ RippleButton {
             + "    except OSError: pass\n"
             + "    print(json.dumps({'action': 'restore', 'ws_id': ws_id, 'addrs': stashed_addrs}))\n"
             + "else:\n"
-            + "    wins = [c.get('address') for c in clients if c.get('workspace', {}).get('id') == ws_id and c.get('mapped') and not c.get('hidden') and c.get('address')]\n"
+            + "    wins = [c.get('address') for c in clients if c.get('workspace', {}).get('id') == ws_id and c.get('mapped') and not c.get('hidden') and c.get('address') and c.get('class') != 'qscrow-overlay-mpv']\n"
             + "    if not wins:\n"
             + "        print(json.dumps({'action': 'empty', 'ws_id': ws_id, 'addrs': []}))\n"
             + "    else:\n"

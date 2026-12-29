@@ -2,9 +2,23 @@ use crate::json::{self, Json};
 use crate::sys;
 use std::collections::{BTreeMap, HashSet};
 use std::env;
+use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::ptr;
 use std::time::Duration;
+
+unsafe extern "C" {
+    fn dlopen(filename: *const c_char, flag: c_int) -> *mut c_void;
+    fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+    fn dlclose(handle: *mut c_void) -> c_int;
+}
+
+const RTLD_LAZY: c_int = 1;
+const SQLITE_OK: c_int = 0;
+const SQLITE_ROW: c_int = 100;
+const SQLITE_OPEN_READONLY: c_int = 0x0000_0001;
+const SQLITE_OPEN_URI: c_int = 0x0000_0040;
 
 const MEDIA_IMAGES: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "tif", "tiff", "ico", "heic",
@@ -663,6 +677,290 @@ fn classify_clipboard(raw_json: &str) -> Json {
     Json::Object(out)
 }
 
+fn history_file_path() -> PathBuf {
+    let cache = env::var("XDG_CACHE_HOME")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| sys::home_dir().join(".cache"));
+    cache.join("quickshell-omni").join("launcher_history.json")
+}
+
+fn load_launcher_history(path: &Path) -> Vec<Json> {
+    let Ok(raw) = fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    match json::parse(&raw) {
+        Ok(Json::Array(arr)) => arr,
+        _ => Vec::new(),
+    }
+}
+
+fn json_num_i64(obj: &Json, key: &str, default: i64) -> i64 {
+    match obj.get(key) {
+        Some(Json::Int(v)) => *v,
+        Some(Json::Float(v)) => *v as i64,
+        _ => default,
+    }
+}
+
+fn json_num_f64(obj: &Json, key: &str, default: f64) -> f64 {
+    match obj.get(key) {
+        Some(Json::Float(v)) => *v,
+        Some(Json::Int(v)) => *v as f64,
+        _ => default,
+    }
+}
+
+fn get_spotify_history_from(path: &Path, is_play: bool, query: &str) -> Json {
+    let target_type = if is_play { "spotify_play" } else { "spotify_queue" };
+    let q = query.trim().to_lowercase();
+    let mut rows: Vec<(i64, f64, Json)> = Vec::new();
+    for h in load_launcher_history(path) {
+        let htype = h.get("type").and_then(|v| v.as_str()).unwrap_or("");
+        if htype != target_type {
+            continue;
+        }
+        let text = h.get("text").and_then(|v| v.as_str()).unwrap_or("");
+        if !q.is_empty() && !text.to_lowercase().contains(&q) {
+            continue;
+        }
+        let uri = h.get("data").and_then(|v| v.as_str()).unwrap_or("");
+        let count = json_num_i64(&h, "count", 1);
+        let ts = json_num_f64(&h, "ts", 0.0);
+        let mut obj = BTreeMap::new();
+        obj.insert("text".into(), Json::Str(text.to_string()));
+        obj.insert("uri".into(), Json::Str(uri.to_string()));
+        obj.insert("count".into(), Json::Int(count));
+        obj.insert("ts".into(), Json::Float(ts));
+        rows.push((count, ts, Json::Object(obj)));
+    }
+    rows.sort_by(|a, b| {
+        b.0.cmp(&a.0)
+            .then_with(|| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal))
+    });
+    Json::Array(rows.into_iter().take(10).map(|(_, _, o)| o).collect())
+}
+
+fn find_browser_places_dbs() -> Vec<PathBuf> {
+    let home = sys::home_dir();
+    let roots = [
+        home.join(".zen"),
+        home.join(".config/zen"),
+        home.join(".mozilla/firefox"),
+        home.join(".config/mozilla/firefox"),
+        home.join(".librewolf"),
+        home.join(".waterfox"),
+    ];
+    let mut out = Vec::new();
+    for root in &roots {
+        let Ok(rd) = fs::read_dir(root) else {
+            continue;
+        };
+        for entry in rd.flatten() {
+            let p = entry.path().join("places.sqlite");
+            if p.is_file() {
+                out.push(p);
+            }
+        }
+    }
+    out
+}
+
+fn query_browser_history_sqlite(query: &str, limit: usize) -> Vec<(String, String, i64)> {
+    let q = query.trim();
+    if q.is_empty() || limit == 0 {
+        return Vec::new();
+    }
+    let db_paths = find_browser_places_dbs();
+    if db_paths.is_empty() {
+        return Vec::new();
+    }
+
+    type OpenV2 = unsafe extern "C" fn(*const c_char, *mut *mut c_void, c_int, *const c_char) -> c_int;
+    type PrepareV2 = unsafe extern "C" fn(*mut c_void, *const c_char, c_int, *mut *mut c_void, *mut *const c_char) -> c_int;
+    type BindText = unsafe extern "C" fn(*mut c_void, c_int, *const c_char, c_int, *const c_void) -> c_int;
+    type BindInt = unsafe extern "C" fn(*mut c_void, c_int, c_int) -> c_int;
+    type Step = unsafe extern "C" fn(*mut c_void) -> c_int;
+    type ColText = unsafe extern "C" fn(*mut c_void, c_int) -> *const c_char;
+    type ColInt64 = unsafe extern "C" fn(*mut c_void, c_int) -> i64;
+    type Finalize = unsafe extern "C" fn(*mut c_void) -> c_int;
+    type Close = unsafe extern "C" fn(*mut c_void) -> c_int;
+
+    let handle = unsafe { dlopen(b"libsqlite3.so.0\0".as_ptr() as *const c_char, RTLD_LAZY) };
+    if handle.is_null() {
+        return Vec::new();
+    }
+
+    macro_rules! load_sym {
+        ($name:literal, $ty:ty) => {{
+            let sym = unsafe { dlsym(handle, concat!($name, "\0").as_ptr() as *const c_char) };
+            if sym.is_null() {
+                unsafe { dlclose(handle) };
+                return Vec::new();
+            }
+            unsafe { std::mem::transmute::<*mut c_void, $ty>(sym) }
+        }};
+    }
+
+    let sqlite_open_v2 = load_sym!("sqlite3_open_v2", OpenV2);
+    let sqlite_prepare_v2 = load_sym!("sqlite3_prepare_v2", PrepareV2);
+    let sqlite_bind_text = load_sym!("sqlite3_bind_text", BindText);
+    let sqlite_bind_int = load_sym!("sqlite3_bind_int", BindInt);
+    let sqlite_step = load_sym!("sqlite3_step", Step);
+    let sqlite_column_text = load_sym!("sqlite3_column_text", ColText);
+    let sqlite_column_int64 = load_sym!("sqlite3_column_int64", ColInt64);
+    let sqlite_finalize = load_sym!("sqlite3_finalize", Finalize);
+    let sqlite_close = load_sym!("sqlite3_close", Close);
+
+    let sql = CString::new(
+        "SELECT url, title, visit_count FROM moz_places \
+         WHERE url LIKE 'http%' AND (url LIKE ? OR title LIKE ?) \
+         ORDER BY visit_count DESC LIMIT ?",
+    )
+    .unwrap();
+    let like_q = match CString::new(format!("%{}%", q)) {
+        Ok(c) => c,
+        Err(_) => {
+            unsafe { dlclose(handle) };
+            return Vec::new();
+        }
+    };
+    let transient = (-1isize) as *const c_void;
+
+    let mut results = Vec::new();
+    let mut seen = HashSet::new();
+
+    for db_path in db_paths {
+        let Some(path_str) = db_path.to_str() else {
+            continue;
+        };
+        let Ok(uri) = CString::new(format!("file:{}?immutable=1", path_str)) else {
+            continue;
+        };
+        let mut db: *mut c_void = ptr::null_mut();
+        let rc = unsafe {
+            sqlite_open_v2(
+                uri.as_ptr(),
+                &mut db,
+                SQLITE_OPEN_READONLY | SQLITE_OPEN_URI,
+                ptr::null(),
+            )
+        };
+        if rc != SQLITE_OK || db.is_null() {
+            if !db.is_null() {
+                unsafe { sqlite_close(db) };
+            }
+            continue;
+        }
+        let mut stmt: *mut c_void = ptr::null_mut();
+        let prc = unsafe {
+            sqlite_prepare_v2(db, sql.as_ptr(), -1, &mut stmt, ptr::null_mut())
+        };
+        if prc == SQLITE_OK && !stmt.is_null() {
+            unsafe {
+                sqlite_bind_text(stmt, 1, like_q.as_ptr(), -1, transient);
+                sqlite_bind_text(stmt, 2, like_q.as_ptr(), -1, transient);
+                sqlite_bind_int(stmt, 3, limit as c_int);
+                while sqlite_step(stmt) == SQLITE_ROW {
+                    let u_ptr = sqlite_column_text(stmt, 0);
+                    if u_ptr.is_null() {
+                        continue;
+                    }
+                    let url = CStr::from_ptr(u_ptr).to_string_lossy().into_owned();
+                    if !seen.insert(url.clone()) {
+                        continue;
+                    }
+                    let t_ptr = sqlite_column_text(stmt, 1);
+                    let title = if t_ptr.is_null() {
+                        url.clone()
+                    } else {
+                        let t = CStr::from_ptr(t_ptr).to_string_lossy().into_owned();
+                        if t.is_empty() { url.clone() } else { t }
+                    };
+                    let visits = sqlite_column_int64(stmt, 2);
+                    results.push((url, title, visits));
+                    if results.len() >= limit {
+                        break;
+                    }
+                }
+                sqlite_finalize(stmt);
+            }
+        }
+        unsafe { sqlite_close(db) };
+        if results.len() >= limit {
+            break;
+        }
+    }
+
+    unsafe { dlclose(handle) };
+    results.truncate(limit);
+    results
+}
+
+fn search_suggestions_from(
+    path: &Path,
+    raw_query: &str,
+    include_browser: bool,
+    include_spotify: bool,
+) -> Json {
+    let q = raw_query.trim();
+    if q.is_empty() {
+        return Json::Array(Vec::new());
+    }
+    let low_q = q.to_lowercase();
+
+    let mut rows: Vec<(i64, f64, Json)> = Vec::new();
+    let mut seen: HashSet<(String, String)> = HashSet::new();
+
+    for h in load_launcher_history(path) {
+        let text = h.get("text").and_then(|v| v.as_str()).unwrap_or("");
+        let htype = h.get("type").and_then(|v| v.as_str()).unwrap_or("");
+        let hdata = h.get("data").and_then(|v| v.as_str()).unwrap_or("");
+        if !include_spotify && (htype == "spotify_play" || htype == "spotify_queue") {
+            continue;
+        }
+        if text.to_lowercase().contains(&low_q)
+            || (!hdata.is_empty() && hdata.to_lowercase().contains(&low_q))
+        {
+            if seen.insert((htype.to_string(), text.to_string())) {
+                let count = json_num_i64(&h, "count", 1);
+                let ts = json_num_f64(&h, "ts", 0.0);
+                let mut obj = BTreeMap::new();
+                obj.insert("type".into(), Json::Str(htype.to_string()));
+                obj.insert("text".into(), Json::Str(text.to_string()));
+                obj.insert("data".into(), Json::Str(hdata.to_string()));
+                obj.insert("count".into(), Json::Int(count));
+                obj.insert("ts".into(), Json::Float(ts));
+                rows.push((count, ts, Json::Object(obj)));
+            }
+        }
+    }
+
+    rows.sort_by(|a, b| {
+        b.0.cmp(&a.0)
+            .then_with(|| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal))
+    });
+
+    let mut out: Vec<Json> = rows.into_iter().map(|(_, _, o)| o).collect();
+
+    if include_browser {
+        for (url, title, count) in query_browser_history_sqlite(q, 6) {
+            if seen.insert(("url".to_string(), url.clone())) {
+                let mut obj = BTreeMap::new();
+                obj.insert("type".into(), Json::Str("browser_url".into()));
+                obj.insert("text".into(), Json::Str(url));
+                obj.insert("data".into(), Json::Str(title));
+                obj.insert("count".into(), Json::Int(count));
+                out.push(Json::Object(obj));
+            }
+        }
+    }
+
+    out.truncate(8);
+    Json::Array(out)
+}
+
 pub fn run(args: &[String]) -> i32 {
     if args.is_empty() {
         println!("[]");
@@ -678,6 +976,15 @@ pub fn run(args: &[String]) -> i32 {
         "file-search" => search_files(arg),
         "media-search" => media_search(arg, arg2, arg3),
         "clipboard-classify" => classify_clipboard(arg),
+        "spotify-history" => {
+            let is_play = arg != "queue";
+            get_spotify_history_from(&history_file_path(), is_play, arg2)
+        }
+        "suggestions" => {
+            let include_browser = arg2 != "0";
+            let include_spotify = arg3 == "1";
+            search_suggestions_from(&history_file_path(), arg, include_browser, include_spotify)
+        }
         other => {
             eprintln!("qscrow-core menu: unsupported command '{}'", other);
             return 2;
@@ -698,5 +1005,30 @@ mod tests {
         let res2 = complete("$sh", 5);
         assert_eq!(res2.get("prefix").and_then(|v| v.as_str()), Some("$"));
         assert_eq!(res2.get("start").and_then(|v| v.as_i64()), Some(1));
+    }
+
+    #[test]
+    fn spotify_history_and_suggestions_sort_and_filter() {
+        let tmp = env::temp_dir().join(format!("qscrow_menu_test_{}.json", std::process::id()));
+        let sample = r#"[
+            {"type":"spotify_play","text":"Daft Punk - Harder","data":"spotify:track:1","count":2,"ts":100},
+            {"type":"spotify_play","text":"Daft Punk - Alive","data":"spotify:track:2","count":5,"ts":50},
+            {"type":"url","text":"https://github.com/ImmortalCrow/qscrow","data":"qscrow","count":9,"ts":200}
+        ]"#;
+        fs::write(&tmp, sample).unwrap();
+
+        let sp = get_spotify_history_from(&tmp, true, "daft");
+        let arr = sp.as_array().unwrap();
+        assert_eq!(arr.len(), 2);
+        assert_eq!(arr[0].get("text").and_then(|v| v.as_str()), Some("Daft Punk - Alive"));
+
+        let sug = search_suggestions_from(&tmp, "daft", false, false);
+        assert_eq!(sug.as_array().unwrap().len(), 0);
+        let sug_sp = search_suggestions_from(&tmp, "daft", false, true);
+        assert_eq!(sug_sp.as_array().unwrap().len(), 2);
+        let sug_url = search_suggestions_from(&tmp, "qscrow", false, false);
+        assert_eq!(sug_url.as_array().unwrap().len(), 1);
+
+        let _ = fs::remove_file(&tmp);
     }
 }

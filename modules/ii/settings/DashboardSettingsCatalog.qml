@@ -255,7 +255,106 @@ QtObject {
         "general:Cursor size": { type: "spin", get: () => SystemAppearance.cursorSize, set: v => SystemAppearance.setCursor(SystemAppearance.cursorTheme, v), from: 16, to: 64, stepSize: 2 },
         "general:System font size": { type: "spin", get: () => SystemAppearance.fontSize, set: v => SystemAppearance.setFont("ui", SystemAppearance.fontFamily, v), from: 8, to: 20, stepSize: 1 },
         "general:Monospace font size": { type: "spin", get: () => SystemAppearance.monoSize, set: v => SystemAppearance.setFont("mono", SystemAppearance.monoFamily, v), from: 8, to: 20, stepSize: 1 },
-        "general:Interface language": { type: "select", get: () => Config.options.language.ui, set: v => { Config.options.language.ui = v; }, get options() { return [{ displayName: Translation.tr("Auto (System)"), value: "auto" }].concat(Translation.allAvailableLanguages.map(lang => ({ displayName: lang, value: lang }))); } }
+        "general:Interface language": { type: "select", get: () => Config.options.language.ui, set: v => { Config.options.language.ui = v; }, get options() { return [{ displayName: Translation.tr("Auto (System)"), value: "auto" }].concat(Translation.allAvailableLanguages.map(lang => ({ displayName: lang, value: lang }))); } },
+
+        // Newly integrated features (Kazahana, ML4W, HyDE, Omarchy, JaKooLit, Caelestia)
+        "desktop:Slideshow/Enable": { type: "toggle", get: () => Config.options.background.slideshow.enable, set: v => { Config.options.background.slideshow.enable = v; } },
+        "desktop:Slideshow/Interval": { type: "spin", get: () => Config.options.background.slideshow.intervalMinutes, set: v => { Config.options.background.slideshow.intervalMinutes = v; }, from: 1, to: 180, stepSize: 5 },
+        "desktop:Slideshow/Shuffle": { type: "toggle", get: () => Config.options.background.slideshow.shuffle, set: v => { Config.options.background.slideshow.shuffle = v; } },
+        "desktop:Slideshow/PauseFullscreen": { type: "toggle", get: () => Config.options.background.slideshow.pauseOnFullscreen, set: v => { Config.options.background.slideshow.pauseOnFullscreen = v; } },
+        "desktop:Slideshow/PauseBattery": { type: "toggle", get: () => Config.options.background.slideshow.pauseOnBattery, set: v => { Config.options.background.slideshow.pauseOnBattery = v; } },
+        "desktop:LivingScene": { type: "select", get: () => Config.options.background.livingScene, set: v => { Config.options.background.livingScene = v; }, options: [
+            { displayName: Translation.tr("Off"), icon: "block", value: "" },
+            { displayName: Translation.tr("Garyu (Embers)"), icon: "local_fire_department", value: "garyu" },
+            { displayName: Translation.tr("Nagisa (Waves)"), icon: "waves", value: "nagisa" },
+            { displayName: Translation.tr("Yoake (Mist)"), icon: "water", value: "yoake" },
+            { displayName: Translation.tr("Susuki (Grass)"), icon: "grass", value: "susuki" }
+        ] },
+        "desktop:DesktopIcons/Enable": { type: "toggle", get: () => Config.options.background.desktopIcons.enable, set: v => { Config.options.background.desktopIcons.enable = v; } },
+        "desktop:DesktopIcons/Size": { type: "spin", get: () => Config.options.background.desktopIcons.iconSize, set: v => { Config.options.background.desktopIcons.iconSize = v; }, from: 36, to: 84, stepSize: 4 },
+        "desktop:LiveWall/PauseBattery": { type: "toggle", get: () => Config.options.background.liveWallpaper.pauseOnBattery, set: v => { Config.options.background.liveWallpaper.pauseOnBattery = v; } },
+
+        "bar:GitHub/Username": { type: "text", get: () => Config.options.bar.github.username, set: v => { Config.options.bar.github.username = v.trim(); } },
+        "bar:Greeter/CustomText": { type: "text", get: () => Config.options.bar.greeter.customText, set: v => { Config.options.bar.greeter.customText = v.trim(); } },
+
+        "interface:SolarTheme/Enable": { type: "toggle", get: () => Config.options.appearance.solarTheme.enable, set: v => { Config.options.appearance.solarTheme.enable = v; } },
+        "interface:SolarTheme/Mode": { type: "select", get: () => Config.options.appearance.solarTheme.mode, set: v => { Config.options.appearance.solarTheme.mode = v; }, options: [
+            { displayName: Translation.tr("Sunrise / Sunset"), icon: "wb_twilight", value: "solar" },
+            { displayName: Translation.tr("Fixed times"), icon: "schedule", value: "fixed" }
+        ] },
+        "interface:SolarTheme/LightTime": { type: "text", get: () => Config.options.appearance.solarTheme.lightTime, set: v => { Config.options.appearance.solarTheme.lightTime = v.trim(); } },
+        "interface:SolarTheme/DarkTime": { type: "text", get: () => Config.options.appearance.solarTheme.darkTime, set: v => { Config.options.appearance.solarTheme.darkTime = v.trim(); } },
+        "interface:Screensaver/Style": { type: "select", get: () => Config.options.screensaver.style, set: v => { Config.options.screensaver.style = v; }, options: [
+            { displayName: Translation.tr("Matrix Rain"), icon: "terminal", value: "matrix" },
+            { displayName: Translation.tr("ASCII Clock"), icon: "schedule", value: "asciiClock" },
+            { displayName: Translation.tr("Warp Starfield"), icon: "auto_awesome", value: "starfield" },
+            { displayName: Translation.tr("Bouncing Logo"), icon: "animation", value: "bouncing" }
+        ] },
+        "interface:Screensaver/Banner": { type: "text", get: () => Config.options.screensaver.bannerText, set: v => { Config.options.screensaver.bannerText = v.trim() || "QSCROW"; } },
+        "interface:Screensaver/IdleMin": { type: "spin", get: () => Config.options.screensaver.idleMinutes, set: v => { Config.options.screensaver.idleMinutes = v; }, from: 0, to: 60, stepSize: 1 },
+        "interface:Fonts/SyncKitty": { type: "toggle", get: () => Config.options.fontSwitcher.syncKitty, set: v => { Config.options.fontSwitcher.syncKitty = v; } },
+        "interface:AccentSplash": { type: "toggle", get: () => Config.options.appearance.accentSplash, set: v => { Config.options.appearance.accentSplash = v; } },
+        "interface:Particles/Style": { type: "select", get: () => Config.options.winter.style, set: v => { Config.options.winter.style = v; }, options: [
+            { displayName: Translation.tr("Winter Snow"), icon: "ac_unit", value: "snow" },
+            { displayName: Translation.tr("Sakura"), icon: "filter_vintage", value: "sakura" },
+            { displayName: Translation.tr("Soap Bubbles"), icon: "bubble_chart", value: "bubbles" },
+            { displayName: Translation.tr("Fireflies"), icon: "flare", value: "fireflies" },
+            { displayName: Translation.tr("Autumn Leaves"), icon: "eco", value: "leaves" }
+        ] },
+        "interface:Shimeji/Enable": { type: "toggle", get: () => Persistent.states.shimejiCat.enable, set: v => { Persistent.states.shimejiCat.enable = v; } },
+        "interface:Shimeji/Count": { type: "spin", get: () => Config.options.shimejiCat.count, set: v => { Config.options.shimejiCat.count = v; }, from: 1, to: 5, stepSize: 1 },
+        "interface:BongoCat/Enable": { type: "toggle", get: () => Config.options.media.bongoCat.enable, set: v => { Config.options.media.bongoCat.enable = v; } },
+        "interface:RadialCover/Enable": { type: "toggle", get: () => Config.options.media.radialCover.enable, set: v => { Config.options.media.radialCover.enable = v; } },
+        "interface:BadApple/Enable": { type: "toggle", get: () => Persistent.states.badApple.enable, set: v => { Persistent.states.badApple.enable = v; } },
+
+        "hyprland:ScreenShader": { type: "select", get: () => ScreenShaders.activeId, set: v => ScreenShaders.apply(v, false), options: ScreenShaders.shaders.map(s => ({ displayName: s.name, icon: s.icon, value: s.id })) },
+        "hyprland:SafeClose": { type: "toggle", get: () => Config.options.safeClose.enable, set: v => { Config.options.safeClose.enable = v; } },
+        "hyprland:AutoGameMode": { type: "toggle", get: () => Config.options.gameMode.autoEnable, set: v => { Config.options.gameMode.autoEnable = v; } },
+        "hyprland:PerWindowLayout": { type: "toggle", get: () => Config.options.keyboard.perWindowLayout, set: v => { Config.options.keyboard.perWindowLayout = v; } },
+        "hyprland:DropdownCmd": { type: "text", get: () => Config.options.dropdownTerminal.command, set: v => { Config.options.dropdownTerminal.command = v.trim(); } },
+        "hyprland:SidepadCmd": { type: "text", get: () => Config.options.sidepad.command, set: v => { Config.options.sidepad.command = v.trim(); } },
+        "hyprland:SidepadSide": { type: "select", get: () => Config.options.sidepad.side, set: v => { Config.options.sidepad.side = v; }, options: [
+            { displayName: Translation.tr("Right"), icon: "dock_to_left", value: "right" },
+            { displayName: Translation.tr("Left"), icon: "dock_to_right", value: "left" }
+        ] },
+        "hyprland:SidepadWidth": { type: "spin", get: () => Config.options.sidepad.widthPercent, set: v => { Config.options.sidepad.widthPercent = v; }, from: 25, to: 75, stepSize: 2 },
+        "hyprland:RainbowSpeed": { type: "spin", get: () => Config.options.rainbowBorders.speed, set: v => { Config.options.rainbowBorders.speed = v; }, from: 50, to: 500, stepSize: 10 },
+
+        "services:Idle/Audio": { type: "toggle", get: () => Config.options.idle.inhibitWhenAudio, set: v => { Config.options.idle.inhibitWhenAudio = v; } },
+        "services:Idle/Charging": { type: "toggle", get: () => Config.options.idle.inhibitWhenCharging, set: v => { Config.options.idle.inhibitWhenCharging = v; } },
+        "services:Toasts/Enable": { type: "toggle", get: () => Config.options.toasts.enable, set: v => { Config.options.toasts.enable = v; } },
+        "services:NotifSound/Enable": { type: "toggle", get: () => Config.options.notifications.sound.enable, set: v => { Config.options.notifications.sound.enable = v; } },
+        "services:UiMicroSounds": { type: "toggle", get: () => Config.options.sounds.uiMicroSounds, set: v => { Config.options.sounds.uiMicroSounds = v; } },
+        "services:BtAutoReconnect": { type: "toggle", get: () => Config.options.bluetooth.autoReconnect, set: v => { Config.options.bluetooth.autoReconnect = v; } },
+        "services:ClipPrivacyGuard": { type: "toggle", get: () => Config.options.search.clipboardPrivacyGuard, set: v => { Config.options.search.clipboardPrivacyGuard = v; } },
+        "general:AutoPowerSaverLow": { type: "toggle", get: () => Config.options.battery.autoPowerSaverOnLow, set: v => { Config.options.battery.autoPowerSaverOnLow = v; } },
+
+        // Niri compositor controls (evaluated lazily only when WM.compositor === "niri")
+        "niri:Gaps": { type: "spin", get: () => NiriConfig.options.layout.gaps, set: v => { NiriConfig.options.layout.gaps = v; }, from: 0, to: 48, stepSize: 1 },
+        "niri:CenterFocused": { type: "select", get: () => NiriConfig.options.layout.centerFocusedColumn, set: v => { NiriConfig.options.layout.centerFocusedColumn = v; }, options: [
+            { displayName: Translation.tr("Never"), icon: "block", value: "never" },
+            { displayName: Translation.tr("On overflow"), icon: "center_focus_weak", value: "on-overflow" },
+            { displayName: Translation.tr("Always"), icon: "center_focus_strong", value: "always" }
+        ] },
+        "niri:Rounding": { type: "spin", get: () => NiriConfig.options.decoration.rounding, set: v => { NiriConfig.options.decoration.rounding = v; }, from: 0, to: 32, stepSize: 1 },
+        "niri:BorderEnable": { type: "toggle", get: () => NiriConfig.options.decoration.border.enable, set: v => { NiriConfig.options.decoration.border.enable = v; } },
+        "niri:BorderWidth": { type: "spin", get: () => NiriConfig.options.decoration.border.width, set: v => { NiriConfig.options.decoration.border.width = v; }, from: 1, to: 8, stepSize: 1 },
+        "niri:FocusRingEnable": { type: "toggle", get: () => NiriConfig.options.decoration.focusRing.enable, set: v => { NiriConfig.options.decoration.focusRing.enable = v; } },
+        "niri:ShadowEnable": { type: "toggle", get: () => NiriConfig.options.decoration.shadow.enable, set: v => { NiriConfig.options.decoration.shadow.enable = v; } },
+        "niri:BlurEnable": { type: "toggle", get: () => NiriConfig.options.decoration.blur.enable, set: v => { NiriConfig.options.decoration.blur.enable = v; } },
+        "niri:BlurPasses": { type: "spin", get: () => NiriConfig.options.decoration.blur.passes, set: v => { NiriConfig.options.decoration.blur.passes = v; }, from: 1, to: 8, stepSize: 1 },
+        "niri:KbLayout": { type: "text", get: () => NiriConfig.options.input.kbLayout, set: v => { NiriConfig.options.input.kbLayout = v.trim(); } },
+        "niri:Numlock": { type: "toggle", get: () => NiriConfig.options.input.numlock, set: v => { NiriConfig.options.input.numlock = v; } },
+        "niri:RepeatDelay": { type: "spin", get: () => NiriConfig.options.input.repeatDelay, set: v => { NiriConfig.options.input.repeatDelay = v; }, from: 100, to: 1000, stepSize: 25 },
+        "niri:RepeatRate": { type: "spin", get: () => NiriConfig.options.input.repeatRate, set: v => { NiriConfig.options.input.repeatRate = v; }, from: 10, to: 100, stepSize: 5 },
+        "niri:FocusFollowsMouse": { type: "toggle", get: () => NiriConfig.options.input.focusFollowsMouse, set: v => { NiriConfig.options.input.focusFollowsMouse = v; } },
+        "niri:TouchpadTap": { type: "toggle", get: () => NiriConfig.options.input.touchpad.tap, set: v => { NiriConfig.options.input.touchpad.tap = v; } },
+        "niri:TouchpadNatural": { type: "toggle", get: () => NiriConfig.options.input.touchpad.naturalScroll, set: v => { NiriConfig.options.input.touchpad.naturalScroll = v; } },
+        "niri:TouchpadDwt": { type: "toggle", get: () => NiriConfig.options.input.touchpad.disableWhileTyping, set: v => { NiriConfig.options.input.touchpad.disableWhileTyping = v; } },
+        "niri:MouseNatural": { type: "toggle", get: () => NiriConfig.options.input.mouse.naturalScroll, set: v => { NiriConfig.options.input.mouse.naturalScroll = v; } },
+        "niri:AnimEnable": { type: "toggle", get: () => NiriConfig.options.animations.enable, set: v => { NiriConfig.options.animations.enable = v; } },
+        "niri:CursorSize": { type: "spin", get: () => NiriConfig.options.cursor.size, set: v => { NiriConfig.options.cursor.size = v; }, from: 16, to: 64, stepSize: 2 },
+        "niri:CursorHideTyping": { type: "toggle", get: () => NiriConfig.options.cursor.hideWhenTyping, set: v => { NiriConfig.options.cursor.hideWhenTyping = v; } }
     })
 
     readonly property var sections: [
@@ -299,7 +398,7 @@ QtObject {
                 { type: "spin", key: "bar:Frame thickness", title: Translation.tr("Frame thickness"), icon: "border_outer" },
                 { type: "select", key: "bar:Autohide", title: Translation.tr("Autohide"), icon: "visibility_off" },
                 { type: "select", key: "bar:Group style", title: Translation.tr("Group style"), icon: "view_agenda" },
-                { type: "select", w: 4, key: "bar:Bar style", title: Translation.tr("Bar style"), icon: "style", kw: "corner hug float islands panel m3" },
+                { type: "combo", w: 2, key: "bar:Bar style", title: Translation.tr("Bar style"), icon: "style", kw: "corner hug float islands panel m3" },
                 { type: "swatch", w: 2, key: "bar:Group color", title: Translation.tr("Group color"), icon: "brush" },
                 { type: "swatch", w: 2, key: "bar:Frame color", title: Translation.tr("Frame color"), icon: "imagesearch_roller" },
                 { type: "select", w: 2, key: "bar:Screen rounded corners", title: Translation.tr("Screen rounded corners"), icon: "rounded_corner", kw: "fake screen rounding" }
@@ -651,13 +750,13 @@ QtObject {
                 { type: "toggle", key: "desktop:Custom Image/Enable", keepOrder: true, title: Translation.tr("Enable"), icon: "imagesmode" },
                 { type: "shape", key: "desktop:Image shape", title: Translation.tr("Shape"), icon: "shapes" },
                 { type: "toggle", key: "desktop:Image card/Enable", title: Translation.tr("Image card"), icon: "photo_size_select_large" },
-                { type: "select", key: "desktop:Image card layout", title: Translation.tr("Image card layout"), icon: "grid_view" }
+                { type: "combo", key: "desktop:Image card layout", title: Translation.tr("Image card layout"), icon: "grid_view" }
             ]
         },
         {
             page: Translation.tr("Desktop"), title: Translation.tr("Visualizer"), icon: "graphic_eq", cards: [
                 { type: "toggle", key: "desktop:Visualizer enable", title: Translation.tr("Enable"), icon: "graphic_eq" },
-                { type: "select", key: "desktop:Visualizer style", title: Translation.tr("Style"), icon: "equalizer" },
+                { type: "combo", key: "desktop:Visualizer style", title: Translation.tr("Style"), icon: "equalizer", kw: "visualizer uneri blurred classic mirror aurora ring dots" },
                 { type: "select", key: "desktop:Visualizer colors", title: Translation.tr("Colors"), icon: "palette" },
                 { type: "slider", key: "desktop:Visualizer sensitivity", title: Translation.tr("Sensitivity (%)"), icon: "speed", percent: false },
                 { type: "slider", key: "desktop:Visualizer height", title: Translation.tr("Height"), icon: "height", percent: false },
@@ -763,7 +862,7 @@ QtObject {
         {
             page: Translation.tr("Hyprland"), title: Translation.tr("Master"), icon: "auto_awesome_mosaic", when: "layoutmaster", cards: [
                 { type: "select", key: "hyprland:opt:master:new_status", title: Translation.tr("New windows become"), icon: "add_box" },
-                { type: "select", key: "hyprland:opt:master:orientation", title: Translation.tr("Master position"), icon: "screen_rotation" },
+                { type: "combo", key: "hyprland:opt:master:orientation", title: Translation.tr("Master position"), icon: "screen_rotation" },
                 { type: "spin", key: "hyprland:opt:master:mfact", title: Translation.tr("Master size"), icon: "aspect_ratio" }
             ]
         },
@@ -942,6 +1041,98 @@ QtObject {
                 { type: "spin", key: "services:Prayer/TuneAsr", title: Translation.tr("Asr offset (min)"), icon: "partly_cloudy_day" },
                 { type: "spin", key: "services:Prayer/TuneSunset", title: Translation.tr("Sunset offset (min)"), icon: "wb_twilight" },
                 { type: "spin", key: "services:Prayer/TuneIsha", title: Translation.tr("Isha offset (min)"), icon: "bedtime" }
+            ]
+        },
+        {
+            page: Translation.tr("Desktop"), title: Translation.tr("Slideshow, Atmosphere & Desktop Icons"), icon: "slideshow", cards: [
+                { type: "toggle", key: "desktop:Slideshow/Enable", title: Translation.tr("Wallpaper slideshow"), icon: "slideshow", kw: "wallpaper slideshow auto rotate" },
+                { type: "spin", key: "desktop:Slideshow/Interval", title: Translation.tr("Slideshow interval (min)"), icon: "schedule", kw: "wallpaper slideshow minutes" },
+                { type: "toggle", key: "desktop:Slideshow/Shuffle", title: Translation.tr("Shuffle slideshow"), icon: "shuffle" },
+                { type: "toggle", key: "desktop:Slideshow/PauseFullscreen", title: Translation.tr("Pause on fullscreen"), icon: "fullscreen" },
+                { type: "toggle", key: "desktop:Slideshow/PauseBattery", title: Translation.tr("Pause on battery"), icon: "battery_saver" },
+                { type: "combo", key: "desktop:LivingScene", title: Translation.tr("Living atmosphere"), icon: "landscape", kw: "kazahana living wallpaper garyu nagisa yoake susuki" },
+                { type: "toggle", key: "desktop:DesktopIcons/Enable", title: Translation.tr("Show ~/Desktop icons"), icon: "folder", kw: "desktop icons wallpaper" },
+                { type: "spin", key: "desktop:DesktopIcons/Size", title: Translation.tr("Desktop icon size"), icon: "photo_size_select_large" },
+                { type: "toggle", key: "desktop:LiveWall/PauseBattery", title: Translation.tr("Pause video wall on battery"), icon: "battery_saver" }
+            ]
+        },
+        {
+            page: Translation.tr("Bar"), title: Translation.tr("GitHub Activity & Greeter"), icon: "waving_hand", cards: [
+                { type: "text", w: 2, key: "bar:GitHub/Username", title: Translation.tr("GitHub username"), icon: "code", kw: "github heatmap contributions activity" },
+                { type: "text", w: 2, key: "bar:Greeter/CustomText", title: Translation.tr("Custom Greeter text"), icon: "waving_hand", kw: "greeter good morning evening" }
+            ]
+        },
+        {
+            page: Translation.tr("Interface"), title: Translation.tr("Solar Theme, Screensaver & Mascots"), icon: "pets", cards: [
+                { type: "toggle", key: "interface:SolarTheme/Enable", title: Translation.tr("Auto Light/Dark schedule"), icon: "brightness_auto", kw: "solar theme sunrise sunset dark light" },
+                { type: "select", key: "interface:SolarTheme/Mode", title: Translation.tr("Schedule mode"), icon: "wb_twilight" },
+                { type: "text", key: "interface:SolarTheme/LightTime", title: Translation.tr("Light time (HH:MM)"), icon: "light_mode" },
+                { type: "text", key: "interface:SolarTheme/DarkTime", title: Translation.tr("Dark time (HH:MM)"), icon: "dark_mode" },
+                { type: "combo", key: "interface:Screensaver/Style", title: Translation.tr("Screensaver style"), icon: "auto_awesome_motion", kw: "matrix ascii clock starfield bouncing screensaver" },
+                { type: "text", key: "interface:Screensaver/Banner", title: Translation.tr("Screensaver banner"), icon: "title" },
+                { type: "spin", key: "interface:Screensaver/IdleMin", title: Translation.tr("Screensaver idle (min)"), icon: "hourglass_bottom" },
+                { type: "toggle", key: "interface:Fonts/SyncKitty", title: Translation.tr("Sync mono font to Kitty"), icon: "terminal", kw: "font switcher kitty" },
+                { type: "toggle", key: "interface:AccentSplash", title: Translation.tr("Accent splash burst"), icon: "water_drop", kw: "shibuki accent splash kazahana" },
+                { type: "combo", key: "interface:Particles/Style", title: Translation.tr("Ambient particles"), icon: "ac_unit", kw: "snow sakura bubbles fireflies autumn leaves particles" },
+                { type: "toggle", key: "interface:Shimeji/Enable", title: Translation.tr("Shimeji desktop cat"), icon: "pets", kw: "shimeji cat pizza mascot" },
+                { type: "spin", key: "interface:Shimeji/Count", title: Translation.tr("Shimeji cat count"), icon: "format_list_numbered" },
+                { type: "toggle", key: "interface:BongoCat/Enable", title: Translation.tr("Bongo Cat (BPM)"), icon: "music_note", kw: "bongo cat bpm media" },
+                { type: "toggle", key: "interface:RadialCover/Enable", title: Translation.tr("Radial M3 cover art"), icon: "album" },
+                { type: "toggle", key: "interface:BadApple/Enable", title: Translation.tr("Bad Apple cutout"), icon: "nutrition" }
+            ]
+        },
+        {
+            page: Translation.tr("Hyprland"), title: Translation.tr("Shaders, Workflows & Sidepad"), icon: "auto_fix_high", when: "hyprland", cards: [
+                { type: "combo", key: "hyprland:ScreenShader", title: Translation.tr("GPU screen shader"), icon: "tune", kw: "vibrance reading grayscale crt dimmer invert screen shader hyde" },
+                { type: "toggle", key: "hyprland:SafeClose", title: Translation.tr("Safe Close Guard"), icon: "shield", kw: "dontkillsteam safe close protect" },
+                { type: "toggle", key: "hyprland:AutoGameMode", title: Translation.tr("Auto Game Mode"), icon: "sports_esports", kw: "game mode steam lutris" },
+                { type: "toggle", key: "hyprland:PerWindowLayout", title: Translation.tr("Per-window keyboard layout"), icon: "keyboard", kw: "xkb language per window" },
+                { type: "text", w: 2, key: "hyprland:DropdownCmd", title: Translation.tr("Dropdown terminal cmd"), icon: "terminal", kw: "quake scratchpad terminal" },
+                { type: "text", w: 2, key: "hyprland:SidepadCmd", title: Translation.tr("Sidepad app command"), icon: "view_sidebar", kw: "sidepad drawer ml4w" },
+                { type: "select", key: "hyprland:SidepadSide", title: Translation.tr("Sidepad edge"), icon: "dock_to_right" },
+                { type: "spin", key: "hyprland:SidepadWidth", title: Translation.tr("Sidepad width (%)"), icon: "width" },
+                { type: "spin", key: "hyprland:RainbowSpeed", title: Translation.tr("Rainbow border ms"), icon: "gradient" }
+            ]
+        },
+        {
+            page: Translation.tr("Services"), title: Translation.tr("Smart Idle, Toasts, Audio & Privacy"), icon: "notifications_active", cards: [
+                { type: "toggle", key: "services:Idle/Audio", title: Translation.tr("Stay awake during audio"), icon: "volume_up", kw: "idle inhibit audio" },
+                { type: "toggle", key: "services:Idle/Charging", title: Translation.tr("Stay awake on AC power"), icon: "battery_charging_full", kw: "idle inhibit charging" },
+                { type: "toggle", key: "services:Toasts/Enable", title: Translation.tr("Status toasts"), icon: "notifications", kw: "toast pill feedback" },
+                { type: "toggle", key: "services:NotifSound/Enable", title: Translation.tr("Notification chimes"), icon: "music_note", kw: "notification sound chime" },
+                { type: "toggle", key: "services:UiMicroSounds", title: Translation.tr("Suikin UI water audio"), icon: "water_drop", kw: "suikin micro sound click audio" },
+                { type: "toggle", key: "services:BtAutoReconnect", title: Translation.tr("Bluetooth auto-reconnect"), icon: "bluetooth_connected" },
+                { type: "toggle", key: "services:ClipPrivacyGuard", title: Translation.tr("Clipboard privacy guard"), icon: "shield", kw: "password manager cliphist privacy" },
+                { type: "toggle", key: "general:AutoPowerSaverLow", title: Translation.tr("Auto Power Saver on low battery"), icon: "battery_saver" }
+            ]
+        },
+        {
+            page: Translation.tr("Niri"), title: Translation.tr("Layout & Decoration"), icon: "select_window_2", when: "niri", cards: [
+                { type: "spin", key: "niri:Gaps", title: Translation.tr("Window gaps"), icon: "space_bar" },
+                { type: "select", key: "niri:CenterFocused", title: Translation.tr("Center focused column"), icon: "center_focus_strong" },
+                { type: "spin", key: "niri:Rounding", title: Translation.tr("Window rounding"), icon: "rounded_corner" },
+                { type: "toggle", key: "niri:BorderEnable", title: Translation.tr("Window border"), icon: "border_style" },
+                { type: "spin", key: "niri:BorderWidth", title: Translation.tr("Border width"), icon: "line_weight" },
+                { type: "toggle", key: "niri:FocusRingEnable", title: Translation.tr("Focus ring"), icon: "radio_button_checked" },
+                { type: "toggle", key: "niri:ShadowEnable", title: Translation.tr("Window shadow"), icon: "shadow" },
+                { type: "toggle", key: "niri:BlurEnable", title: Translation.tr("Background blur"), icon: "blur_on" },
+                { type: "spin", key: "niri:BlurPasses", title: Translation.tr("Blur passes"), icon: "layers" }
+            ]
+        },
+        {
+            page: Translation.tr("Niri"), title: Translation.tr("Input, Animations & Cursor"), icon: "keyboard", when: "niri", cards: [
+                { type: "text", key: "niri:KbLayout", title: Translation.tr("Keyboard layout"), icon: "keyboard" },
+                { type: "toggle", key: "niri:Numlock", title: Translation.tr("Numlock"), icon: "pin" },
+                { type: "spin", key: "niri:RepeatDelay", title: Translation.tr("Repeat delay (ms)"), icon: "timer" },
+                { type: "spin", key: "niri:RepeatRate", title: Translation.tr("Repeat rate"), icon: "speed" },
+                { type: "toggle", key: "niri:FocusFollowsMouse", title: Translation.tr("Focus follows mouse"), icon: "ads_click" },
+                { type: "toggle", key: "niri:TouchpadTap", title: Translation.tr("Tap to click"), icon: "touch_app" },
+                { type: "toggle", key: "niri:TouchpadNatural", title: Translation.tr("Touchpad natural scroll"), icon: "swap_vert" },
+                { type: "toggle", key: "niri:TouchpadDwt", title: Translation.tr("Disable while typing"), icon: "keyboard_off" },
+                { type: "toggle", key: "niri:MouseNatural", title: Translation.tr("Mouse natural scroll"), icon: "mouse" },
+                { type: "toggle", key: "niri:AnimEnable", title: Translation.tr("Animations"), icon: "animation" },
+                { type: "spin", key: "niri:CursorSize", title: Translation.tr("Cursor size"), icon: "open_with" },
+                { type: "toggle", key: "niri:CursorHideTyping", title: Translation.tr("Hide cursor while typing"), icon: "keyboard_hide" }
             ]
         }
     ]

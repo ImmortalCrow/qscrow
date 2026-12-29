@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 
 import qs.modules.common.models.hyprland
+import qs.services
 
 Singleton {
     id: root
@@ -14,7 +15,17 @@ Singleton {
     property bool enabled: confOpt.value == shaderPath || weak
     property bool weak: confOpt.value == weakShaderPath
 
+    function _clearOtherScreenShader() {
+        if (ScreenShaders.active) {
+            ScreenShaders.activeId = "off";
+            if (Config.ready && Config.options?.screenShader) {
+                Config.options.screenShader.active = "off";
+            }
+        }
+    }
+
     function enable() {
+        _clearOtherScreenShader();
         HyprlandConfig.setMany({
             "decoration:screen_shader": root.shaderPath,
             "debug:damage_tracking": 1, // Turn off dmg tracking to prevent weird flashes. 1 = monitor only
@@ -22,6 +33,7 @@ Singleton {
     }
 
     function enableWeak() {
+        _clearOtherScreenShader();
         HyprlandConfig.setMany({
             "decoration:screen_shader": root.weakShaderPath,
             "debug:damage_tracking": 1,

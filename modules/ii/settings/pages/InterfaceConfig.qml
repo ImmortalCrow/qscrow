@@ -433,12 +433,6 @@ ContentPage {
                                 restoreMode: Binding.RestoreBinding
                             }
                         }
-                        ConfigSwitch {
-                            buttonIcon: "widgets"
-                            text: Translation.tr("Desktop news widget")
-                            checked: Config.options.background.widgets.news.enable
-                            onCheckedChanged: { Config.options.background.widgets.news.enable = checked }
-                        }
                     }
                     ConfigRow {
                         uniform: true
@@ -1526,18 +1520,6 @@ ContentPage {
                     }
                 }
 
-                ConfigSpinBox {
-                    icon: "timer"
-                    text: Translation.tr("Wallpaper change interval (min)")
-                    value: Config.options.wallpaperSelector.changeInterval / 60000
-                    from: 0
-                    to: 1440
-                    stepSize: 5
-                    onValueChanged: {
-                        Config.options.wallpaperSelector.changeInterval = value * 60000;
-                    }
-                }
-
                 ConfigSwitch {
                     buttonIcon: "search"
                     text: Translation.tr('Always show search bar')
@@ -1675,6 +1657,59 @@ ContentPage {
                     model: SystemAppearance.fontOptions(Config.options.appearance.fonts.expressive)
                     currentValue: Config.options.appearance.fonts.expressive
                     onSelected: newValue => { Config.options.appearance.fonts.expressive = newValue }
+                }
+                ConfigSwitch {
+                    buttonIcon: "terminal"
+                    text: Translation.tr("Sync monospace font changes to Kitty terminal")
+                    checked: Config.options.fontSwitcher.syncKitty
+                    onCheckedChanged: {
+                        Config.options.fontSwitcher.syncKitty = checked;
+                        if (checked) FontSwitcher.setMonoFont(Config.options.appearance.fonts.monospace, true);
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: fontPrevCol.implicitHeight + 16
+                radius: Appearance.rounding.normal
+                color: Appearance.colors.colLayer1
+
+                ColumnLayout {
+                    id: fontPrevCol
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+                    spacing: 4
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: Translation.tr("UI Preview (%1) — The quick brown fox jumps over 123 lazy dogs.").arg(Appearance.font.family.main)
+                        font.family: Appearance.font.family.main
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        color: Appearance.colors.colOnLayer1
+                        wrapMode: Text.WordWrap
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: `Mono (${Appearance.font.family.monospace}): fn main() => 0xDEAD_BEEF != 12345`
+                        font.family: Appearance.font.family.monospace
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: Appearance.colors.colPrimary
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                RippleButtonWithIcon {
+                    materialIcon: "refresh"
+                    mainText: Translation.tr("Rescan Fonts")
+                    onClicked: FontSwitcher.refresh()
+                }
+                RippleButtonWithIcon {
+                    materialIcon: "restart_alt"
+                    mainText: Translation.tr("Reset Default Fonts")
+                    onClicked: FontSwitcher.resetDefaults()
                 }
             }
         }
@@ -1886,243 +1921,21 @@ ContentPage {
                 }
             }
             ContentSubsection {
-                title: Translation.tr("Desktop Icons & Solar Theme")
+                title: Translation.tr("Ambient Particles & Accent Splash")
 
                 GroupedList {
-                    ConfigSwitch {
-                        buttonIcon: "folder"
-                        text: Translation.tr("Show ~/Desktop icons on wallpaper")
-                        checked: Config.options.background.desktopIcons.enable
-                        onCheckedChanged: { Config.options.background.desktopIcons.enable = checked }
-                    }
-                    ConfigSpinBox {
-                        icon: "photo_size_select_large"
-                        text: Translation.tr("Desktop icon size (px)")
-                        value: Config.options.background.desktopIcons.iconSize
-                        from: 36; to: 84; stepSize: 4
-                        onValueChanged: { Config.options.background.desktopIcons.iconSize = value }
-                    }
-                    ConfigSwitch {
-                        buttonIcon: "brightness_auto"
-                        text: Translation.tr("Auto Light/Dark theme switcher")
-                        checked: Config.options.appearance.solarTheme.enable
-                        onCheckedChanged: { Config.options.appearance.solarTheme.enable = checked }
-                    }
-                    ConfigComboBox {
-                        Layout.fillWidth: true
-                        buttonIcon: "wb_twilight"
-                        text: Translation.tr("Theme schedule mode")
-                        fieldWidth: 160
-                        model: [
-                            { displayName: Translation.tr("Sunrise / Sunset"), icon: "wb_twilight", value: "solar" },
-                            { displayName: Translation.tr("Fixed times"), icon: "schedule", value: "fixed" }
-                        ]
-                        currentValue: Config.options.appearance.solarTheme.mode
-                        onSelected: newValue => { Config.options.appearance.solarTheme.mode = newValue }
-                    }
-                    ConfigTextArea {
-                        buttonIcon: "light_mode"
-                        text: Translation.tr("Light mode time")
-                        description: Translation.tr("Used in Fixed times mode (HH:MM)")
-                        placeholderText: "07:00"
-                        fieldWidth: 110
-                        colBackground: Appearance.colors.colLayer2
-                        value: Config.options.appearance.solarTheme.lightTime
-                        onValueChanged: { Config.options.appearance.solarTheme.lightTime = value.trim() }
-                    }
-                    ConfigTextArea {
-                        buttonIcon: "dark_mode"
-                        text: Translation.tr("Dark mode time")
-                        description: Translation.tr("Used in Fixed times mode (HH:MM)")
-                        placeholderText: "19:00"
-                        fieldWidth: 110
-                        colBackground: Appearance.colors.colLayer2
-                        value: Config.options.appearance.solarTheme.darkTime
-                        onValueChanged: { Config.options.appearance.solarTheme.darkTime = value.trim() }
-                    }
-                }
-            }
-
-            ContentSubsection {
-                title: Translation.tr("Bar GitHub Activity & Greeter")
-
-                GroupedList {
-                    ConfigTextArea {
-                        buttonIcon: "code"
-                        text: Translation.tr("GitHub username")
-                        description: Translation.tr("Add 'GitHub Activity' in Bar Layout")
-                        placeholderText: "ImmortalCrow"
-                        fieldWidth: 180
-                        colBackground: Appearance.colors.colLayer2
-                        value: Config.options.bar.github.username
-                        onValueChanged: { Config.options.bar.github.username = value.trim() }
-                    }
-                    ConfigTextArea {
-                        buttonIcon: "waving_hand"
-                        text: Translation.tr("Custom Greeter text")
-                        description: Translation.tr("Blank = Good Morning/Evening, {user}")
-                        placeholderText: "Hello, {user}"
-                        fieldWidth: 180
-                        colBackground: Appearance.colors.colLayer2
-                        value: Config.options.bar.greeter.customText
-                        onValueChanged: { Config.options.bar.greeter.customText = value.trim() }
-                    }
-                }
-            }
-
-            ContentSubsection {
-                title: Translation.tr("Retro / Matrix Screensaver")
-
-                GroupedList {
-                    ConfigComboBox {
-                        Layout.fillWidth: true
-                        buttonIcon: "auto_awesome_motion"
-                        text: Translation.tr("Screensaver style")
-                        fieldWidth: 180
-                        currentValue: Config.options.screensaver.style
-                        model: [
-                            { displayName: Translation.tr("Matrix Rain"),   icon: "terminal",      value: "matrix"     },
-                            { displayName: Translation.tr("ASCII Clock"),   icon: "schedule",      value: "asciiClock" },
-                            { displayName: Translation.tr("Warp Starfield"),icon: "auto_awesome",  value: "starfield"  },
-                            { displayName: Translation.tr("Bouncing Logo"), icon: "animation",     value: "bouncing"   }
-                        ]
-                        onSelected: newValue => { Config.options.screensaver.style = newValue }
-                    }
-                    ConfigTextArea {
-                        buttonIcon: "title"
-                        text: Translation.tr("Banner text")
-                        description: Translation.tr("Displayed in ASCII Clock, Matrix, and Bouncing modes")
-                        placeholderText: "QSCROW"
-                        fieldWidth: 160
-                        colBackground: Appearance.colors.colLayer2
-                        value: Config.options.screensaver.bannerText
-                        onValueChanged: { Config.options.screensaver.bannerText = value.trim() || "QSCROW" }
-                    }
-                    ConfigSpinBox {
-                        icon: "hourglass_bottom"
-                        text: Translation.tr("Auto-start after idle (min, 0 = manual only)")
-                        value: Config.options.screensaver.idleMinutes
-                        from: 0; to: 60; stepSize: 1
-                        onValueChanged: { Config.options.screensaver.idleMinutes = value }
-                    }
-                }
-
-                RippleButtonWithIcon {
-                    materialIcon: "play_arrow"
-                    mainText: Translation.tr("Launch Screensaver (Tab cycles styles)")
-                    onClicked: {
-                        GlobalStates.settingsOpen = false;
-                        GlobalStates.screensaverOpen = true;
-                    }
-                }
-            }
-
-            ContentSubsection {
-                title: Translation.tr("Live System Font Switcher")
-
-                GroupedList {
-                    ConfigComboBox {
-                        Layout.fillWidth: true
-                        buttonIcon: "font_download"
-                        text: Translation.tr("UI Font")
-                        fieldWidth: 210
-                        currentValue: Config.options.appearance.fonts.main
-                        model: (FontSwitcher.uiFonts ?? []).map(f => ({ displayName: f, icon: "text_fields", value: f }))
-                        onSelected: newValue => FontSwitcher.setUiFont(newValue)
-                    }
-                    ConfigComboBox {
-                        Layout.fillWidth: true
-                        buttonIcon: "code"
-                        text: Translation.tr("Monospace Font")
-                        fieldWidth: 210
-                        currentValue: Config.options.appearance.fonts.monospace
-                        model: (FontSwitcher.monoFonts ?? []).map(f => ({ displayName: f, icon: "terminal", value: f }))
-                        onSelected: newValue => FontSwitcher.setMonoFont(newValue, Config.options.fontSwitcher.syncKitty)
-                    }
-                    ConfigSwitch {
-                        buttonIcon: "terminal"
-                        text: Translation.tr("Sync monospace font to Kitty terminal")
-                        checked: Config.options.fontSwitcher.syncKitty
-                        onCheckedChanged: { Config.options.fontSwitcher.syncKitty = checked }
-                    }
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: fontPrevCol.implicitHeight + 16
-                    radius: Appearance.rounding.normal
-                    color: Appearance.colors.colLayer1
-
-                    ColumnLayout {
-                        id: fontPrevCol
-                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
-                        spacing: 4
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: Translation.tr("UI Preview (%1) — The quick brown fox jumps over 123 lazy dogs.").arg(Appearance.font.family.main)
-                            font.family: Appearance.font.family.main
-                            font.pixelSize: Appearance.font.pixelSize.small
-                            color: Appearance.colors.colOnLayer1
-                            wrapMode: Text.WordWrap
-                        }
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: `Mono (${Appearance.font.family.monospace}): fn main() => 0xDEAD_BEEF != 12345`
-                            font.family: Appearance.font.family.monospace
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colPrimary
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    RippleButtonWithIcon {
-                        materialIcon: "refresh"
-                        mainText: Translation.tr("Rescan Fonts")
-                        onClicked: FontSwitcher.refresh()
-                    }
-                    RippleButtonWithIcon {
-                        materialIcon: "restart_alt"
-                        mainText: Translation.tr("Reset Default Fonts")
-                        onClicked: FontSwitcher.resetDefaults()
-                    }
-                }
-            }
-
-            ContentSubsection {
-                title: Translation.tr("Kazahana Visuals (Living Scenes, Particles & Accent Splash)")
-
-                GroupedList {
-                    ConfigComboBox {
-                        Layout.fillWidth: true
-                        buttonIcon: "landscape"
-                        text: Translation.tr("Living reactive wallpaper scene")
-                        fieldWidth: 200
-                        currentValue: Config.options.background.livingScene
-                        model: [
-                            { displayName: Translation.tr("Off (Normal wallpaper)"), icon: "block",          value: "" },
-                            { displayName: Translation.tr("Garyu (Dragon & Embers)"),icon: "local_fire_department", value: "garyu" },
-                            { displayName: Translation.tr("Nagisa (Sand & Waves)"),  icon: "waves",          value: "nagisa" },
-                            { displayName: Translation.tr("Yoake (Misty Lake)"),     icon: "water",          value: "yoake" },
-                            { displayName: Translation.tr("Susuki (Silver Grass)"),  icon: "grass",          value: "susuki" }
-                        ]
-                        onSelected: newValue => { Config.options.background.livingScene = newValue }
-                    }
                     ConfigComboBox {
                         Layout.fillWidth: true
                         buttonIcon: "ac_unit"
-                        text: Translation.tr("Ambient particle style (Winter Snow toggle)")
+                        text: Translation.tr("Ambient particle style (Right Sidebar button)")
                         fieldWidth: 200
                         currentValue: Config.options.winter.style
                         model: [
-                            { displayName: Translation.tr("Winter Snow"),        icon: "ac_unit",      value: "snow" },
+                            { displayName: Translation.tr("Winter Snow"),        icon: "ac_unit",       value: "snow" },
                             { displayName: Translation.tr("Kazahana Sakura"),    icon: "filter_vintage",value: "sakura" },
-                            { displayName: Translation.tr("Soap Bubbles"),       icon: "bubble_chart", value: "bubbles" },
-                            { displayName: Translation.tr("Fireflies"),          icon: "flare",        value: "fireflies" },
-                            { displayName: Translation.tr("Autumn Leaves"),      icon: "eco",          value: "leaves" }
+                            { displayName: Translation.tr("Soap Bubbles"),       icon: "bubble_chart",  value: "bubbles" },
+                            { displayName: Translation.tr("Fireflies"),          icon: "flare",         value: "fireflies" },
+                            { displayName: Translation.tr("Autumn Leaves"),      icon: "eco",           value: "leaves" }
                         ]
                         onSelected: newValue => { Config.options.winter.style = newValue }
                     }
@@ -2148,6 +1961,102 @@ ContentPage {
                         toggled: Persistent.states.winter.enable
                         onClicked: Persistent.states.winter.enable = !Persistent.states.winter.enable
                     }
+                }
+            }
+        }
+
+        ContentSection {
+            icon: "brightness_auto"
+            title: Translation.tr("Solar Light / Dark Schedule")
+            shape: MaterialShape.Shape.Sunny
+
+            GroupedList {
+                ConfigSwitch {
+                    buttonIcon: "brightness_auto"
+                    text: Translation.tr("Auto Light/Dark theme switcher")
+                    checked: Config.options.appearance.solarTheme.enable
+                    onCheckedChanged: { Config.options.appearance.solarTheme.enable = checked }
+                }
+                ConfigComboBox {
+                    Layout.fillWidth: true
+                    buttonIcon: "wb_twilight"
+                    text: Translation.tr("Theme schedule mode")
+                    fieldWidth: 160
+                    model: [
+                        { displayName: Translation.tr("Sunrise / Sunset"), icon: "wb_twilight", value: "solar" },
+                        { displayName: Translation.tr("Fixed times"), icon: "schedule", value: "fixed" }
+                    ]
+                    currentValue: Config.options.appearance.solarTheme.mode
+                    onSelected: newValue => { Config.options.appearance.solarTheme.mode = newValue }
+                }
+                ConfigTextArea {
+                    buttonIcon: "light_mode"
+                    text: Translation.tr("Light mode time")
+                    description: Translation.tr("Used in Fixed times mode (HH:MM)")
+                    placeholderText: "07:00"
+                    fieldWidth: 110
+                    colBackground: Appearance.colors.colLayer2
+                    value: Config.options.appearance.solarTheme.lightTime
+                    onValueChanged: { Config.options.appearance.solarTheme.lightTime = value.trim() }
+                }
+                ConfigTextArea {
+                    buttonIcon: "dark_mode"
+                    text: Translation.tr("Dark mode time")
+                    description: Translation.tr("Used in Fixed times mode (HH:MM)")
+                    placeholderText: "19:00"
+                    fieldWidth: 110
+                    colBackground: Appearance.colors.colLayer2
+                    value: Config.options.appearance.solarTheme.darkTime
+                    onValueChanged: { Config.options.appearance.solarTheme.darkTime = value.trim() }
+                }
+            }
+        }
+
+        ContentSection {
+            icon: "auto_awesome_motion"
+            title: Translation.tr("Retro / Matrix Screensaver")
+            shape: MaterialShape.Shape.Clover4Leaf
+
+            GroupedList {
+                ConfigComboBox {
+                    Layout.fillWidth: true
+                    buttonIcon: "auto_awesome_motion"
+                    text: Translation.tr("Screensaver style")
+                    fieldWidth: 180
+                    currentValue: Config.options.screensaver.style
+                    model: [
+                        { displayName: Translation.tr("Matrix Rain"),   icon: "terminal",      value: "matrix"     },
+                        { displayName: Translation.tr("ASCII Clock"),   icon: "schedule",      value: "asciiClock" },
+                        { displayName: Translation.tr("Warp Starfield"),icon: "auto_awesome",  value: "starfield"  },
+                        { displayName: Translation.tr("Bouncing Logo"), icon: "animation",     value: "bouncing"   }
+                    ]
+                    onSelected: newValue => { Config.options.screensaver.style = newValue }
+                }
+                ConfigTextArea {
+                    buttonIcon: "title"
+                    text: Translation.tr("Banner text")
+                    description: Translation.tr("Displayed in ASCII Clock, Matrix, and Bouncing modes")
+                    placeholderText: "QSCROW"
+                    fieldWidth: 160
+                    colBackground: Appearance.colors.colLayer2
+                    value: Config.options.screensaver.bannerText
+                    onValueChanged: { Config.options.screensaver.bannerText = value.trim() || "QSCROW" }
+                }
+                ConfigSpinBox {
+                    icon: "hourglass_bottom"
+                    text: Translation.tr("Auto-start after idle (min, 0 = manual only)")
+                    value: Config.options.screensaver.idleMinutes
+                    from: 0; to: 60; stepSize: 1
+                    onValueChanged: { Config.options.screensaver.idleMinutes = value }
+                }
+            }
+
+            RippleButtonWithIcon {
+                materialIcon: "play_arrow"
+                mainText: Translation.tr("Launch Screensaver (Tab cycles styles)")
+                onClicked: {
+                    GlobalStates.settingsOpen = false;
+                    GlobalStates.screensaverOpen = true;
                 }
             }
         }

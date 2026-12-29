@@ -25,6 +25,14 @@ Item {
         const count = Wallpapers.wallpaperModel.count;
         if (count <= 0) return;
         root.currentIndex = Math.max(0, Math.min(count - 1, root.currentIndex + delta));
+        const row = Math.floor(root.currentIndex / root.columns);
+        const targetY = 12 + row * (root.cellHeight * 0.80);
+        const maxY = Math.max(0, flick.contentHeight - flick.height);
+        if (targetY < flick.contentY) {
+            flick.contentY = Math.max(0, targetY - 12);
+        } else if (targetY + root.cellHeight > flick.contentY + flick.height) {
+            flick.contentY = Math.min(maxY, targetY + root.cellHeight - flick.height + 16);
+        }
     }
 
     function activateCurrent() {

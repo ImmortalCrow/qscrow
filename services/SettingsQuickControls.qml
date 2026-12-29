@@ -562,12 +562,16 @@ Singleton {
             () => root.hypr.animations.animation,
             value => {
                 root.hypr.animations.animation = value;
-                Quickshell.execDetached(["python3", HyprlandConfig.configuratorScriptPath, "--anim-preset", value]);
+                Quickshell.execDetached(["bash", "-c", 'python3 "$1" --anim-preset "$2" && hyprctl reload', "_", HyprlandConfig.configuratorScriptPath, value]);
             },
             [
-                { displayName: Translation.tr("Elastic"),   icon: "move_selection_right", value: "fast"   },
-                { displayName: Translation.tr("Normal"),    icon: "animation",            value: "normal" },
-                { displayName: Translation.tr("Niri Like"), icon: "mobiledata_arrows",    value: "niri"   }
+                { displayName: Translation.tr("Elastic"),         icon: "move_selection_right", value: "fast" },
+                { displayName: Translation.tr("Normal"),          icon: "animation",            value: "normal" },
+                { displayName: Translation.tr("Niri Like"),       icon: "mobiledata_arrows",    value: "niri" },
+                { displayName: Translation.tr("ML4W Fast"),       icon: "bolt",                 value: "ml4w_fast" },
+                { displayName: Translation.tr("HyDE Optimized"),  icon: "speed",                value: "hyde_optimized" },
+                { displayName: Translation.tr("Snappy Dynamic"),  icon: "auto_awesome",         value: "snappy_dynamic" },
+                { displayName: Translation.tr("Minimal"),         icon: "minimize",             value: "minimal" }
             ]
         )
     })

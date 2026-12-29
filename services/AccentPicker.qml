@@ -102,6 +102,6 @@ Singleton {
     function dismissAndResetSubmap() {
         cancel()
         if (WM.compositor === "hyprland")
-            Hyprland.dispatch("submap reset")
+            Hyprland.dispatch('hl.dsp.submap("reset")')
     }
 }

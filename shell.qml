@@ -6,6 +6,7 @@
 // Remove two slashes below and adjust the value to change the UI scale
 ////@ pragma Env QT_SCALE_FACTOR=1
 import "modules/common"
+import "modules/ii/equalizer"
 import "services"
 import "panelFamilies"
 import QtQuick
@@ -43,6 +44,12 @@ ShellRoot {
             if (Config.options.hyprland.autostartApps.enable &&
                 Config.options.hyprland.autostartApps.apps.length > 0) {
                 autostartProc.running = true
+            }
+
+            if (Config.options?.sidebar?.phone?.enable) {
+                void KdeConnectService.ready
+                void PhoneScrcpyService.available
+                void PhoneContactsService.ready
             }
         }
     }
@@ -84,6 +91,7 @@ ShellRoot {
         void SystemMaintenance.busy
         void TimedDnd.timedActive
         void SuikinAudio.enabled
+        void EqualizerAutoService.autoEnabled
     }
     
     PanelFamilyLoader {

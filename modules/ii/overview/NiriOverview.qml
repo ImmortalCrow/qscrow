@@ -204,7 +204,7 @@ Item {
             if (toPos !== fromPos && toPos < toWsWindows.length) {
                 var targetAddr = toWsWindows[toPos].address
                 Hyprland.dispatch(`hl.dsp.focus({ window = "address:${targetAddr}" })`)
-                Hyprland.dispatch(`hl.dsp.window.swap({ window = "address:${addr}" })`)
+                Hyprland.dispatch(`hl.dsp.window.swap({ target = "address:${addr}" })`)
             }
         } else {
             Hyprland.dispatch(`hl.dsp.window.move({ workspace = ${toWs}, follow = false, window = "address:${addr}" })`)

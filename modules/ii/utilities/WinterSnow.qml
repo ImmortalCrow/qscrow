@@ -128,6 +128,13 @@ Scope {
                         onWidthChanged: initItems()
                         Component.onCompleted: initItems()
 
+                        Connections {
+                            target: root
+                            function onParticleStyleChanged() {
+                                if (root.particleStyle !== "snow") ambientCanvas.initItems();
+                            }
+                        }
+
                         Timer {
                             interval: 33
                             repeat: true

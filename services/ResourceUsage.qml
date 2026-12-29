@@ -2,6 +2,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import qs.modules.common
+import qs.services
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -259,7 +260,7 @@ Singleton {
     Process {
         id: gpuProc
         environment: ({ LANG: "C", LC_ALL: "C" })
-        command: ["bash", Quickshell.shellPath("scripts/diagnostics/gpu-usage.sh")]
+        command: CoreBinary.command(["gpu-usage"], ["bash", Quickshell.shellPath("scripts/diagnostics/gpu-usage.sh")])
         running: false
         stdout: StdioCollector {
             onStreamFinished: {

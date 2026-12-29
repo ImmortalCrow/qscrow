@@ -564,17 +564,6 @@ Singleton {
 
     property string mathResult: ""
     property string helperScriptPath: FileUtils.trimFileProtocol(Quickshell.shellPath("scripts/super_menu_helper.py"))
-    // Apps launched from search must not inherit Quickshell's possibly stale
-    // DISPLAY/XAUTHORITY. The wrapper sources scripts/gui-env.sh first, which
-    // matters for X11/Electron apps (YouTube Music, Antigravity, Outlook, ...).
-    property string guiLaunchScriptPath: FileUtils.trimFileProtocol(Quickshell.shellPath("scripts/launch-gui-app.sh"))
-
-    function guiLaunchArgs(command): var {
-        const args = ["bash", root.guiLaunchScriptPath];
-        for (let i = 0; i < (command?.length ?? 0); i++)
-            args.push(String(command[i]));
-        return args;
-    }
     readonly property var helperCommand: ["env", "QS_OMNI_HISTORY=" + (Config.options.search.omni.enableBrowserHistory ? "1" : "0"), "python3", helperScriptPath]
     property var fileSearchResults: []
     property string lastFileQuery: ""
@@ -625,7 +614,11 @@ Singleton {
         function search(isPlay, q) {
             spotifyHistoryProc.running = false;
             spotifyHistoryProc.targetQuery = q.toLowerCase();
-            spotifyHistoryProc.command = [...root.helperCommand, "spotify-history", isPlay ? "play" : "queue", q];
+            const mode = isPlay ? "play" : "queue";
+            spotifyHistoryProc.command = CoreBinary.command(
+                ["menu", "spotify-history", mode, q],
+                [...root.helperCommand, "spotify-history", mode, q]
+            );
             spotifyHistoryProc.running = true;
         }
         stdout: SplitParser {
@@ -657,13 +650,12 @@ Singleton {
         function search(q) {
             suggestionProc.running = false;
             suggestionProc.targetQuery = q.toLowerCase();
-            suggestionProc.command = [
-                ...root.helperCommand,
-                "suggestions",
-                q,
-                (Config.options.search.omni.enableBrowserHistory || root.linksTabActive) ? "1" : "0",
-                Config.options.search.omni.enableSpotify ? "1" : "0",
-            ];
+            const incBrowser = (Config.options.search.omni.enableBrowserHistory || root.linksTabActive) ? "1" : "0";
+            const incSpotify = Config.options.search.omni.enableSpotify ? "1" : "0";
+            suggestionProc.command = CoreBinary.command(
+                ["menu", "suggestions", q, incBrowser, incSpotify],
+                [...root.helperCommand, "suggestions", q, incBrowser, incSpotify]
+            );
             suggestionProc.running = true;
         }
         stdout: SplitParser {

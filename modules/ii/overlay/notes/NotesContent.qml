@@ -542,11 +542,11 @@ OverlayBackground {
         id: noteFile
         path: Qt.resolvedUrl(Directories.notesPath)
         onLoaded: {
-            root.content = noteFile.text();
-            if (root.content !== root.content) {
+            const incoming = noteFile.text();
+            if (root.content !== incoming) {
                 const previousCursor = textInput.cursorPosition;
                 const previousAnchor = textInput.selectionStart;
-                root.content = root.content;
+                root.content = incoming;
                 applySelection(previousCursor, previousAnchor);
             }
             if (pendingReload) {

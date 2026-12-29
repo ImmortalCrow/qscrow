@@ -20,7 +20,7 @@ Rectangle {
     radius: Appearance.rounding.normal
     color: Appearance.colors.colLayer1
     clip: true
-    implicitHeight: collapsed ? collapsedBottomWidgetGroupRow.implicitHeight : 350
+    implicitHeight: collapsed ? collapsedBottomWidgetGroupRow.implicitHeight : 390
     property int selectedTab: Persistent.states.sidebar.bottomGroup.tab
     property int previousIndex: -1
     property bool collapsed: Persistent.states.sidebar.bottomGroup.collapsed
@@ -172,44 +172,52 @@ Rectangle {
             Layout.fillWidth: false
             Layout.leftMargin: 10
             Layout.topMargin: 10
-            implicitWidth: tabBar.implicitWidth
-            // Navigation rail buttons
-            NavigationRailTabArray {
-                id: tabBar
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: 5
-                currentIndex: root.selectedTab
-                expanded: false
-                Repeater {
-                    model: root.tabs
-                    NavigationRailButton {
-                        required property int index
-                        required property var modelData
-                        showToggledHighlight: false
-                        toggled: root.selectedTab == index
-                        buttonText: modelData.name
-                        buttonIcon: modelData.icon
-                        onPressed: {
-                            root.selectedTab = index;
-                            Persistent.states.sidebar.bottomGroup.tab = index;
-                        }
+            implicitWidth: Math.max(tabBar.implicitWidth + 6, collapseBtn.implicitWidth + 4)
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.topMargin: 2
+                anchors.bottomMargin: 2
+                spacing: 4
+
+                // Collapse button cleanly above the nav rail (never overlaps tabs)
+                CalendarHeaderButton {
+                    id: collapseBtn
+                    Layout.alignment: Qt.AlignHCenter
+                    forceCircle: true
+                    downAction: () => {
+                        root.setCollapsed(true);
+                    }
+                    contentItem: MaterialSymbol {
+                        text: "keyboard_arrow_down"
+                        iconSize: Appearance.font.pixelSize.larger
+                        horizontalAlignment: Text.AlignHCenter
+                        color: Appearance.colors.colOnLayer1
                     }
                 }
-            }
-            // Collapse button
-            CalendarHeaderButton {
-                anchors.left: parent.left
-                anchors.top: parent.top
-                forceCircle: true
-                downAction: () => {
-                    root.setCollapsed(true);
-                }
-                contentItem: MaterialSymbol {
-                    text: "keyboard_arrow_down"
-                    iconSize: Appearance.font.pixelSize.larger
-                    horizontalAlignment: Text.AlignHCenter
-                    color: Appearance.colors.colOnLayer1
+
+                // Navigation rail buttons
+                NavigationRailTabArray {
+                    id: tabBar
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.fillHeight: true
+                    currentIndex: root.selectedTab
+                    expanded: false
+                    Repeater {
+                        model: root.tabs
+                        NavigationRailButton {
+                            required property int index
+                            required property var modelData
+                            showToggledHighlight: false
+                            toggled: root.selectedTab == index
+                            buttonText: modelData.name
+                            buttonIcon: modelData.icon
+                            onPressed: {
+                                root.previousIndex = root.selectedTab;
+                                root.selectedTab = index;
+                                Persistent.states.sidebar.bottomGroup.tab = index;
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -232,9 +240,9 @@ Rectangle {
                 Connections {
                     target: root
                     function onSelectedTabChanged() {
-                        if (root.currentTab > root.previousIndex)
+                        if (root.selectedTab > root.previousIndex)
                             tabSwitchBehavior.animation.down = true;
-                        else if (root.currentTab < root.previousIndex)
+                        else if (root.selectedTab < root.previousIndex)
                             tabSwitchBehavior.animation.down = false;
                         tabStack.source = root.tabs[root.selectedTab].widget;
                     }

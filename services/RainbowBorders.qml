@@ -121,6 +121,19 @@ Singleton {
     }
 
     Process {
+        id: nativeRainbowProc
+        command: [CoreBinary.binaryPath, "rainbow-borders", String(root.speedMs)]
+        running: root.enabled && WM.compositor === "hyprland" && CoreBinary.available
+    }
+
+    onSpeedMsChanged: {
+        if (nativeRainbowProc.running) {
+            nativeRainbowProc.running = false;
+            nativeRainbowProc.running = Qt.binding(() => root.enabled && WM.compositor === "hyprland" && CoreBinary.available);
+        }
+    }
+
+    Process {
         id: applyBorderProc
         running: false
     }
@@ -129,7 +142,7 @@ Singleton {
         id: rainbowTimer
         interval: root.speedMs
         repeat: true
-        running: root.enabled && WM.compositor === "hyprland"
+        running: root.enabled && WM.compositor === "hyprland" && !CoreBinary.available
         onTriggered: {
             if (applyBorderProc.running) return;
             root.hue = (root.hue + 9) % 360;

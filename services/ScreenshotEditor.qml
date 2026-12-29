@@ -135,7 +135,8 @@ Singleton {
 
     /** Whether an eraser point is close enough to hit the stroke. */
     function strokeHit(stroke, point, radius) {
-        const padding = radius + (stroke.width ?? 0) / 2;
+        const extra = stroke.kind === "step" ? Math.max(14, (stroke.width ?? 4) * 2.6) : 0;
+        const padding = radius + (stroke.width ?? 0) / 2 + extra;
         const points = stroke.points ?? [];
         if (points.length === 1) return Math.hypot(point.x - points[0].x, point.y - points[0].y) <= padding;
         for (let i = 1; i < points.length; ++i) {

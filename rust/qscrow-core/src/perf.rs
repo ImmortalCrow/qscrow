@@ -2560,6 +2560,64 @@ fn run_watch(args: &[String]) -> i32 {
     0
 }
 
+pub fn run_gpu_usage() -> i32 {
+    let mut gpus = find_gpus();
+    if gpus.is_empty() {
+        return 0;
+    }
+    let has_intel = gpus.iter().any(|g| g.vendor == "intel" && !g.suspended());
+    let now = now_unix();
+    if has_intel {
+        for g in &mut gpus {
+            if g.vendor == "intel" {
+                let _ = g.sample(now);
+            }
+        }
+        thread::sleep(Duration::from_millis(120));
+    }
+    let now2 = now_unix();
+    let json_f64 = |map: &BTreeMap<String, Json>, key: &str| -> f64 {
+        match map.get(key) {
+            Some(Json::Float(v)) => *v,
+            Some(Json::Int(v)) => *v as f64,
+            _ => 0.0,
+        }
+    };
+    for g in &mut gpus {
+        let sample = g.sample(now2);
+        let Json::Object(map) = sample else { continue };
+        let suspended = matches!(map.get("state"), Some(Json::Str(s)) if s == "suspended");
+        let usage_pct = if suspended {
+            0
+        } else {
+            (json_f64(&map, "usage") * 100.0).round().clamp(0.0, 100.0) as i64
+        };
+        let vram_used_kb = if suspended {
+            0
+        } else {
+            (json_f64(&map, "vramUsed") / 1024.0).round().max(0.0) as i64
+        };
+        let vram_total_kb = if suspended {
+            (g.vram_total / 1024.0).round().max(0.0) as i64
+        } else {
+            let t = json_f64(&map, "vramTotal");
+            let bytes = if t > 0.0 { t } else { g.vram_total };
+            (bytes / 1024.0).round().max(0.0) as i64
+        };
+        let temp_c = if suspended {
+            0
+        } else {
+            json_f64(&map, "temp").round().max(0.0) as i64
+        };
+        let clean_name = g.short_name.replace('|', " ");
+        println!(
+            "{}|{}|{}|{}|{}|{}",
+            g.vendor, clean_name, usage_pct, vram_used_kb, vram_total_kb, temp_c
+        );
+    }
+    0
+}
+
 pub fn run(args: &[String]) -> i32 {
     sys::set_pdeathsig(sys::SIGKILL);
     sys::install_stop_handlers();

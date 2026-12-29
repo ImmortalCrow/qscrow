@@ -1499,5 +1499,117 @@ ContentPage {
                 }
             }
         }
+
+        ContentSection {
+            icon: "auto_fix_high"
+            title: Translation.tr("Workflows, Input & Sidepad")
+            shape: MaterialShape.Shape.Puffy
+
+            GroupedList {
+                ConfigSwitch {
+                    buttonIcon: "sports_esports"
+                    text: Translation.tr("Auto-enable Game Mode for target apps")
+                    checked: Config.options.gameMode.autoEnable
+                    onCheckedChanged: { Config.options.gameMode.autoEnable = checked }
+                }
+                ConfigTextArea {
+                    buttonIcon: "videogame_asset"
+                    text: Translation.tr("Auto Game Mode target classes")
+                    description: Translation.tr("Comma-separated Hyprland class substrings")
+                    placeholderText: "steam_app_, gamescope, lutris"
+                    fieldWidth: 200
+                    colBackground: Appearance.colors.colLayer2
+                    value: (Config.options.gameMode.targetApps ?? []).join(", ")
+                    onValueChanged: {
+                        Config.options.gameMode.targetApps = value
+                            .split(",")
+                            .map(s => s.trim())
+                            .filter(s => s.length > 0);
+                    }
+                }
+                ConfigSwitch {
+                    buttonIcon: "keyboard"
+                    text: Translation.tr("Remember keyboard layout per window")
+                    checked: Config.options.keyboard.perWindowLayout
+                    onCheckedChanged: { Config.options.keyboard.perWindowLayout = checked }
+                }
+                ConfigSwitch {
+                    buttonIcon: "restart_alt"
+                    text: Translation.tr("Reset new windows to default layout")
+                    enabled: Config.options.keyboard.perWindowLayout
+                    checked: Config.options.keyboard.resetNewWindowLayout
+                    onCheckedChanged: { Config.options.keyboard.resetNewWindowLayout = checked }
+                }
+                ConfigTextArea {
+                    buttonIcon: "terminal"
+                    text: Translation.tr("Dropdown terminal command (Super + `)")
+                    description: Translation.tr("Blank = auto-detect default terminal (kitty/foot/alacritty)")
+                    placeholderText: "kitty --class qscrow-dropdown-term"
+                    fieldWidth: 210
+                    colBackground: Appearance.colors.colLayer2
+                    value: Config.options.dropdownTerminal.command
+                    onValueChanged: { Config.options.dropdownTerminal.command = value.trim() }
+                }
+                ConfigTextArea {
+                    buttonIcon: "view_sidebar"
+                    text: Translation.tr("Sidepad app command (Super + Shift + D)")
+                    description: Translation.tr("Any app to dock in the slide-in edge drawer")
+                    placeholderText: "kitty --class qscrow-sidepad"
+                    fieldWidth: 220
+                    colBackground: Appearance.colors.colLayer2
+                    value: Config.options.sidepad.command
+                    onValueChanged: { Config.options.sidepad.command = value.trim() }
+                }
+                ConfigTextArea {
+                    buttonIcon: "filter_center_focus"
+                    text: Translation.tr("Sidepad window class (optional)")
+                    description: Translation.tr("Blank = auto-match from command name")
+                    placeholderText: "qscrow-sidepad"
+                    fieldWidth: 180
+                    colBackground: Appearance.colors.colLayer2
+                    value: Config.options.sidepad.windowClass
+                    onValueChanged: { Config.options.sidepad.windowClass = value.trim() }
+                }
+                ConfigComboBox {
+                    Layout.fillWidth: true
+                    buttonIcon: "dock_to_right"
+                    text: Translation.tr("Sidepad edge")
+                    fieldWidth: 150
+                    currentValue: Config.options.sidepad.side
+                    model: [
+                        { displayName: Translation.tr("Right"), icon: "dock_to_left", value: "right" },
+                        { displayName: Translation.tr("Left"),  icon: "dock_to_right", value: "left" }
+                    ]
+                    onSelected: newValue => { Config.options.sidepad.side = newValue }
+                }
+                ConfigSpinBox {
+                    icon: "width"
+                    text: Translation.tr("Sidepad width (% of monitor)")
+                    value: Config.options.sidepad.widthPercent
+                    from: 25; to: 75; stepSize: 2
+                    onValueChanged: { Config.options.sidepad.widthPercent = value }
+                }
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+                RippleButtonWithIcon {
+                    materialIcon: "terminal"
+                    mainText: Translation.tr("Toggle Dropdown Terminal")
+                    onClicked: DropdownTerminal.toggle()
+                }
+                RippleButtonWithIcon {
+                    materialIcon: TilingLayout.activeSpec?.icon ?? "dashboard"
+                    mainText: Translation.tr("Layout: %1").arg(TilingLayout.activeSpec?.name ?? "Dwindle")
+                    onClicked: TilingLayout.cycle()
+                }
+                RippleButtonWithIcon {
+                    materialIcon: "view_sidebar"
+                    mainText: Translation.tr("Toggle Sidepad")
+                    onClicked: SidepadService.toggle()
+                }
+            }
+        }
     }
 }

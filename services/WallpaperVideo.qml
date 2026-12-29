@@ -79,9 +79,8 @@ Singleton {
     Timer {
         interval: 100
         repeat: true
-        running: true
+        running: !root.paused && (Images.isVideoPath(root.desktopRawSource) || Images.isVideoPath(root.lockRawSource))
         onTriggered: {
-            if (root.paused) return;
             const now = Date.now();
             root.desktopElapsed = now - root.desktopEpoch;
             root.lockElapsed = now - root.lockEpoch;

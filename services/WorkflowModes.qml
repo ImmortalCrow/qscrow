@@ -73,6 +73,42 @@ Singleton {
         if (Persistent.states?.rainbowBorders) Persistent.states.rainbowBorders.enable = false;
     }
 
+    Timer {
+        id: reapplyLiveStateTimer
+        interval: 280
+        repeat: false
+        onTriggered: {
+            if (WM.compositor !== "hyprland") return;
+            if (ScreenShaders.active) ScreenShaders.apply(ScreenShaders.activeId, true);
+            if (TilingLayout.layout && TilingLayout.layout !== "dwindle") {
+                TilingLayout.setLayout(TilingLayout.layout, true);
+            }
+        }
+    }
+
+    function _applyModeHyprland(modeId) {
+        if (WM.compositor !== "hyprland") return;
+        const resetLua = "hl.config({ animations = { enabled = true }, general = { gaps_in = 4, gaps_out = 8, border_size = 2, allow_tearing = false }, decoration = { rounding = 12, blur = { enabled = true }, shadow = { enabled = true } } })";
+        if (modeId === "power_saver") {
+            Quickshell.execDetached([
+                "hyprctl", "eval",
+                `${resetLua}; hl.config({ animations = { enabled = false }, decoration = { blur = { enabled = false }, shadow = { enabled = false }, dim_inactive = false } })`
+            ]);
+        } else if (modeId === "focus") {
+            Quickshell.execDetached([
+                "hyprctl", "eval",
+                `${resetLua}; hl.config({ general = { gaps_in = 2, gaps_out = 4 }, decoration = { dim_inactive = false } })`
+            ]);
+        } else if (modeId === "gaming") {
+            Quickshell.execDetached([
+                "hyprctl", "eval",
+                "hl.config({ animations = { enabled = false }, general = { gaps_in = 0, gaps_out = 0, border_size = 1, allow_tearing = true }, decoration = { rounding = 0, blur = { enabled = false }, shadow = { enabled = false } } })"
+            ]);
+        } else if (modeId === "presentation") {
+            Quickshell.execDetached(["hyprctl", "eval", resetLua]);
+        }
+    }
+
     function setMode(modeId, silent) {
         const spec = root.modes.find(m => m.id === modeId) ?? root.modes[0];
         if (spec.id === root.currentMode && !silent) return;
@@ -81,45 +117,29 @@ Singleton {
             root.currentMode = "default";
             if (WM.compositor === "hyprland") {
                 Quickshell.execDetached(["hyprctl", "reload"]);
+                reapplyLiveStateTimer.restart();
             }
             root._setPowerProfile(PowerProfile.Balanced);
             root._restoreSnapshot();
         } else {
             root._captureSnapshot();
             root.currentMode = spec.id;
+            root._pauseDistractions();
 
             if (spec.id === "power_saver") {
-                root._pauseDistractions();
-                if (WM.compositor === "hyprland") {
-                    Quickshell.execDetached([
-                        "hyprctl", "eval",
-                        "hl.config({ animations = { enabled = false }, decoration = { blur = { enabled = false }, shadow = { enabled = false }, dim_inactive = false } })"
-                    ]);
-                }
+                root._applyModeHyprland("power_saver");
                 root._setPowerProfile(PowerProfile.PowerSaver);
             } else if (spec.id === "focus") {
-                root._pauseDistractions();
                 Notifications.silent = true;
-                if (WM.compositor === "hyprland") {
-                    Quickshell.execDetached([
-                        "hyprctl", "eval",
-                        "hl.config({ general = { gaps_in = 2, gaps_out = 4 }, decoration = { dim_inactive = false } })"
-                    ]);
-                }
+                root._applyModeHyprland("focus");
                 root._setPowerProfile(PowerProfile.Balanced);
             } else if (spec.id === "gaming") {
-                root._pauseDistractions();
-                if (WM.compositor === "hyprland") {
-                    Quickshell.execDetached([
-                        "hyprctl", "eval",
-                        "hl.config({ animations = { enabled = false }, general = { gaps_in = 0, gaps_out = 0, border_size = 1, allow_tearing = true }, decoration = { rounding = 0, blur = { enabled = false }, shadow = { enabled = false } } })"
-                    ]);
-                }
+                root._applyModeHyprland("gaming");
                 root._setPowerProfile(PowerProfile.Performance);
             } else if (spec.id === "presentation") {
-                root._pauseDistractions();
                 Notifications.silent = true;
                 if (!Idle.inhibit) Idle.toggleInhibit(true);
+                root._applyModeHyprland("presentation");
                 root._setPowerProfile(PowerProfile.Balanced);
             }
         }

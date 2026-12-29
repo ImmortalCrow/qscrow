@@ -49,9 +49,10 @@ Singleton {
             + "pairs.sort(key=lambda x: x[0])\n"
             + "days = [{'date': d, 'level': int(l)} for d, l in pairs[-112:]]\n"
             + "streak = 0\n"
-            + "for d in reversed(days):\n"
+            + "for idx, d in enumerate(reversed(days)):\n"
             + "    if d['level'] > 0: streak += 1\n"
-            + "    elif streak > 0: break\n"
+            + "    elif idx == 0: continue\n"
+            + "    else: break\n"
             + "print(json.dumps({'total': total, 'streak': streak, 'days': days}))",
             root.username
         ];

@@ -80,32 +80,40 @@ DashboardCard {
             }
         }
 
-        GridLayout {
-            id: grid
+        Flickable {
+            id: widgetFlick
             Layout.fillWidth: true
             Layout.fillHeight: true
-            columns: root.columns
-            rowSpacing: 10
-            columnSpacing: 10
-            uniformCellWidths: true
-            uniformCellHeights: true
+            clip: true
+            contentWidth: width
+            contentHeight: grid.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
 
-            Repeater {
-                model: DesktopWidgets.catalog
+            GridLayout {
+                id: grid
+                width: widgetFlick.width
+                columns: root.columns
+                rowSpacing: 10
+                columnSpacing: 10
+                uniformCellWidths: true
+                uniformCellHeights: true
 
-                delegate: Item {
-                    id: tile
-                    required property var modelData
-                    required property int index
+                Repeater {
+                    model: DesktopWidgets.catalog
 
-                    readonly property bool isMulti: DesktopWidgets.isMulti(modelData.key)
-                    readonly property int count: isMulti ? DesktopWidgets.instanceCount(modelData.key) : 0
-                    readonly property bool on: DesktopWidgets.isEnabled(modelData.key)
-                    readonly property bool starred: DesktopWidgets.isStarred(modelData.key)
+                    delegate: Item {
+                        id: tile
+                        required property var modelData
+                        required property int index
 
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: 96
+                        readonly property bool isMulti: DesktopWidgets.isMulti(modelData.key)
+                        readonly property int count: isMulti ? DesktopWidgets.instanceCount(modelData.key) : 0
+                        readonly property bool on: DesktopWidgets.isEnabled(modelData.key)
+                        readonly property bool starred: DesktopWidgets.isStarred(modelData.key)
+
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 96
+                        Layout.minimumHeight: 96
 
                     RippleButton {
                         anchors.fill: parent
@@ -151,12 +159,13 @@ DashboardCard {
                             }
                             RowLayout {
                                 Layout.fillWidth: true
+                                Layout.rightMargin: tile.isMulti ? 60 : 0
                                 spacing: 4
                                 StyledText {
                                     Layout.fillWidth: true
                                     text: tile.isMulti
                                         ? (tile.count > 0
-                                            ? Translation.tr("%1 / %2 on desktop").arg(tile.count).arg(DesktopWidgets.maxMultiInstances)
+                                            ? Translation.tr("%1 / %2 active").arg(tile.count).arg(DesktopWidgets.maxMultiInstances)
                                             : Translation.tr("Off (max %1)").arg(DesktopWidgets.maxMultiInstances))
                                         : (tile.on ? Translation.tr("On desktop") : Translation.tr("Off"))
                                     elide: Text.ElideRight
@@ -245,6 +254,7 @@ DashboardCard {
                     }
                 }
             }
+        }
         }
     }
 }

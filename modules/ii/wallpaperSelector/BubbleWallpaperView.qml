@@ -58,7 +58,7 @@ Item {
         clip: true
         preferredHighlightBegin: width / 2 - 125
         preferredHighlightEnd: width / 2 + 125
-        highlightRangeMode: ListView.ApplyRange
+        highlightRangeMode: ListView.NoHighlightRange
         highlightMoveDuration: 240
         model: Wallpapers.wallpaperModel
 
@@ -196,6 +196,9 @@ Item {
                         if (Config.options.background.enableWallpaperPreview && !bubbleWrap.fileIsDir) {
                             Wallpapers.startPreview(bubbleWrap.filePath);
                         }
+                    }
+                    onExited: {
+                        if (Wallpapers.stopPreview) Wallpapers.stopPreview();
                     }
                     onClicked: {
                         if (bubbleWrap.focused) {

@@ -19,39 +19,19 @@ import "../modules/common/functions/DefaultAppsStore.js" as Store
 Singleton {
     id: root
 
-    // The JSON catalog is the readable/editable source of truth. The JS
-    // literal stays as a startup fallback (and for the pure-store tests).
+    // Built-in JS catalog (Store.ROLES) is the source of truth.
     property var roleCatalog: Store.ROLES
 
-    FileView {
-        id: defaultAppsCatalogFile
-        path: Quickshell.shellPath("defaults/default-apps.json")
-        preload: true
-
-        onLoaded: {
-            try {
-                const parsed = JSON.parse(defaultAppsCatalogFile.text() ?? "null");
-                if (parsed && Array.isArray(parsed.roles) && parsed.roles.length > 0)
-                    root.roleCatalog = parsed.roles;
-            } catch (e) {
-                console.error("[default-apps] catalog parse failed: " + e);
-            }
-        }
-    }
-
     function isOverridden(bindId) {
-        return Store.isOverriddenIn(ManagedKeybinds.overlay, bindId);
+        return false;
     }
 
     function commandFor(bindId) {
-        return Store.commandForOverlay(ManagedKeybinds.overlay, bindId);
+        return "";
     }
 
     function comboFor(bindId) {
-        const override = ManagedKeybinds.overlay?.overrides?.[bindId];
-        const combo = String(override?.combo ?? "");
-        if (combo !== "") return combo;
-        return String(ManagedKeybinds.catalogBind(bindId)?.combo ?? "");
+        return "";
     }
 
     // The command is a shell line; the first word is the executable that
@@ -89,41 +69,18 @@ Singleton {
         });
     })
 
-    // One row list for the settings page: the eight built-in roles first,
-    // then every user-added app from the overlay. Built-ins are never
-    // filtered out, so the default list stays visible with a clean overlay.
-    readonly property var appRows: {
-        const rows = root.roles.map(role => ({
-            id: role.id,
-            label: role.label,
-            icon: role.icon,
-            appName: role.appName ?? "",
-            appIcon: role.appIcon ?? "",
-            command: role.command,
-            combo: role.combo,
-            overridden: role.overridden,
-            bindIds: role.bindIds,
-            custom: false
-        }));
-        const customs = (ManagedKeybinds.entries ?? [])
-            .filter(entry => entry.category === "Apps" && String(entry.command ?? "") !== "")
-            .map(entry => {
-                const installed = root.entryForCommand(entry.command);
-                return {
-                    id: entry.id,
-                    label: entry.name,
-                    icon: String(installed?.icon ?? "apps"),
-                    appName: installed?.name ?? entry.name,
-                    appIcon: "",
-                    command: entry.command,
-                    combo: entry.combo,
-                    overridden: false,
-                    bindIds: [entry.id],
-                    custom: true
-                };
-            });
-        return rows.concat(customs);
-    }
+    readonly property var appRows: root.roles.map(role => ({
+        id: role.id,
+        label: role.label,
+        icon: role.icon,
+        appName: role.appName ?? "",
+        appIcon: role.appIcon ?? "",
+        command: role.command,
+        combo: role.combo,
+        overridden: role.overridden,
+        bindIds: role.bindIds,
+        custom: false
+    }))
 
     function roleFor(id) {
         return root.roles.find(role => role.id === id) ?? null;

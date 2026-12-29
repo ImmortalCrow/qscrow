@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Io
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -864,30 +865,9 @@ ContentPage {
             }
 
             ContentSubsection {
-                title: Translation.tr("Auto Game Mode & Bluetooth Reconnect")
+                title: Translation.tr("Bluetooth & Reminders")
 
                 GroupedList {
-                    ConfigSwitch {
-                        buttonIcon: "sports_esports"
-                        text: Translation.tr("Auto-enable Game Mode for target apps")
-                        checked: Config.options.gameMode.autoEnable
-                        onCheckedChanged: { Config.options.gameMode.autoEnable = checked }
-                    }
-                    ConfigTextArea {
-                        buttonIcon: "videogame_asset"
-                        text: Translation.tr("Target app classes")
-                        description: Translation.tr("Comma-separated Hyprland class substrings")
-                        placeholderText: "steam_app_, gamescope, lutris"
-                        fieldWidth: 200
-                        colBackground: Appearance.colors.colLayer2
-                        value: (Config.options.gameMode.targetApps ?? []).join(", ")
-                        onValueChanged: {
-                            Config.options.gameMode.targetApps = value
-                                .split(",")
-                                .map(s => s.trim())
-                                .filter(s => s.length > 0);
-                        }
-                    }
                     ConfigSwitch {
                         buttonIcon: "bluetooth_connected"
                         text: Translation.tr("Auto-reconnect pinned Bluetooth devices on startup")
@@ -895,285 +875,142 @@ ContentPage {
                         onCheckedChanged: { Config.options.bluetooth.autoReconnect = checked }
                     }
                 }
-            }
-
-            ContentSubsection {
-                title: Translation.tr("Per-Window Keyboard Layout & Dropdown Terminal")
-
-                GroupedList {
-                    ConfigSwitch {
-                        buttonIcon: "keyboard"
-                        text: Translation.tr("Remember keyboard layout per window")
-                        checked: Config.options.keyboard.perWindowLayout
-                        onCheckedChanged: { Config.options.keyboard.perWindowLayout = checked }
-                    }
-                    ConfigSwitch {
-                        buttonIcon: "restart_alt"
-                        text: Translation.tr("Reset new windows to default layout")
-                        enabled: Config.options.keyboard.perWindowLayout
-                        checked: Config.options.keyboard.resetNewWindowLayout
-                        onCheckedChanged: { Config.options.keyboard.resetNewWindowLayout = checked }
-                    }
-                    ConfigTextArea {
-                        buttonIcon: "terminal"
-                        text: Translation.tr("Dropdown terminal command (Super + `)")
-                        description: Translation.tr("Blank = auto-detect default terminal (kitty/foot/alacritty)")
-                        placeholderText: "kitty --class qscrow-dropdown-term"
-                        fieldWidth: 210
-                        colBackground: Appearance.colors.colLayer2
-                        value: Config.options.dropdownTerminal.command
-                        onValueChanged: { Config.options.dropdownTerminal.command = value.trim() }
-                    }
-                }
-
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    RippleButtonWithIcon {
-                        materialIcon: "terminal"
-                        mainText: Translation.tr("Toggle Dropdown Terminal")
-                        onClicked: DropdownTerminal.toggle()
-                    }
-                    RippleButtonWithIcon {
-                        materialIcon: TilingLayout.activeSpec?.icon ?? "dashboard"
-                        mainText: Translation.tr("Layout: %1").arg(TilingLayout.activeSpec?.name ?? "Dwindle")
-                        onClicked: TilingLayout.cycle()
-                    }
-                    RippleButtonWithIcon {
-                        materialIcon: "alarm"
-                        mainText: Translation.tr("Quick Reminders (Super+Alt+T)")
-                        onClicked: {
-                            GlobalStates.settingsOpen = false;
-                            GlobalStates.remindersOpen = true;
-                        }
-                    }
-                }
-            }
-
-            ContentSubsection {
-                title: Translation.tr("Clipboard Favorites & Privacy Guard")
-
-                GroupedList {
-                    ConfigSwitch {
-                        buttonIcon: "shield"
-                        text: Translation.tr("Auto-purge copies from password managers")
-                        checked: Config.options.search.clipboardPrivacyGuard
-                        onCheckedChanged: { Config.options.search.clipboardPrivacyGuard = checked }
-                    }
-                    ConfigTextArea {
-                        buttonIcon: "visibility_off"
-                        text: Translation.tr("Never-kept app classes")
-                        description: Translation.tr("Comma-separated classes auto-purged from cliphist")
-                        placeholderText: "keepassxc, bitwarden, 1password"
-                        fieldWidth: 210
-                        colBackground: Appearance.colors.colLayer2
-                        enabled: Config.options.search.clipboardPrivacyGuard
-                        value: (Config.options.search.clipboardNeverKeptApps ?? []).join(", ")
-                        onValueChanged: {
-                            Config.options.search.clipboardNeverKeptApps = value
-                                .split(",")
-                                .map(s => s.trim())
-                                .filter(s => s.length > 0);
-                        }
-                    }
-                    ConfigTextArea {
-                        id: clipFavLabelField
-                        buttonIcon: "label"
-                        text: Translation.tr("Snippet label (optional)")
-                        placeholderText: "My Email, SSH Command..."
-                        fieldWidth: 200
-                        colBackground: Appearance.colors.colLayer2
-                    }
-                    ConfigTextArea {
-                        id: clipFavContentField
-                        buttonIcon: "content_paste"
-                        text: Translation.tr("Snippet text")
-                        placeholderText: "Text copied when selected in Overview -> Clipboard"
-                        fieldWidth: 220
-                        colBackground: Appearance.colors.colLayer2
-                    }
-                }
 
                 RippleButtonWithIcon {
-                    materialIcon: "keep"
-                    mainText: Translation.tr("Pin Snippet to Clipboard Favorites")
+                    materialIcon: "alarm"
+                    mainText: Translation.tr("Quick Reminders (Super+Alt+T)")
                     onClicked: {
-                        if (Cliphist.addFavorite(clipFavLabelField.value, clipFavContentField.value)) {
-                            ToastService.show(Translation.tr("Clipboard Favorite Added"), clipFavLabelField.value || clipFavContentField.value.slice(0, 32), "keep", "success", 2000);
-                            clipFavLabelField.value = "";
-                            clipFavContentField.value = "";
-                        }
+                        GlobalStates.settingsOpen = false;
+                        GlobalStates.remindersOpen = true;
                     }
                 }
+            }
+        }
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 4
-                    visible: (Config.options.search.clipboardPins ?? []).length > 0
+        ContentSection {
+            icon: "shield"
+            title: Translation.tr("Clipboard Privacy Guard & Favorites")
+            shape: MaterialShape.Shape.Puffy
 
-                    Repeater {
-                        model: Config.options.search.clipboardPins ?? []
-                        delegate: Rectangle {
-                            id: favRow
-                            required property var modelData
-                            Layout.fillWidth: true
-                            implicitHeight: 36
-                            radius: Appearance.rounding.small
-                            color: Appearance.colors.colLayer1
+            GroupedList {
+                ConfigSwitch {
+                    buttonIcon: "shield"
+                    text: Translation.tr("Auto-purge copies from password managers")
+                    checked: Config.options.search.clipboardPrivacyGuard
+                    onCheckedChanged: { Config.options.search.clipboardPrivacyGuard = checked }
+                }
+                ConfigTextArea {
+                    buttonIcon: "visibility_off"
+                    text: Translation.tr("Never-kept app classes")
+                    description: Translation.tr("Comma-separated classes auto-purged from cliphist")
+                    placeholderText: "keepassxc, bitwarden, 1password"
+                    fieldWidth: 210
+                    colBackground: Appearance.colors.colLayer2
+                    enabled: Config.options.search.clipboardPrivacyGuard
+                    value: (Config.options.search.clipboardNeverKeptApps ?? []).join(", ")
+                    onValueChanged: {
+                        Config.options.search.clipboardNeverKeptApps = value
+                            .split(",")
+                            .map(s => s.trim())
+                            .filter(s => s.length > 0);
+                    }
+                }
+                ConfigTextArea {
+                    id: clipFavLabelField
+                    buttonIcon: "label"
+                    text: Translation.tr("Snippet label (optional)")
+                    placeholderText: "My Email, SSH Command..."
+                    fieldWidth: 200
+                    colBackground: Appearance.colors.colLayer2
+                }
+                ConfigTextArea {
+                    id: clipFavContentField
+                    buttonIcon: "content_paste"
+                    text: Translation.tr("Snippet text")
+                    placeholderText: "Text copied when selected in Overview -> Clipboard"
+                    fieldWidth: 220
+                    colBackground: Appearance.colors.colLayer2
+                }
+            }
 
-                            RowLayout {
-                                anchors { fill: parent; leftMargin: 10; rightMargin: 6 }
-                                spacing: 8
-                                MaterialSymbol {
-                                    text: "keep"
-                                    iconSize: 15
-                                    color: Appearance.colors.colPrimary
-                                }
-                                StyledText {
-                                    Layout.fillWidth: true
-                                    text: favRow.modelData?.text || favRow.modelData?.content || ""
-                                    elide: Text.ElideRight
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
-                                    color: Appearance.colors.colOnLayer1
-                                }
-                                RippleButton {
-                                    implicitWidth: 24
-                                    implicitHeight: 24
-                                    buttonRadius: 12
-                                    colBackground: Appearance.colors.colLayer2
-                                    onClicked: {
-                                        const payload = (favRow.modelData?.content && favRow.modelData.content !== "")
-                                            ? favRow.modelData.content
-                                            : (favRow.modelData?.text ?? "");
-                                        if (payload) {
-                                            Quickshell.clipboardText = payload;
-                                            ToastService.show(Translation.tr("Copied Favorite"), favRow.modelData?.text || payload.slice(0, 28), "content_copy", "success", 1500);
-                                        }
+            RippleButtonWithIcon {
+                materialIcon: "keep"
+                mainText: Translation.tr("Pin Snippet to Clipboard Favorites")
+                onClicked: {
+                    if (Cliphist.addFavorite(clipFavLabelField.value, clipFavContentField.value)) {
+                        ToastService.show(Translation.tr("Clipboard Favorite Added"), clipFavLabelField.value || clipFavContentField.value.slice(0, 32), "keep", "success", 2000);
+                        clipFavLabelField.value = "";
+                        clipFavContentField.value = "";
+                    }
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                visible: (Config.options.search.clipboardPins ?? []).length > 0
+
+                Repeater {
+                    model: Config.options.search.clipboardPins ?? []
+                    delegate: Rectangle {
+                        id: favRow
+                        required property var modelData
+                        Layout.fillWidth: true
+                        implicitHeight: 36
+                        radius: Appearance.rounding.small
+                        color: Appearance.colors.colLayer1
+
+                        RowLayout {
+                            anchors { fill: parent; leftMargin: 10; rightMargin: 6 }
+                            spacing: 8
+                            MaterialSymbol {
+                                text: "keep"
+                                iconSize: 15
+                                color: Appearance.colors.colPrimary
+                            }
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: favRow.modelData?.text || favRow.modelData?.content || ""
+                                elide: Text.ElideRight
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                color: Appearance.colors.colOnLayer1
+                            }
+                            RippleButton {
+                                implicitWidth: 24
+                                implicitHeight: 24
+                                buttonRadius: 12
+                                colBackground: Appearance.colors.colLayer2
+                                onClicked: {
+                                    const payload = (favRow.modelData?.content && favRow.modelData.content !== "")
+                                        ? favRow.modelData.content
+                                        : (favRow.modelData?.text ?? "");
+                                    if (payload) {
+                                        Quickshell.clipboardText = payload;
+                                        ToastService.show(Translation.tr("Copied Favorite"), favRow.modelData?.text || payload.slice(0, 28), "content_copy", "success", 1500);
                                     }
-                                    contentItem: MaterialSymbol {
-                                        anchors.centerIn: parent
-                                        text: "content_copy"
-                                        iconSize: 13
-                                        color: Appearance.colors.colOnLayer2
-                                    }
                                 }
-                                RippleButton {
-                                    implicitWidth: 24
-                                    implicitHeight: 24
-                                    buttonRadius: 12
-                                    colBackground: "transparent"
-                                    colBackgroundHover: Appearance.colors.colErrorContainer
-                                    onClicked: Cliphist.removePin(favRow.modelData)
-                                    contentItem: MaterialSymbol {
-                                        anchors.centerIn: parent
-                                        text: "delete"
-                                        iconSize: 14
-                                        color: Appearance.colors.colSubtext
-                                    }
+                                contentItem: MaterialSymbol {
+                                    anchors.centerIn: parent
+                                    text: "content_copy"
+                                    iconSize: 13
+                                    color: Appearance.colors.colOnLayer2
+                                }
+                            }
+                            RippleButton {
+                                implicitWidth: 24
+                                implicitHeight: 24
+                                buttonRadius: 12
+                                colBackground: "transparent"
+                                colBackgroundHover: Appearance.colors.colErrorContainer
+                                onClicked: Cliphist.removePin(favRow.modelData)
+                                contentItem: MaterialSymbol {
+                                    anchors.centerIn: parent
+                                    text: "delete"
+                                    iconSize: 14
+                                    color: Appearance.colors.colSubtext
                                 }
                             }
                         }
-                    }
-                }
-            }
-
-            ContentSubsection {
-                title: Translation.tr("Sidepad Edge Drawer (Super + Shift + D) & Wallpaper Slideshow")
-
-                GroupedList {
-                    ConfigTextArea {
-                        buttonIcon: "view_sidebar"
-                        text: Translation.tr("Sidepad app command")
-                        description: Translation.tr("Any app to dock in the slide-in drawer (e.g. obsidian, vesktop, nautilus, kitty --class qscrow-sidepad)")
-                        placeholderText: "kitty --class qscrow-sidepad"
-                        fieldWidth: 220
-                        colBackground: Appearance.colors.colLayer2
-                        value: Config.options.sidepad.command
-                        onValueChanged: { Config.options.sidepad.command = value.trim() }
-                    }
-                    ConfigTextArea {
-                        buttonIcon: "filter_center_focus"
-                        text: Translation.tr("Sidepad window class (optional)")
-                        description: Translation.tr("Blank = auto-match from command name")
-                        placeholderText: "qscrow-sidepad"
-                        fieldWidth: 180
-                        colBackground: Appearance.colors.colLayer2
-                        value: Config.options.sidepad.windowClass
-                        onValueChanged: { Config.options.sidepad.windowClass = value.trim() }
-                    }
-                    ConfigComboBox {
-                        Layout.fillWidth: true
-                        buttonIcon: "dock_to_right"
-                        text: Translation.tr("Sidepad edge")
-                        fieldWidth: 150
-                        currentValue: Config.options.sidepad.side
-                        model: [
-                            { displayName: Translation.tr("Right"), icon: "dock_to_left", value: "right" },
-                            { displayName: Translation.tr("Left"),  icon: "dock_to_right", value: "left" }
-                        ]
-                        onSelected: newValue => { Config.options.sidepad.side = newValue }
-                    }
-                    ConfigSpinBox {
-                        icon: "width"
-                        text: Translation.tr("Sidepad width (% of monitor)")
-                        value: Config.options.sidepad.widthPercent
-                        from: 25; to: 75; stepSize: 2
-                        onValueChanged: { Config.options.sidepad.widthPercent = value }
-                    }
-                    ConfigSwitch {
-                        buttonIcon: "slideshow"
-                        text: Translation.tr("Automated wallpaper slideshow")
-                        checked: Config.options.background.slideshow.enable
-                        onCheckedChanged: { Config.options.background.slideshow.enable = checked }
-                    }
-                    ConfigSpinBox {
-                        icon: "schedule"
-                        text: Translation.tr("Slideshow interval (minutes)")
-                        enabled: Config.options.background.slideshow.enable
-                        value: Config.options.background.slideshow.intervalMinutes
-                        from: 1; to: 180; stepSize: 5
-                        onValueChanged: { Config.options.background.slideshow.intervalMinutes = value }
-                    }
-                    ConfigSwitch {
-                        buttonIcon: "shuffle"
-                        text: Translation.tr("Shuffle slideshow order")
-                        enabled: Config.options.background.slideshow.enable
-                        checked: Config.options.background.slideshow.shuffle
-                        onCheckedChanged: { Config.options.background.slideshow.shuffle = checked }
-                    }
-                    ConfigSwitch {
-                        buttonIcon: "fullscreen"
-                        text: Translation.tr("Pause slideshow on fullscreen apps")
-                        enabled: Config.options.background.slideshow.enable
-                        checked: Config.options.background.slideshow.pauseOnFullscreen
-                        onCheckedChanged: { Config.options.background.slideshow.pauseOnFullscreen = checked }
-                    }
-                    ConfigSwitch {
-                        buttonIcon: "battery_saver"
-                        text: Translation.tr("Pause slideshow on battery")
-                        enabled: Config.options.background.slideshow.enable
-                        checked: Config.options.background.slideshow.pauseOnBattery
-                        onCheckedChanged: { Config.options.background.slideshow.pauseOnBattery = checked }
-                    }
-                }
-
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    RippleButtonWithIcon {
-                        materialIcon: "view_sidebar"
-                        mainText: Translation.tr("Toggle Sidepad")
-                        onClicked: SidepadService.toggle()
-                    }
-                    RippleButtonWithIcon {
-                        materialIcon: "skip_next"
-                        mainText: Translation.tr("Next Wallpaper (Super+Alt+W)")
-                        onClicked: WallpaperSlideshow.next(true)
-                    }
-                    RippleButtonWithIcon {
-                        materialIcon: "dock_to_bottom"
-                        mainText: Translation.tr("Toggle Dock (Super+Ctrl+D)")
-                        onClicked: DockControl.toggleVisible()
                     }
                 }
             }

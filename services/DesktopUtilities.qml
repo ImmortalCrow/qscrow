@@ -79,8 +79,11 @@ Singleton {
 
     Process {
         id: findMouseProc
-        // hyprctl cursorpos prints single-line "X, Y" (unlike -j which is multi-line JSON).
-        command: ["bash", "-c", "for i in $(seq 1 60); do hyprctl cursorpos 2>/dev/null; sleep 0.04; done"]
+        // Uses zero-fork Rust UNIX socket stream when qscrow-core is built, else falls back to hyprctl.
+        command: CoreBinary.command(
+            ["cursor-stream", "60", "40"],
+            ["bash", "-c", "for i in $(seq 1 60); do hyprctl cursorpos 2>/dev/null; sleep 0.04; done"]
+        )
         stdout: SplitParser {
             onRead: (line) => {
                 const trimmed = line.trim();
