@@ -70,7 +70,7 @@ Scope { // Scope
             Connections {
                 target: GlobalFocusGrab
                 function onDismissed() {
-                    if (timetablePage.pickingFile) return;
+                    if (timetableLoader.item?.pickingFile) return;
                     cheatsheetRoot.hide();
                 }
             }
@@ -92,8 +92,8 @@ Scope { // Scope
 
                 Keys.onPressed: event => { // Esc to close
                     if (event.key === Qt.Key_Escape) {
-                        if (timetablePage.editorOpen) {
-                            timetablePage.closeEditor();
+                        if (timetableLoader.item?.editorOpen) {
+                            timetableLoader.item.closeEditor();
                             event.accepted = true;
                             return;
                         }
@@ -118,7 +118,7 @@ Scope { // Scope
 
                 RippleButton { // Close button
                     id: closeButton
-                    focus: cheatsheetRoot.visible && !timetablePage.editorOpen
+                    focus: cheatsheetRoot.visible && !(timetableLoader.item?.editorOpen ?? false)
                     implicitWidth: 40
                     implicitHeight: 40
                     buttonRadius: Appearance.rounding.full
@@ -159,33 +159,45 @@ Scope { // Scope
                         }
                     }
 
-                    SwipeView { // Content pages
+                    SwipeView { // Content pages (lazy-loaded per tab to keep open instant)
                         id: swipeView
                         Layout.topMargin: 5
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         spacing: 10
-                        currentIndex: Persistent.states.cheatsheet.tabIndex
+                        currentIndex: Math.max(0, Math.min(2, Persistent.states.cheatsheet.tabIndex))
                         onCurrentIndexChanged: {
                             Persistent.states.cheatsheet.tabIndex = currentIndex;
                         }
 
-                        implicitWidth: Math.max.apply(null, contentChildren.map(child => child.implicitWidth || 0))
-                        implicitHeight: Math.max.apply(null, contentChildren.map(child => child.implicitHeight || 0))
-
-                        clip: true
-                        layer.enabled: true
-                        layer.effect: OpacityMask {
-                            maskSource: Rectangle {
-                                width: swipeView.width
-                                height: swipeView.height
-                                radius: Appearance.rounding.small
-                            }
+                        readonly property Item activePage: {
+                            if (currentIndex === 0) return timetableLoader.item;
+                            if (currentIndex === 1) return keybindsLoader.item;
+                            if (currentIndex === 2) return periodicLoader.item;
+                            return null;
                         }
+                        implicitWidth: Math.max(640, activePage?.implicitWidth ?? 900)
+                        implicitHeight: Math.max(420, activePage?.implicitHeight ?? 620)
+                        clip: true
 
-                        CheatsheetTimetable { id: timetablePage }
-                        CheatsheetKeybinds {}
-                        CheatsheetPeriodicTable {}
+                        Loader {
+                            id: timetableLoader
+                            active: swipeView.currentIndex === 0
+                            asynchronous: false
+                            sourceComponent: CheatsheetTimetable {}
+                        }
+                        Loader {
+                            id: keybindsLoader
+                            active: swipeView.currentIndex === 1
+                            asynchronous: false
+                            sourceComponent: CheatsheetKeybinds {}
+                        }
+                        Loader {
+                            id: periodicLoader
+                            active: swipeView.currentIndex === 2
+                            asynchronous: true
+                            sourceComponent: CheatsheetPeriodicTable {}
+                        }
                     }
                 }
             }

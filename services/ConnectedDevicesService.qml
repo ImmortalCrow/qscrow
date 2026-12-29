@@ -19,11 +19,14 @@ Singleton {
 
     property var devicesList: []
     property bool loading: true
+    property bool pendingRefresh: false
 
     function refreshDevices() {
         if (devicesProc.running) {
-            devicesProc.running = false;
+            root.pendingRefresh = true;
+            return;
         }
+        root.pendingRefresh = false;
         devicesProc.running = true;
     }
 
@@ -42,6 +45,12 @@ Singleton {
             ["python3", Quickshell.shellPath("scripts/devices/get_devices.py")]
         )
         running: false
+        onExited: {
+            if (root.pendingRefresh && root.active) {
+                root.pendingRefresh = false;
+                devicesProc.running = true;
+            }
+        }
         stdout: StdioCollector {
             id: devicesOutputCollector
             onStreamFinished: {

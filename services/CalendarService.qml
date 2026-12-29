@@ -228,14 +228,21 @@ Singleton {
         root.eventsInWeekChanged();
     }
 
+    property string _lastRebuiltDayKey: ""
+
     Component.onCompleted: {
+        root._lastRebuiltDayKey = Qt.formatDate(DateTime.clock.date, "yyyy-MM-dd");
         root.rebuild();
     }
 
     Connections {
         target: DateTime.clock
         function onDateChanged() {
-            root.rebuild();
+            const dayKey = Qt.formatDate(DateTime.clock.date, "yyyy-MM-dd");
+            if (dayKey !== root._lastRebuiltDayKey) {
+                root._lastRebuiltDayKey = dayKey;
+                root.rebuild();
+            }
         }
     }
 

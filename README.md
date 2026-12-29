@@ -61,7 +61,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 
 | Category | Feature | Highlight |
 |---|---|---|
-| 🌐 **Feeds & Network** | **Weather Auto-Location & Prayer Times** | Keyless IP geolocation chain, AlAdhan + offline astronomical fallback, countdown & alerts |
+| 🌐 **Feeds & Network** | **Weather Auto-Location & Prayer Times** | Keyless IP geolocation chain, AlAdhan (100+ countries, selectable methods) + offline fallback, custom Adhan & `1–15m` alerts |
 | 🌐 **Feeds & Network** | **Live Stocks Ticker & Desktop Widget** | Yahoo Finance WS/REST + Binance Spot/Alpha + DexScreener, interactive `1D–1Y` charts |
 | 🌐 **Feeds & Network** | **News & Stock Headlines** | 10 categories + auto-synced stock news across Bar, Left Sidebar & Desktop (`0` API keys) |
 | 🌐 **Feeds & Network** | **Phone Integration (KDE Connect & scrcpy)** | Notifications, SMS, MPRIS, SFTP, Run Commands, wireless ADB, screen mirror, apps, **Webcam & Mic** |
@@ -73,20 +73,20 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | 🎬 **Media & Walls** | **PipeWire Audio Overhaul & Peak Meter** | `pactl` Devices tab, live peak meter, unified MPRIS soft-pin, native EasyEffects bypass |
 | ⚡ **Launcher & Capture** | **Overview Tabs, Completions & Emoji Grid** | 8 category pills, compact icon-only Emoji grid, Clipboard previews, working Links & Settings tabs |
 | ⚡ **Launcher & Capture** | **Screenshot Annotation Editor & Recording** | Split instant Copy vs Edit canvas (pen, arrows, shapes, text, blur/pixelate) + HiDPI rec fixes |
-| ⚡ **Launcher & Capture** | **Searchable Window Switcher** | Visual `Alt + Tab` switcher with live previews, workspace badges, instant filter & release-commit |
+| ⚡ **Launcher & Capture** | **Searchable Window Switcher** | Instant `Alt`-release `Alt + Tab` switcher (`Alt + Q` MRU swap), scrollable zoomed grid, `P` pin & `[`/`]` order, `/` filter |
 | ⚡ **Launcher & Capture** | **Standalone Cheatsheet Overlay** | `Super + /` keybinds (clean `Vol +`/`Play` labels + Left Sidebar Super icon), interactive Timetable (weekly repeat + `.ics` import) & Periodic Table |
 | ⚡ **Launcher & Capture** | **Compact Floating Advanced Paste** | `Super + Shift + V` neat glass menu with `1–9` text/JSON/code/case/AI transforms + MIME guard |
 | 🛠️ **Utilities & QoL** | **Desktop Utilities Overlays** | Pixel-snapping Screen Ruler (`Super+Shift+U`), Find My Mouse (`Super+Alt+U`), Click Ripples & Winter Snow (Right Sidebar toggles) |
 | 🛠️ **Utilities & QoL** | **GPU, ZRAM & Deduplicated Disk Monitor** | Multi-GPU (NVIDIA + AMD/Intel) utilization/VRAM/temp, ZRAM & Btrfs-deduplicated disks |
-| 🛠️ **Utilities & QoL** | **RivaTuner-Style Performance HUD** | `Super + G` corner-snapping overlay with CPU/GPU/RAM/VRAM/network & optional MangoHud FPS |
+| 🛠️ **Utilities & QoL** | **Unified Performance HUD (`Super + G`)** | Compact multi-GPU telemetry HUD (CPU/GPU/VRAM/clocks/power, SMBIOS RAM, `Battery / ZRAM / Swap` tabs, optional MangoHud FPS) |
 | 🛠️ **Utilities & QoL** | **Connected Devices & Screen Time Widgets** | Native M3 desktop cards for `upower` peripheral batteries & 24h per-app screen time |
 | 🛠️ **Utilities & QoL** | **Liquid-Drop Notification Bubbles** | Optional Material You liquid-drop notifications melting out of the center bar island or corners |
-| 🛠️ **Utilities & QoL** | **Wi-Fi Actions, BlueZ Fallback & XKB Menu** | Wi-Fi search/reveal/Disconnect/Forget, BlueZ D-Bus recovery & click-to-switch XKB bar menu |
+| 🛠️ **Utilities & QoL** | **Wi-Fi, BlueZ, XKB, Smart Tray & Media Keys** | Wi-Fi Disconnect/Forget, BlueZ recovery, live XKB switcher, smart tray focus/open & active-only media pause/stop |
 | 🎵 **Desktop & Bar** | **Floating Desktop Lyrics & Blurred Clock** | Synced desktop karaoke/line lyrics widget & wallpaper-blurred glass clock glyphs |
-| 🎵 **Desktop & Bar** | **Lockscreen Media Player** | Expandable full `LockMediaWidget` player above the lockscreen toolbar with multi-player scroll |
+| 🎵 **Desktop & Bar** | **Lockscreen Media, Layout & Widget Controls** | Expandable `LockMediaWidget`, always-visible XKB layout indicator & per-widget lockscreen visibility exclusions |
 | 🎵 **Desktop & Bar** | **Interactive Bar Pomodoro & Record Pill** | Bar Pomodoro pill with hover preview & interactive popup controls/steppers + live `MM:SS` recorder pill |
-| 🎵 **Desktop & Bar** | **Multi-Instance Images, Cards & Stickers** | Unlimited desktop Custom Images, Image Cards & Stickers with `kdialog` picker & auto-migration |
-| 🛠️ **Utilities & QoL** | **Quick Accent Picker & Zerochan Booru** | PowerToys-style `accent` IPC strip (`wtype`) + fixed Zerochan RSS feed & tag autocomplete |
+| 🎵 **Desktop & Bar** | **Multi-Instance Images, Cards & Stickers** | Up to 5 instances each of Custom Images, Image Cards & Stickers via `− N/5 +` desktop menu & Settings steppers |
+| 🛠️ **Utilities & QoL** | **Quick Accent Picker & Zerochan Booru** | PowerToys-style `Super + Ctrl + A` accent strip with instant armed indicator + fixed Zerochan RSS feed & tag autocomplete |
 
 ---
 
@@ -95,8 +95,8 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 <details open>
 <summary><strong>🕌 Weather Auto-Location & Islamic Prayer Times</strong></summary>
 
-- **What it does:** Adds an HTTPS-first IP geolocation fallback chain (`ipwho.is` → `ipapi.co` → `geojs.io` → `ip-api.com`, refreshed every 30 min) whenever GPS/GeoClue is unavailable, plus keyless Open-Meteo fallback when no OpenWeather key is set. Displays daily Islamic prayer times (`Fajr`, `Sunrise`, `Dhuhr`, `Asr`, `Maghrib`, `Isha`) via **AlAdhan** (auto-selecting regional calculation methods across 20+ countries) with an **offline astronomical fallback**, live countdown, 5-minute early reminder buffer, 12h/24h toggle, and audio alerts.
-- **Where to find it:** Bar **Weather** popup; configure under **Settings → Services → Weather** and `prayerTimes` in `~/.config/illogical-impulse/config.json`.
+- **What it does:** Adds an HTTPS-first IP geolocation fallback chain (`ipwho.is` → `ipapi.co` → `geojs.io` → `ip-api.com`, refreshed every 30 min) whenever GPS/GeoClue is unavailable, plus keyless Open-Meteo fallback when no OpenWeather key is set. Displays daily Islamic prayer times (`Fajr`, `Sunrise`, `Dhuhr`, `Asr`, `Maghrib`, `Isha`) via **AlAdhan** (configurable calculation method & 100+ country selector) with an **offline astronomical fallback**, live countdown, configurable `1–15 min` pre-Adhan reminder, custom Adhan audio path with Browse/Test/Stop, 12h/24h toggle, and an enable toggle (showing `Sunrise` & `Sunset` cleanly when disabled).
+- **Where to find it:** Bar **Weather** popup; configure under **Settings → Services → Weather & Prayer Times** (`Super + Esc`).
 - **API keys:** None required (optional `apiKeys.openweather` in keyring).
 
 </details>
@@ -193,7 +193,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
   - **Working Links Tab:** Direct URL/domain/`localhost`/IPv4 launching, browser history matches, and instant web search for any typed query — even without `?` or global omni flags.
   - **Dedicated Settings Tab:** Lists all Settings pages immediately on click and filters every page/section/option as you type.
   - **Media & Clipboard Previews:** Clicking **Media** lists local media immediately (hiding Workspaces cleanly); **Clipboard** shows floating image/video/file/URL preview popovers; inline Tab-completions suggest commands and paths.
-- **Where to find it:** Press `Super` (also includes a 350 ms Super-tap guard so Super combos don't accidentally toggle Overview).
+- **Where to find it:** Press `Super` (auto-clears the previous search on reopen so Workspaces appear immediately, plus a 350 ms Super-tap guard so Super combos don't accidentally toggle Overview).
 
 </details>
 
@@ -208,8 +208,8 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 <details>
 <summary><strong>🪟 Searchable Window Switcher & Standalone Cheatsheet</strong></summary>
 
-- **Window Switcher (`Alt + Tab` / `Alt + Shift + Tab` / `Ctrl + Alt + Tab`):** Visual card switcher with live previews, workspace badges, instant search filtering, and release-to-commit Hyprland keybinds.
-- **Standalone Cheatsheet (`Super + /`):** Live-parsed Hyprland keybind reference (clean readable `Vol +` / `Mute` / `Play` / `Bright +` labels instead of raw `XF86*` names, plus your chosen **Left Sidebar button icon** inside Super keycaps!), interactive **Timetable** (click any slot/event to add, edit, or delete, weekly recurring schedules, and `.ics` calendar import), and interactive Periodic Table.
+- **Window Switcher (`Alt + Tab` / `Alt + Shift + Tab` / `Alt + Q` / `Ctrl + Alt + Tab`):** Visual list & scrollable zoomed-grid switcher (`G` view, `+`/`-` zoom with scrollbar & arrow auto-scroll, `M` monitor scope, `P` pin app, `[`/`]` reorder tabs, `/` pin-open search filter, `Alt + Q` instant 2-window MRU swap) that switches immediately on `Alt` release.
+- **Standalone Cheatsheet (`Super + /`):** Fast, lazy-loaded live Hyprland keybind reference (clean readable `Vol +` / `Mute` / `Play` / `Bright +` labels instead of raw `XF86*` names, plus your chosen **Left Sidebar button icon** inside Super keycaps!), interactive **Timetable** (click any slot/event to add, edit, or delete, weekly recurring schedules, and `.ics` calendar import), and interactive Periodic Table.
 
 </details>
 
@@ -242,9 +242,9 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 </details>
 
 <details>
-<summary><strong>🏎️ RivaTuner-Style Performance HUD Overlay (<code>Super + G</code>)</strong></summary>
+<summary><strong>🏎️ Unified Performance HUD Overlay (<code>Super + G</code>)</strong></summary>
 
-- Adds a corner-snapping **Performance** HUD (`bars`, `graph`, `text`, or `fpsOnly` styles) showing CPU/GPU usage, temps, clocks, power, RAM/VRAM, network rates + ping, GameMode status, and optional **MangoHud** live FPS & stutter tracking — respecting laptop dGPU runtime PM so pinned HUDs never wake a sleeping dGPU.
+- Compact, draggable **Performance** HUD (`bars`, `graph`, `text`, or `fpsOnly` styles) combining system resources and live telemetry: CPU usage/temp/clocks/power, multi-GPU (dGPU + iGPU) usage/VRAM/temps/clocks/power/driver, RAM + SMBIOS speed, a compact `Battery / ZRAM / Swap` switcher, network rates + ping, GameMode status, and optional **MangoHud** live FPS & stutter tracking — respecting laptop dGPU runtime PM so pinned HUDs never wake a sleeping dGPU.
 
 </details>
 
@@ -264,11 +264,11 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 </details>
 
 <details>
-<summary><strong>📶 Wi-Fi Actions, BlueZ Resilience & Click-to-Switch XKB Menu</strong></summary>
+<summary><strong>📶 Wi-Fi, BlueZ, XKB, Smart Tray, Sidebar & Media Keys</strong></summary>
 
-- **Wi-Fi:** Search filter, password reveal toggle, and one-click **Disconnect** / **Forget** actions inside the Wi-Fi dialog.
-- **Bluetooth:** `scripts/bluetooth/bluez-state.py` D-Bus resilience fallback so Bluetooth quick toggles and device dialogs recover cleanly after adapter/sleep hiccups.
-- **XKB Keyboard Layout Menu:** Click the bar's XKB layout indicator to switch layouts from a dropdown menu (`HyprlandXkbMenu.qml`).
+- **Wi-Fi & Bluetooth:** Search filter, password reveal, **Disconnect** / **Forget** actions, `scripts/bluetooth/bluez-state.py` D-Bus recovery, and Right Sidebar quick toggles with drag-to-reorder in Edit Mode, bounded 3–4 column scrolling, and auto-expanding Wi-Fi/Bluetooth tiles when connected.
+- **XKB Keyboard Layout Switcher:** Click the bar's XKB layout indicator to actively switch Hyprland keyboard layouts (`HyprlandXkbMenu.qml`), synced with shortcuts and always visible on the lock screen even during media playback.
+- **Smart Top Bar Tray & Media Keys:** Left-clicking background/pinned tray icons focuses an existing window across workspaces or restores/launches it cleanly; keyboard `Play/Pause`/`Stop` keys pause active players without accidentally resuming paused background browser videos.
 
 </details>
 
@@ -280,7 +280,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 |---|---|
 | `Super` | Overview & Tabbed Search (`All`, `Apps`, `Links`, `Commands`, `Settings`, `Emojis`, `Clipboard`, `Media`) |
 | `Super + /` | Standalone Cheatsheet (Keybinds, Timetable, Periodic Table) |
-| `Alt + Tab` / `Alt + Shift + Tab` | Searchable Window Switcher (`Ctrl + Alt + Tab` pins it open) |
+| `Alt + Tab` / `Alt + Q` | Instant-release Window Switcher (`Alt + Q` swaps 2 recent windows; `Ctrl + Alt + Tab` pins open) |
 | `Super + Shift + S` | Region Screenshot (Direct Copy or Edit in Annotation Canvas) |
 | `Super + Shift + V` | Compact Floating Advanced Paste (`1–9` transforms) |
 | `Super + G` | Overlay Widgets (**Performance HUD**, **Live Captions**, **MPV Video Player**, etc.) |
@@ -397,7 +397,8 @@ killall qs 2>/dev/null; qs -c qscrow > /dev/null 2>&1 & disown
 - **Performance HUD** continuous sampler (`perf-monitor`: native `dlopen` NVML + AMD/Intel sysfs, laptop dGPU runtime PM respect, MangoHud CSV tailer, network/ping)
 - **Screen Ruler** pixel edge detection (`grim -t ppm`), **Desktop Widget** smart placement (`least-busy-region`), and **Screen Translator** `text-color` detection (no Pillow/NumPy/OpenCV needed)
 - **Icon theme** path resolution, **Screen Time** tracker, **Connected Devices** list/event monitor, **Floating window** tracker, and **Touchpad tap ripple** (`evdev` `ioctl`, no `python-evdev` needed)
-- **Wallpaper thumbnails** (`thumbgen`, same freedesktop cache hashes as the Python version) and **auto scheme detection** (`scheme-for-image`, no OpenCV/venv needed)
+- **Wallpaper thumbnails** (`thumbgen`, same freedesktop cache hashes as the Python version), **auto scheme detection** (`scheme-for-image`, no OpenCV/venv needed), and **fast Material 3 theming** (`apply-colors`, eliminating wallpaper/preset switching lag)
+- **Crash watchdog (optional):** `scripts/quickshell-watchdog.sh` supervises `qs -c qscrow` with automatic recovery and crash-loop protection.
 
 ```bash
 # Optional — requires rust/cargo (`sudo pacman -S --needed rust`)

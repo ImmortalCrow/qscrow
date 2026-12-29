@@ -585,12 +585,14 @@ ContentPage {
                         enabled: Config.options.sidebar.quickToggles.style === "android"
                         icon: "add_column_left"
                         text: Translation.tr("Columns")
-                        value: Config.options.sidebar.quickToggles.android.columns
-                        from: 1
-                        to: 8
+                        value: Math.max(3, Math.min(4, Config.options.sidebar.quickToggles.android.columns))
+                        from: 3
+                        to: 4
                         stepSize: 1
                         onValueChanged: {
-                            Config.options.sidebar.quickToggles.android.columns = value;
+                            const clamped = Math.max(3, Math.min(4, value));
+                            if (Config.options.sidebar.quickToggles.android.columns !== clamped)
+                                Config.options.sidebar.quickToggles.android.columns = clamped;
                         }
                     }
                 }
@@ -1109,6 +1111,48 @@ ContentPage {
                     text: Translation.tr("Show media player info")
                     checked: Config.options.lock.showMedia
                     onCheckedChanged: { Config.options.lock.showMedia = checked }
+                }
+            }
+
+            ContentSubsection {
+                visible: WM.compositor !== "niri" && Config.options.lock.showWidgets
+                title: Translation.tr("Visible widgets on lock screen")
+                tooltip: Translation.tr("Choose which desktop widgets remain visible when locked without disabling them on the desktop.")
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Repeater {
+                        model: DesktopWidgets.catalog
+                        delegate: Rectangle {
+                            id: lockWidgetRow
+                            required property var modelData
+                            required property int index
+                            readonly property bool isFirst: index === 0
+                            readonly property bool isLast: index === DesktopWidgets.catalog.length - 1
+                            Layout.fillWidth: true
+                            implicitHeight: lockWidgetSwitch.implicitHeight + 16
+                            color: Appearance.colors.colLayer1
+                            topLeftRadius: isFirst ? Appearance.rounding.normal : Appearance.rounding.unsharpenmore
+                            topRightRadius: isFirst ? Appearance.rounding.normal : Appearance.rounding.unsharpenmore
+                            bottomLeftRadius: isLast ? Appearance.rounding.normal : Appearance.rounding.unsharpenmore
+                            bottomRightRadius: isLast ? Appearance.rounding.normal : Appearance.rounding.unsharpenmore
+
+                            ConfigSwitch {
+                                id: lockWidgetSwitch
+                                anchors {
+                                    fill: parent
+                                    margins: 8
+                                }
+                                buttonIcon: lockWidgetRow.modelData.icon
+                                text: lockWidgetRow.modelData.name
+                                checked: DesktopWidgets.isShownOnLock(lockWidgetRow.modelData.key)
+                                onCheckedChanged: {
+                                    if (DesktopWidgets.isShownOnLock(lockWidgetRow.modelData.key) !== checked)
+                                        DesktopWidgets.setShownOnLock(lockWidgetRow.modelData.key, checked);
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

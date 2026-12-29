@@ -28,6 +28,10 @@ Scope {
     }
 
     function openSelector() {
+        if (GlobalStates.regionSelectorOpen) {
+            // Reset if a previous capture was stuck open, then reopen cleanly.
+            GlobalStates.regionSelectorOpen = false;
+        }
         root.targetScreen = root.focusedScreen();
         GlobalStates.regionSelectorOpen = true;
     }

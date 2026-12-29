@@ -73,8 +73,12 @@ ContentSection {
     GroupedList {
         RippleButtonWithIcon {
             Layout.fillWidth: true
+            enabled: Config.customImages.length < Config.maxMultiWidgetCount
+            opacity: enabled ? 1 : 0.5
             materialIcon: "add"
-            mainText: Translation.tr("Add Image")
+            mainText: Config.customImages.length < Config.maxMultiWidgetCount
+                ? Translation.tr("Add Image (%1/%2)").arg(Config.customImages.length).arg(Config.maxMultiWidgetCount)
+                : Translation.tr("Maximum reached (%1/%2)").arg(Config.customImages.length).arg(Config.maxMultiWidgetCount)
             onClicked: Config.addCustomImage()
         }
     }

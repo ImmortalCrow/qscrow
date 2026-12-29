@@ -12,6 +12,7 @@ DelegateChooser {
     property bool editMode: false
     required property real baseCellWidth
     required property real baseCellHeight
+    property int maxColumns: 4
     required property real spacing
     required property int startingIndex
     property var dropIndicatorRef: null 
@@ -37,7 +38,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
         onOpenMenu: root.openNightLightDialog()
@@ -54,7 +55,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
         onOpenMenu: root.openAudioOutputDialog()
@@ -71,7 +72,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
         onOpenMenu: root.openBluetoothDialog()
@@ -88,7 +89,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
     } }
@@ -104,7 +105,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
     } }
@@ -120,7 +121,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
     } }
@@ -136,7 +137,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
     } }
@@ -152,7 +153,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
     } }
@@ -168,7 +169,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
     } }
@@ -184,7 +185,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         isUnused: root.isUnused
         dropIndicatorRef: root.dropIndicatorRef
         onOpenMenu: root.openAudioInputDialog()
@@ -201,7 +202,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
     } }
@@ -217,7 +218,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         isUnused: root.isUnused
         dropIndicatorRef: root.dropIndicatorRef
         onOpenMenu: root.openWifiDialog()
@@ -234,7 +235,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         isUnused: root.isUnused
         dropIndicatorRef: root.dropIndicatorRef
         onOpenMenu: root.openNightLightDialog()
@@ -251,7 +252,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
     } }
@@ -267,7 +268,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
     } }
@@ -283,7 +284,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
     } }
@@ -299,7 +300,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
         onOpenMenu: root.openVpnDialog()
@@ -316,7 +317,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
     } }
@@ -332,7 +333,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
     } }
@@ -348,7 +349,7 @@ DelegateChooser {
         baseCellWidth: root.baseCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
-        cellSize: modelData.size
+        cellSize: Math.max(1, Math.min(modelData.size, root.maxColumns))
         dropIndicatorRef: root.dropIndicatorRef
         isUnused: root.isUnused
     } }

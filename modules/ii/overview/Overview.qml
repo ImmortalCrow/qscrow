@@ -58,13 +58,18 @@ Scope {
             function onOverviewOpenChanged() {
                 if (!GlobalStates.overviewOpen) {
                     searchWidget.disableExpandAnimation();
+                    searchWidget.clearSearch();
                     overviewScope.dontAutoCancelSearch = false;
                     GlobalFocusGrab.dismiss();
                 } else {
                     if (!overviewScope.dontAutoCancelSearch) {
-                        searchWidget.restoreSearch();
+                        searchWidget.clearSearch();
                     }
                     GlobalFocusGrab.addDismissable(panelWindow);
+                    Qt.callLater(() => {
+                        if (GlobalStates.overviewOpen)
+                            searchWidget.focusField();
+                    });
                 }
             }
         }
@@ -223,6 +228,7 @@ Scope {
         description: "Toggles search on press"
 
         onPressed: {
+            GlobalStates.superReleaseMightTrigger = false;
             GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
         }
     }
@@ -258,7 +264,10 @@ Scope {
                 GlobalStates.superReleaseMightTrigger = false;
                 return;
             }
-            if (GlobalStates.sidebarLeftOpen || GlobalStates.sidebarRightOpen) {
+            if (GlobalStates.sidebarLeftOpen || GlobalStates.sidebarRightOpen
+                    || GlobalStates.overlayOpen || GlobalStates.settingsOpen
+                    || GlobalStates.wallpaperSelectorOpen || GlobalStates.sessionOpen
+                    || GlobalStates.screenLocked) {
                 GlobalStates.superReleaseMightTrigger = false;
                 return;
             }
@@ -273,7 +282,7 @@ Scope {
         function onRawEvent(event) {
             if (GlobalStates.superReleaseMightTrigger) {
                 const name = event.name;
-                if (name.startsWith("workspace") || name.startsWith("createworkspace") || name.startsWith("destroyworkspace") || name.startsWith("moveworkspace") || name === "renameworkspace" || name.startsWith("activewindow") || name.startsWith("openwindow") || name.startsWith("closewindow") || name.startsWith("movewindow") || name.startsWith("focusedmon")) {
+                if (name.startsWith("workspace") || name.startsWith("createworkspace") || name.startsWith("destroyworkspace") || name.startsWith("moveworkspace") || name === "renameworkspace" || name.startsWith("activewindow") || name.startsWith("openwindow") || name.startsWith("closewindow") || name.startsWith("movewindow") || name.startsWith("focusedmon") || name === "fullscreen" || name === "changefloatingmode" || name === "pin" || name === "activespecial" || name === "submap" || name === "togglegroup" || name === "moveintogroup" || name === "activelayout") {
                     GlobalStates.superReleaseMightTrigger = false;
                 }
             }
@@ -312,6 +321,7 @@ Scope {
         description: "Toggle material symbols search on overview widget"
 
         onPressed: {
+            GlobalStates.superReleaseMightTrigger = false;
             overviewScope.toggleSymbols();
         }
     }

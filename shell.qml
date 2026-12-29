@@ -19,6 +19,12 @@ ShellRoot {
 
     ReloadPopup {}
 
+    // Liveness target checked by Hyprland fallback keybinds (qs -c $qsConfig ipc call TEST_ALIVE ...)
+    IpcHandler {
+        target: "TEST_ALIVE"
+        function ping(): string { return "ok"; }
+    }
+
     Process {
         id: autostartProc
         command: ["python3", `${Directories.scriptPath}/hyprland/autostart.py`]

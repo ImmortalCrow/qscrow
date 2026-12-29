@@ -506,6 +506,61 @@ impl Cpu {
 
 // ───────────────────────────────────────────────────────────── memory
 
+fn read_ram_speed_mts() -> Option<u32> {
+    // Try SMBIOS Type 17 (Memory Device) table if readable by current user.
+    if let Ok(buf) = fs::read("/sys/firmware/dmi/tables/DMI") {
+        let mut i = 0usize;
+        let mut best: Option<u32> = None;
+        while i + 4 <= buf.len() {
+            let htype = buf[i];
+            let hlen = buf[i + 1] as usize;
+            if hlen < 4 || i + hlen > buf.len() {
+                break;
+            }
+            if htype == 17 && hlen >= 0x17 {
+                // Size field at 0x0C (u16); 0 means empty DIMM slot.
+                let size_field = u16::from_le_bytes([buf[i + 0x0c], buf[i + 0x0d]]);
+                if size_field != 0 && size_field != 0xFFFF {
+                    // Configured Memory Speed (offset 0x20, SMBIOS >= 2.7), fallback Speed (0x15).
+                    let cfg_spd = if hlen >= 0x22 {
+                        u16::from_le_bytes([buf[i + 0x20], buf[i + 0x21]])
+                    } else {
+                        0
+                    };
+                    let max_spd = u16::from_le_bytes([buf[i + 0x15], buf[i + 0x16]]);
+                    let candidate = if (400..=20000).contains(&cfg_spd) {
+                        Some(cfg_spd as u32)
+                    } else if (400..=20000).contains(&max_spd) {
+                        Some(max_spd as u32)
+                    } else {
+                        None
+                    };
+                    if let Some(spd) = candidate {
+                        best = Some(best.map_or(spd, |b| b.max(spd)));
+                    }
+                }
+            }
+            // Skip string section terminated by double NUL.
+            let mut j = i + hlen;
+            while j + 1 < buf.len() {
+                if buf[j] == 0 && buf[j + 1] == 0 {
+                    j += 2;
+                    break;
+                }
+                j += 1;
+            }
+            if j <= i + hlen {
+                break;
+            }
+            i = j;
+        }
+        if best.is_some() {
+            return best;
+        }
+    }
+    None
+}
+
 fn memory_sample() -> Json {
     let info = fs::read_to_string("/proc/meminfo").unwrap_or_default();
     let mut vals: HashMap<&str, u64> = HashMap::new();
@@ -523,17 +578,77 @@ fn memory_sample() -> Json {
         .get("MemAvailable")
         .or_else(|| vals.get("MemFree"))
         .unwrap_or(&0);
-    let swap_total = *vals.get("SwapTotal").unwrap_or(&0);
-    let swap_free = *vals.get("SwapFree").unwrap_or(&0);
+    let meminfo_swap_total = *vals.get("SwapTotal").unwrap_or(&0);
+    let meminfo_swap_free = *vals.get("SwapFree").unwrap_or(&0);
+    let meminfo_swap_used = meminfo_swap_total.saturating_sub(meminfo_swap_free);
+
+    // Separate ZRAM from disk swap via /proc/swaps.
+    let mut zram_total: u64 = 0;
+    let mut zram_used: u64 = 0;
+    let mut disk_swap_total: u64 = 0;
+    let mut disk_swap_used: u64 = 0;
+    let mut parsed_swaps = false;
+    let mut zram_devs: Vec<String> = Vec::new();
+    if let Ok(swaps) = fs::read_to_string("/proc/swaps") {
+        for line in swaps.lines().skip(1) {
+            let parts: Vec<&str> = line.split_whitespace().collect();
+            if parts.len() >= 4 {
+                if let (Ok(size_kb), Ok(used_kb)) =
+                    (parts[2].parse::<u64>(), parts[3].parse::<u64>())
+                {
+                    parsed_swaps = true;
+                    let sz = size_kb * 1024;
+                    let us = used_kb * 1024;
+                    if parts[0].starts_with("/dev/zram") {
+                        zram_total = zram_total.saturating_add(sz);
+                        zram_used = zram_used.saturating_add(us);
+                        if let Some(name) = parts[0].strip_prefix("/dev/") {
+                            zram_devs.push(name.to_string());
+                        }
+                    } else {
+                        disk_swap_total = disk_swap_total.saturating_add(sz);
+                        disk_swap_used = disk_swap_used.saturating_add(us);
+                    }
+                }
+            }
+        }
+    }
+    let (swap_total, swap_used) = if parsed_swaps {
+        (disk_swap_total, disk_swap_used)
+    } else {
+        (meminfo_swap_total, meminfo_swap_used)
+    };
+
+    // Optional ZRAM compression metrics from /sys/block/zram*/mm_stat.
+    let mut zram_orig: u64 = 0;
+    let mut zram_compr: u64 = 0;
+    let mut zram_mem_used: u64 = 0;
+    for dev in &zram_devs {
+        if let Ok(stat) = fs::read_to_string(format!("/sys/block/{dev}/mm_stat")) {
+            let nums: Vec<u64> = stat
+                .split_whitespace()
+                .filter_map(|t| t.parse::<u64>().ok())
+                .collect();
+            if nums.len() >= 3 {
+                zram_orig = zram_orig.saturating_add(nums[0]);
+                zram_compr = zram_compr.saturating_add(nums[1]);
+                zram_mem_used = zram_mem_used.saturating_add(nums[2]);
+            }
+        }
+    }
 
     let mut out = BTreeMap::new();
     out.insert("used".into(), Json::Int(total.saturating_sub(avail) as i64));
     out.insert("total".into(), Json::Int(total as i64));
-    out.insert(
-        "swapUsed".into(),
-        Json::Int(swap_total.saturating_sub(swap_free) as i64),
-    );
+    out.insert("swapUsed".into(), Json::Int(swap_used as i64));
     out.insert("swapTotal".into(), Json::Int(swap_total as i64));
+    out.insert("zramUsed".into(), Json::Int(zram_used as i64));
+    out.insert("zramTotal".into(), Json::Int(zram_total as i64));
+    if zram_orig > 0 {
+        out.insert("zramOrig".into(), Json::Int(zram_orig as i64));
+        out.insert("zramCompressed".into(), Json::Int(zram_compr as i64));
+        out.insert("zramMemUsed".into(), Json::Int(zram_mem_used as i64));
+    }
     Json::Object(out)
 }
 
@@ -2294,6 +2409,11 @@ fn run_sampler(args: &[String]) -> i32 {
     let mut dev_msg = BTreeMap::new();
     dev_msg.insert("t".into(), Json::Str("devices".into()));
     dev_msg.insert("cpu".into(), Json::Object(cpu_desc));
+    if let Some(speed_mt) = read_ram_speed_mts() {
+        let mut ram_desc = BTreeMap::new();
+        ram_desc.insert("speedMt".into(), Json::Int(speed_mt as i64));
+        dev_msg.insert("ram".into(), Json::Object(ram_desc));
+    }
     dev_msg.insert(
         "gpus".into(),
         Json::Array(gpus.iter().map(|g| g.describe()).collect()),
@@ -2327,13 +2447,15 @@ fn run_sampler(args: &[String]) -> i32 {
         sample.insert("t".into(), Json::Str("sample".into()));
         sample.insert("cpu".into(), cpu.sample(now));
         sample.insert("ram".into(), memory_sample());
+        let all_gpu_samples: Vec<Json> = gpus.iter_mut().map(|g| g.sample(now)).collect();
         sample.insert(
             "gpu".into(),
             match gpu_idx {
-                Some(idx) => gpus[idx].sample(now),
-                None => Json::Null,
+                Some(idx) if idx < all_gpu_samples.len() => all_gpu_samples[idx].clone(),
+                _ => Json::Null,
             },
         );
+        sample.insert("gpuSamples".into(), Json::Array(all_gpu_samples));
         sample.insert("fps".into(), mango.poll(now));
         sample.insert(
             "net".into(),

@@ -34,6 +34,12 @@ Singleton {
     readonly property var menuItems: catalog.filter(w => !hidden.includes(w.key))
     readonly property int enabledCount: catalog.filter(w => isEnabled(w.key)).length
 
+    readonly property int maxMultiInstances: Config.maxMultiWidgetCount
+
+    function isMulti(key) {
+        return key === "customImage" || key === "imageCard" || key === "sticker";
+    }
+
     function instanceCount(key) {
         if (key === "customImage") return Config.customImages?.length ?? 0;
         if (key === "imageCard") return Config.imageCards?.length ?? 0;
@@ -41,10 +47,22 @@ Singleton {
         return 0;
     }
 
+    function addInstance(key) {
+        if (key === "customImage") return Config.addCustomImage();
+        if (key === "imageCard") return Config.addImageCard();
+        if (key === "sticker") return Config.addSticker();
+        return false;
+    }
+
+    function removeLastInstance(key) {
+        if (key === "customImage") { Config.removeLastCustomImage(); return; }
+        if (key === "imageCard") { Config.removeLastImageCard(); return; }
+        if (key === "sticker") { Config.removeLastSticker(); return; }
+    }
+
     function isEnabled(key) {
-        if (key === "sticker") return instanceCount(key) > 0;
-        if (key === "customImage") return instanceCount(key) > 0 || Config.options.background.widgets.customImage.enable;
-        if (key === "imageCard") return instanceCount(key) > 0 || Config.options.background.widgets.imageCard.enable;
+        if (key === "sticker" || key === "customImage" || key === "imageCard")
+            return instanceCount(key) > 0;
         return Config.options.background.widgets[key].enable;
     }
 
@@ -53,17 +71,16 @@ Singleton {
         if (key === "sticker") {
             if (value) { if (instanceCount(key) === 0) Config.addSticker(); }
             else Config.clearStickers();
-            cfg.enable = value;
             return;
         }
         if (key === "customImage") {
             if (value) { if (instanceCount(key) === 0) Config.addCustomImage(); }
-            else { Config.clearCustomImages(); cfg.enable = false; }
+            else Config.clearCustomImages();
             return;
         }
         if (key === "imageCard") {
             if (value) { if (instanceCount(key) === 0) Config.addImageCard(); }
-            else { Config.clearImageCards(); cfg.enable = false; }
+            else Config.clearImageCards();
             return;
         }
         cfg.enable = value;
@@ -81,5 +98,16 @@ Singleton {
 
     function toggleStar(key) {
         setStarred(key, !isStarred(key));
+    }
+
+    function isShownOnLock(key) {
+        return !(Config.options.lock.hiddenWidgets ?? []).includes(key);
+    }
+
+    function setShownOnLock(key, shown) {
+        const cur = Array.from(Config.options.lock.hiddenWidgets ?? []);
+        const next = cur.filter(k => k !== key);
+        if (!shown) next.push(key);
+        Config.options.lock.hiddenWidgets = next;
     }
 }

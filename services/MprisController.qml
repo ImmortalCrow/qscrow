@@ -400,10 +400,55 @@ Singleton {
 		this.__reverse = false
 	}
 
+	property MprisPlayer lastPausedByUser: null
 	property bool isPlaying: this.activePlayer && this.activePlayer.isPlaying
 	property bool canTogglePlaying: this.activePlayer?.canTogglePlaying ?? false
+
+	function _playingPlayers() {
+		const out = []
+		const all = Mpris.players.values
+		for (let i = 0; i < all.length; i++) {
+			const p = all[i]
+			if (p && p.isPlaying) out.push(p)
+		}
+		return out
+	}
+
+	// Strictly pause any currently playing player(s) without ever resuming paused ones.
+	function pausePlaying() {
+		const playing = root._playingPlayers()
+		if (playing.length === 0) return false
+		root.lastPausedByUser = playing[0]
+		for (let i = 0; i < playing.length; i++) {
+			if (playing[i].canPause) playing[i].pause()
+			else if (playing[i].canTogglePlaying) playing[i].togglePlaying()
+		}
+		return true
+	}
+
+	// Strictly stop/pause any currently playing player(s) without ever resuming paused ones.
+	function stopPlaying() {
+		const playing = root._playingPlayers()
+		if (playing.length === 0) return false
+		root.lastPausedByUser = playing[0]
+		for (let i = 0; i < playing.length; i++) {
+			if (playing[i].canPause) playing[i].pause()
+			else if (playing[i].canControl) playing[i].stop()
+		}
+		return true
+	}
+
+	// Smart play/pause:
+	// - If ANY player is currently playing, pause ONLY the playing player(s) (never resume an inactive background video!).
+	// - Only when NOTHING is playing, resume the player the user most recently paused (or activePlayer).
 	function togglePlaying() {
-		if (this.canTogglePlaying) this.activePlayer.togglePlaying()
+		if (root.pausePlaying()) return
+		const target = (root.lastPausedByUser && Mpris.players.values.includes(root.lastPausedByUser))
+			? root.lastPausedByUser
+			: root.activePlayer
+		if (!target) return
+		if (target.canPlay) target.play()
+		else if (target.canTogglePlaying) target.togglePlaying()
 	}
 
 	property bool canGoPrevious: this.activePlayer?.canGoPrevious ?? false
@@ -453,6 +498,8 @@ Singleton {
 			}
 		}
 
+		function pause(): void { root.pausePlaying() }
+		function stop(): void { root.stopPlaying() }
 		function playPause(): void { root.togglePlaying() }
 		function previous(): void { root.previous() }
 		function next(): void { root.next() }

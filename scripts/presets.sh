@@ -140,11 +140,19 @@ fi
 case "$action" in
     --save)
         jq "$BLACKLIST_FILTER" "$CONFIG_FILE" > "$PRESETS_DIR/${name}.json"
-        if [ -n "$description" ]; then
-            jq --arg desc "$description" '._presetMeta = {"description": $desc}' \
-                "$PRESETS_DIR/${name}.json" > "$PRESETS_DIR/${name}.json.tmp" \
-                && mv "$PRESETS_DIR/${name}.json.tmp" "$PRESETS_DIR/${name}.json"
-        fi
+        # Bundle multi-instance widget sidecars so custom images / image cards / stickers
+        # travel cleanly with the preset and never leak into other presets.
+        ci_json=$([ -f "$CONFIG_DIR/custom-images.json" ] && cat "$CONFIG_DIR/custom-images.json" || echo "[]")
+        ic_json=$([ -f "$CONFIG_DIR/image-cards.json" ] && cat "$CONFIG_DIR/image-cards.json" || echo "[]")
+        st_json=$([ -f "$CONFIG_DIR/stickers.json" ] && cat "$CONFIG_DIR/stickers.json" || echo "[]")
+        jq --arg desc "$description" \
+           --argjson ci "${ci_json:-[]}" \
+           --argjson ic "${ic_json:-[]}" \
+           --argjson st "${st_json:-[]}" \
+           '._sidecars = {"customImages": $ci, "imageCards": $ic, "stickers": $st}
+            | if ($desc | length) > 0 then ._presetMeta = {"description": $desc} else . end' \
+            "$PRESETS_DIR/${name}.json" > "$PRESETS_DIR/${name}.json.tmp" \
+            && mv "$PRESETS_DIR/${name}.json.tmp" "$PRESETS_DIR/${name}.json"
         ;;
     --remove)
         rm -f "$PRESETS_DIR/${name}.json"
@@ -168,12 +176,101 @@ case "$action" in
             echo "Error: preset not found: $name" >&2
             exit 1
         fi
-        # Filter preset input before merge so blacklisted keys never overwrite local config
+        # Capture previous theme & Hyprland visual fingerprints to skip unchanged heavy steps
+        old_theme_fp=$(jq -c '[.background.wallpaperPath, .background.collage.enable, .appearance.palette, .appearance.wallpaperTheming]' "$CONFIG_FILE" 2>/dev/null || echo "")
+        old_hypr_fp=$(jq -c '[.hyprland.decoration, .hyprland.general.borderSize, .hyprland.general.gapsIn, .hyprland.general.gapsOut, .hyprland.animations]' "$CONFIG_FILE" 2>/dev/null || echo "")
+
+        # Reconcile multi-instance widget sidecars atomically BEFORE updating config.json
+        # so stickers / custom images / image cards from the previous preset vanish immediately,
+        # and downloaded/legacy presets only populate sidecars when explicitly enabled.
+        write_sidecar() {
+            local file="$1" sidecar_key="$2" legacy_key="$3"
+            local stmp
+            stmp=$(mktemp -p "$CONFIG_DIR" ".sidecar.XXXXXX")
+            jq --arg sk "$sidecar_key" --arg lk "$legacy_key" '
+              if (._sidecars | type) == "object" and (._sidecars | has($sk)) then
+                ._sidecars[$sk] // []
+              elif (.background.widgets[$lk] | type) == "object" and (.background.widgets[$lk].enable == true) then
+                [.background.widgets[$lk]]
+              else
+                []
+              end
+            ' "$preset_file" > "$stmp" 2>/dev/null || echo "[]" > "$stmp"
+            mv -f "$stmp" "$CONFIG_DIR/$file"
+        }
+        write_sidecar "custom-images.json" "customImages" "customImage"
+        write_sidecar "image-cards.json" "imageCards" "imageCard"
+        write_sidecar "stickers.json" "stickers" "sticker"
+
+        # Filter preset input before merge so blacklisted keys never overwrite local config.
+        # Reset ALL background.widgets.*.enable flags to false before merging the target preset
+        # so widgets enabled in the previous preset NEVER bleed into a target preset that omits them.
+        # Also clear legacy sticker/imageCard/customImage enable+path in config.json (now managed via sidecars)
+        # so _migrateLegacyMultiWidgets() can never resurrect disabled stickers or image cards.
         tmp=$(mktemp)
-        jq "$BLACKLIST_FILTER" "$preset_file" > "$tmp"
-        jq -s '.[0] * .[1] | del(._presetMeta)' "$CONFIG_FILE" "$tmp" | config_json_replace "$CONFIG_FILE"
+        jq "$BLACKLIST_FILTER | del(._sidecars)" "$preset_file" > "$tmp"
+        jq -s '
+          (.[0] | if (.background.widgets | type) == "object" then
+              .background.widgets |= with_entries(
+                if (.value | type) == "object" and (.value | has("enable"))
+                then .value.enable = false
+                else .
+                end
+              )
+            else . end)
+          * .[1]
+          | if (.background.widgets | type) == "object" then
+              reduce ("customImage","imageCard","sticker") as $k (.;
+                if (.background.widgets[$k] | type) == "object" then
+                  .background.widgets[$k].enable = false | .background.widgets[$k].path = ""
+                else . end
+              )
+            else . end
+          | del(._presetMeta, ._sidecars)
+        ' "$CONFIG_FILE" "$tmp" | config_json_replace "$CONFIG_FILE"
         rm -f "$tmp"
-        "$SWITCHWALL" --noswitch
+
+        # Only push Hyprland visual keys if they actually changed, detached so preset apply stays snappy
+        new_hypr_fp=$(jq -c '[.hyprland.decoration, .hyprland.general.borderSize, .hyprland.general.gapsIn, .hyprland.general.gapsOut, .hyprland.animations]' "$CONFIG_FILE" 2>/dev/null || echo "")
+        HYPR_CONF="$SCRIPT_DIR/hyprland/hyprconfigurator.py"
+        if [ "$old_hypr_fp" != "$new_hypr_fp" ] && [ -f "$HYPR_CONF" ]; then
+            nohup python3 - "$CONFIG_FILE" "$HYPR_CONF" <<'PY' >/dev/null 2>&1 &
+import json, subprocess, sys
+cfg_path, conf_script = sys.argv[1], sys.argv[2]
+with open(cfg_path) as f:
+    cfg = json.load(f)
+h = cfg.get("hyprland") or {}
+dec = h.get("decoration") or {}
+blur = dec.get("blur") or {}
+gen = h.get("general") or {}
+anim = h.get("animations") or {}
+pairs = []
+def add(k, v):
+    if v is not None:
+        pairs.extend(["--set", k, str(v)])
+add("decoration:rounding", dec.get("rounding"))
+add("decoration:active_opacity", dec.get("activeOpacity"))
+add("decoration:inactive_opacity", dec.get("inactiveOpacity"))
+add("decoration:blur:enabled", blur.get("enabled"))
+add("decoration:blur:size", blur.get("size"))
+add("decoration:blur:passes", blur.get("passes"))
+add("general:border_size", gen.get("borderSize"))
+add("general:gaps_in", gen.get("gapsIn"))
+add("general:gaps_out", gen.get("gapsOut"))
+add("animations:enabled", anim.get("enable"))
+cmd = ["python3", conf_script] + pairs
+if anim.get("animation"):
+    cmd.extend(["--anim-preset", str(anim["animation"])])
+if len(cmd) > 2:
+    subprocess.run(cmd, check=False)
+PY
+        fi
+
+        # Only trigger switchwall if wallpaper or palette/theming actually changed, detached.
+        new_theme_fp=$(jq -c '[.background.wallpaperPath, .background.collage.enable, .appearance.palette, .appearance.wallpaperTheming]' "$CONFIG_FILE" 2>/dev/null || echo "")
+        if [ "$old_theme_fp" != "$new_theme_fp" ]; then
+            nohup "$SWITCHWALL" --noswitch >/dev/null 2>&1 &
+        fi
         ;;
     --install)
         preset_file="$PRESETS_DIR/${name}.json"

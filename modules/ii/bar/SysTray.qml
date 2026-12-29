@@ -42,7 +42,10 @@ Item {
         root.grabFocus()
     }
     function releaseFocus() { focusGrab.active = false }
-    function closeOverflowMenu() { focusGrab.active = false }
+    function closeOverflowMenu() {
+        root.trayOverflowOpen = false
+        focusGrab.active = false
+    }
 
     onTrayOverflowOpenChanged: {
         if (root.trayOverflowOpen) root.grabFocus()
@@ -125,6 +128,7 @@ Item {
                             Layout.fillWidth: root.vertical
                             onMenuClosed: root.releaseFocus()
                             onMenuOpened: (qsWindow) => root.setExtraWindowAndGrabFocus(qsWindow)
+                            onItemActivated: root.closeOverflowMenu()
                             onStyleEditorRequested: root.styleEditorRequested()
                         }
                     }

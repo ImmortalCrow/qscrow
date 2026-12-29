@@ -17,6 +17,7 @@ Singleton {
     property var cachedLayoutCodes: ({})
     property string currentLayoutName: ""
     property string currentLayoutCode: ""
+    property string mainKeyboardName: ""
     // For the service
     property var baseLayoutFilePath: "/usr/share/X11/xkb/rules/base.lst"
     property bool needsLayoutRefresh: false
@@ -84,6 +85,7 @@ Singleton {
                     const parsedOutput = JSON.parse(devicesCollector.text);
                     const hyprlandKeyboard = parsedOutput?.keyboards?.find(kb => kb.main === true);
                     if (!hyprlandKeyboard) return;
+                    root.mainKeyboardName = hyprlandKeyboard.name ?? "";
                     root.layoutCodes = (hyprlandKeyboard.layout ?? "").split(",");
                     root.currentLayoutName = hyprlandKeyboard.active_keymap ?? "";
                 } catch (e) {
@@ -107,7 +109,14 @@ Singleton {
                 if (root.layoutCodes.length <= 1) return;
 
                 const dataString = event.data;
-                root.currentLayoutName = dataString.substring(dataString.indexOf(",") + 1);
+                const commaIdx = dataString.indexOf(",");
+                if (commaIdx < 0) return;
+                const deviceName = dataString.substring(0, commaIdx);
+                // Ignore virtual/auxiliary keyboard events (e.g. ydotool/wtype) so they never
+                // overwrite the real physical keyboard's displayed layout.
+                if (root.mainKeyboardName.length > 0 && deviceName !== root.mainKeyboardName)
+                    return;
+                root.currentLayoutName = dataString.substring(commaIdx + 1);
 
                 Config.options.osk.layout = root.currentLayoutName.split(" (")[0];
             } else if (event.name == "configreloaded") {

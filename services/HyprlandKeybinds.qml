@@ -36,55 +36,83 @@ Singleton {
         ]
     })
 
-    readonly property var categories: {
-        const names = [];
-        const addIfNonEmpty = name => {
-            if (!names.includes(name) && root.bindsFor(name).length > 0)
-                names.push(name);
-        };
-        addIfNonEmpty("");
-        const collect = section => {
-            const name = section?.name ?? "";
-            if (name !== "")
-                addIfNonEmpty(name);
-            for (const child of (section?.children ?? []))
-                collect(child);
-        };
-        for (const section of (root.keybinds.children ?? []))
-            collect(section);
-        return names;
+    // Flatten and deduplicate binds across default -> user -> shellOverride (later overrides win).
+    readonly property var _categorizedMap: {
+        const order = [];
+        const byCat = ({});
+        const seenCombo = ({}); // comboKey -> { cat, idx }
+
+        function comboKey(bind) {
+            const mods = (bind.mods ?? []).map(m => String(m).toUpperCase()).sort().join("+");
+            const key = String(bind.key ?? "").trim().toLowerCase();
+            return `${mods}|${key}`;
+        }
+
+        function addBind(catName, bind) {
+            if (!bind) return;
+            const comment = String(bind.comment ?? "").trim();
+            if (!comment) return;
+            const ck = comboKey(bind);
+            if (ck === "|") return;
+            if (!byCat[catName]) {
+                byCat[catName] = [];
+                order.push(catName);
+            }
+            if (seenCombo[ck]) {
+                // Later override replaces earlier bind for the exact same key combo.
+                const prev = seenCombo[ck];
+                if (byCat[prev.cat]) byCat[prev.cat][prev.idx] = null;
+            }
+            const idx = byCat[catName].length;
+            byCat[catName].push(bind);
+            seenCombo[ck] = { cat: catName, idx: idx };
+        }
+
+        function walk(section, parentName) {
+            if (!section) return;
+            const ownName = String(section.name ?? "").trim();
+            const cat = ownName.length > 0 ? ownName : parentName;
+            for (const bind of (section.keybinds ?? []))
+                addBind(cat, bind);
+            for (const child of (section.children ?? []))
+                walk(child, cat);
+        }
+
+        walk(root.defaultKeybinds, "");
+        walk(root.userKeybinds, "");
+        walk(root.shellOverrideKeybinds, "");
+
+        const cleanedByCat = ({});
+        const finalOrder = [];
+        for (const cat of order) {
+            const list = (byCat[cat] ?? []).filter(b => b !== null);
+            if (list.length > 0) {
+                cleanedByCat[cat] = list;
+                finalOrder.push(cat);
+            }
+        }
+        return { order: finalOrder, byCat: cleanedByCat };
     }
 
+    readonly property var categories: root._categorizedMap.order
+
     function bindsFor(categoryName) {
-        const out = [];
-        const collectBinds = section => {
-            for (const bind of (section?.keybinds ?? []))
-                out.push(bind);
-            for (const child of (section?.children ?? []))
-                collectBinds(child);
-        };
-        if (!categoryName) {
-            for (const bind of (root.keybinds.keybinds ?? []))
-                out.push(bind);
-            return out;
+        return root._categorizedMap.byCat[categoryName ?? ""] ?? [];
+    }
+
+    Timer {
+        id: reloadDebounce
+        interval: 300
+        repeat: false
+        onTriggered: {
+            if (!getDefaultKeybinds.running) getDefaultKeybinds.running = true;
+            if (!getUserKeybinds.running) getUserKeybinds.running = true;
+            if (!getShellOverrideKeybinds.running) getShellOverrideKeybinds.running = true;
         }
-        const findAndCollect = section => {
-            if ((section?.name ?? "") === categoryName) {
-                collectBinds(section);
-                return;
-            }
-            for (const child of (section?.children ?? []))
-                findAndCollect(child);
-        };
-        for (const section of (root.keybinds.children ?? []))
-            findAndCollect(section);
-        return out;
     }
 
     function reload() {
-        if (!getDefaultKeybinds.running) getDefaultKeybinds.running = true;
-        if (!getUserKeybinds.running) getUserKeybinds.running = true;
-        if (!getShellOverrideKeybinds.running) getShellOverrideKeybinds.running = true;
+        reloadDebounce.restart();
     }
 
     Connections {

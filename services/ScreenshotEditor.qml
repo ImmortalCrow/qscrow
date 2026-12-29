@@ -341,11 +341,11 @@ Singleton {
     function copyToClipboard() {
         const path = `${Directories.screenshotTemp}/annotation-export-${Date.now()}.png`;
         if (!root.grabTo(path, () => {
-            copyProcess.command = ["bash", "-c",
-                `if wl-copy --type image/png < '${StringUtils.shellSingleQuoteEscape(path)}'; then `
+            // Detach wl-copy stdio completely so its clipboard daemon never holds QProcess pipes open.
+            Quickshell.execDetached(["bash", "-c",
+                `if wl-copy --type image/png < '${StringUtils.shellSingleQuoteEscape(path)}' >/dev/null 2>&1; then `
                 + `rm -f -- '${StringUtils.shellSingleQuoteEscape(path)}'; `
-                + `else notify-send -a 'Screen Snip' 'Could not copy the annotation' ''; fi`];
-            copyProcess.running = true;
+                + `else notify-send -a 'Screen Snip' 'Could not copy the annotation' ''; fi`]);
         })) {
             root.reportFailure(Translation.tr("Could not copy the annotation"));
         }

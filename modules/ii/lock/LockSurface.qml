@@ -188,10 +188,23 @@ MouseArea {
         if (event.key === Qt.Key_Control) {
             root.ctrlHeld = true;
         }
-        if (event.key === Qt.Key_Escape) { // Esc to clear
+        if (event.key === Qt.Key_Escape && !root.context.unlockInProgress) { // Esc to clear
             root.context.currentText = "";
-        } 
+            event.accepted = true;
+        }
+        const wasFocused = passwordBox.activeFocus;
         forceFieldFocus();
+        // Do not drop the first typed character if the password field lost focus
+        // (e.g. right after unlockInProgress transitioned back to false or on surface map).
+        if (!wasFocused && !root.context.unlockInProgress
+                && event.text.length > 0
+                && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+                && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter
+                && event.key !== Qt.Key_Escape && event.key !== Qt.Key_Backspace
+                && event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab) {
+            root.context.currentText += event.text;
+            event.accepted = true;
+        }
     }
     Keys.onReleased: event => {
         if (event.key === Qt.Key_Control) {
@@ -387,7 +400,9 @@ MouseArea {
 
         ToolbarTextField {
             id: passwordBox
-            placeholderText: GlobalStates.screenUnlockFailed ? Translation.tr("Incorrect password") : Translation.tr("Enter password")
+            placeholderText: GlobalStates.screenUnlockFailed
+                ? (root.context.failureMessage.length > 0 ? root.context.failureMessage : Translation.tr("Incorrect password"))
+                : Translation.tr("Enter password")
 
             // Style
             clip: true
@@ -398,17 +413,33 @@ MouseArea {
             // Password
             enabled: !root.context.unlockInProgress
             echoMode: TextInput.Password
-            inputMethodHints: Qt.ImhSensitiveData
+            inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
 
             // Synchronizing (across monitors) and unlocking
-            onTextChanged: root.context.currentText = this.text
+            onTextChanged: {
+                if (root.context.currentText !== this.text)
+                    root.context.currentText = this.text;
+            }
             onAccepted: {
                 root.context.tryUnlock(ctrlHeld);
             }
             Connections {
                 target: root.context
                 function onCurrentTextChanged() {
-                    passwordBox.text = root.context.currentText;
+                    if (passwordBox.text !== root.context.currentText) {
+                        passwordBox.text = root.context.currentText;
+                        passwordBox.cursorPosition = passwordBox.text.length;
+                    }
+                }
+                function onUnlockInProgressChanged() {
+                    if (!root.context.unlockInProgress)
+                        Qt.callLater(() => root.forceFieldFocus());
+                }
+                function onFailed() {
+                    Qt.callLater(() => root.forceFieldFocus());
+                }
+                function onShouldReFocus() {
+                    Qt.callLater(() => root.forceFieldFocus());
                 }
             }
 
@@ -649,29 +680,53 @@ MouseArea {
             }
         }
 
-        // Keyboard layout (Xkb)
+        // Keyboard layout (Xkb) — always visible even while media/MPRIS playback is active
+        // so the user can always verify (or click to switch) the active layout before typing.
         Loader {
             Layout.rightMargin: 8
+            Layout.leftMargin: (Config.options.lock.showMedia && MprisController.activePlayer !== null) ? 4 : 0
             Layout.fillHeight: true
-            visible: !Config.options.lock.showMedia || MprisController.activePlayer === null
+            readonly property string layoutText: (KeyboardLayouts.currentLayoutCode || HyprlandXkb.currentLayoutCode || "").toUpperCase()
+            visible: layoutText.length > 0
 
-            sourceComponent: Row {
-                spacing: 8
+            sourceComponent: Item {
+                implicitWidth: kbdRow.implicitWidth + 10
+                implicitHeight: kbdRow.implicitHeight
 
-                MaterialSymbol {
-                    id: keyboardIcon
-                    anchors.verticalCenter: parent.verticalCenter
-                    fill: 1
-                    text: "keyboard_alt"
-                    iconSize: Appearance.font.pixelSize.huge
-                    color: Appearance.colors.colOnSurfaceVariant
-                }
-                Loader {
-                    anchors.verticalCenter: parent.verticalCenter
-                    sourceComponent: StyledText {
-                        text: HyprlandXkb.currentLayoutCode
+                Row {
+                    id: kbdRow
+                    anchors.centerIn: parent
+                    spacing: 5
+
+                    MaterialSymbol {
+                        id: keyboardIcon
+                        anchors.verticalCenter: parent.verticalCenter
+                        fill: 1
+                        text: "keyboard_alt"
+                        iconSize: Appearance.font.pixelSize.large
                         color: Appearance.colors.colOnSurfaceVariant
+                    }
+                    StyledText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: (KeyboardLayouts.currentLayoutCode || HyprlandXkb.currentLayoutCode || "").toUpperCase()
+                        color: Appearance.colors.colOnSurfaceVariant
+                        font.weight: Font.Medium
                         animateChange: true
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        const codes = KeyboardLayouts.layoutNames ?? [];
+                        if (codes.length > 1) {
+                            const cur = (KeyboardLayouts.currentLayoutCode ?? "").toLowerCase();
+                            const idx = codes.findIndex(c => String(c).toLowerCase() === cur);
+                            const nextCode = codes[(idx + 1 + codes.length) % codes.length];
+                            KeyboardLayouts.switchToLayout(nextCode, codes);
+                        }
+                        root.forceFieldFocus();
                     }
                 }
             }

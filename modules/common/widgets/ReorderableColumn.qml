@@ -58,6 +58,17 @@ Item {
         return root.workingOrder.filter(key => root.isShown(key))
     }
 
+    readonly property real totalContentHeight: {
+        const keys = root.shownKeys()
+        let total = 0
+        for (let i = 0; i < keys.length; i++) {
+            const k = keys[i]
+            total += (k === root.fillKey) ? root.fillMinHeight : root.naturalHeight(k)
+        }
+        if (keys.length > 1) total += (keys.length - 1) * root.itemSpacing
+        return total
+    }
+
     function effectiveHeight(key) {
         if (!root.isShown(key)) return 0
         if (key !== root.fillKey) return root.naturalHeight(key)

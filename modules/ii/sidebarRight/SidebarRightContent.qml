@@ -154,18 +154,29 @@ Item {
         border.color: ColorUtils.transparentize(Appearance.colors.colLayer0Border, 0.8) 
         radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 5
 
-        ReorderableColumn {
-            id: sectionColumn
+        Flickable {
+            id: sidebarScroll
             anchors.fill: parent
             anchors.margins: sidebarPadding
-            itemSpacing: sidebarPadding
-            order: root.sectionOrder
-            editMode: root.editMode && root.editTab === "layout"
-            fillKey: "notifications"
-            fillMinHeight: 120
-            onReordered: newOrder => Config.options.sidebar.sectionOrder = newOrder
-            componentForKey: key => root.sectionComponents[key] ?? null
-            isKeyActive: key => root.sectionActive(key)
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            contentWidth: width
+            contentHeight: Math.max(height, sectionColumn.totalContentHeight)
+            interactive: !root.editMode && sectionColumn.draggingKey === "" && contentHeight > height + 1
+
+            ReorderableColumn {
+                id: sectionColumn
+                width: sidebarScroll.width
+                height: Math.max(sidebarScroll.height, totalContentHeight)
+                itemSpacing: sidebarPadding
+                order: root.sectionOrder
+                editMode: root.editMode && root.editTab === "layout"
+                fillKey: "notifications"
+                fillMinHeight: 120
+                onReordered: newOrder => Config.options.sidebar.sectionOrder = newOrder
+                componentForKey: key => root.sectionComponents[key] ?? null
+                isKeyActive: key => root.sectionActive(key)
+            }
         }
     }
 
@@ -442,7 +453,11 @@ Item {
     Component {
         id: quickTogglesSection
         Item {
-            implicitHeight: (classicLoader.item?.implicitHeight ?? 0) + (androidLoader.item?.implicitHeight ?? 0)
+            id: quickTogglesHost
+            readonly property real naturalToggleHeight: (classicLoader.item?.implicitHeight ?? 0) + (androidLoader.item?.implicitHeight ?? 0)
+            readonly property real maxAllowedHeight: Math.max(180, Math.round(sidebarScroll.height * (root.editMode ? 0.58 : 0.42)))
+            implicitHeight: Math.min(naturalToggleHeight, maxAllowedHeight)
+            clip: true
 
             Rectangle {
                 anchors.fill: parent
@@ -457,21 +472,41 @@ Item {
                 }
             }
 
-            Loader {
-                id: classicLoader
-                anchors.left: parent.left
-                anchors.right: parent.right
-                active: Config.options.sidebar.quickToggles.style === "classic"
-                sourceComponent: ClassicQuickPanel {}
-            }
+            Flickable {
+                id: togglesFlick
+                anchors.fill: parent
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                contentWidth: width
+                contentHeight: quickTogglesHost.naturalToggleHeight
+                // Disable flick drag-stealing while in toggle edit mode so DragHandler reorders buttons cleanly;
+                // wheel scrolling still works via WheelHandler below.
+                interactive: !(root.editMode && root.editTab === "toggles") && contentHeight > height + 1
 
-            Loader {
-                id: androidLoader
-                anchors.left: parent.left
-                anchors.right: parent.right
-                active: Config.options.sidebar.quickToggles.style === "android"
-                sourceComponent: AndroidQuickPanel {
-                    editMode: root.editMode && root.editTab === "toggles"
+                WheelHandler {
+                    enabled: (root.editMode && root.editTab === "toggles") && togglesFlick.contentHeight > togglesFlick.height + 1
+                    onWheel: event => {
+                        const maxY = Math.max(0, togglesFlick.contentHeight - togglesFlick.height);
+                        togglesFlick.contentY = Math.max(0, Math.min(maxY, togglesFlick.contentY - event.angleDelta.y * 0.5));
+                    }
+                }
+
+                Loader {
+                    id: classicLoader
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    active: Config.options.sidebar.quickToggles.style === "classic"
+                    sourceComponent: ClassicQuickPanel {}
+                }
+
+                Loader {
+                    id: androidLoader
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    active: Config.options.sidebar.quickToggles.style === "android"
+                    sourceComponent: AndroidQuickPanel {
+                        editMode: root.editMode && root.editTab === "toggles"
+                    }
                 }
             }
 

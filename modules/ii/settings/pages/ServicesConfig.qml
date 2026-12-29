@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -505,6 +506,201 @@ ContentPage {
         WorldMap {
             Layout.fillWidth: true
             Layout.preferredHeight: 300
+        }
+
+        ContentSection {
+            icon: "mosque"
+            shape: MaterialShape.Shape.Clover4Leaf
+            title: Translation.tr("Prayer Times & Adhan")
+
+            GroupedList {
+                ConfigSwitch {
+                    buttonIcon: "schedule"
+                    text: Translation.tr("Enable Prayer Times & Adhan")
+                    checked: Config.options.prayerTimes.enable
+                    onCheckedChanged: { Config.options.prayerTimes.enable = checked; }
+                }
+                ConfigSwitch {
+                    buttonIcon: "notifications_active"
+                    enabled: Config.options.prayerTimes.enable
+                    text: Translation.tr("Enable pre-Adhan alerts")
+                    checked: Config.options.prayerTimes.enableAlerts
+                    onCheckedChanged: { Config.options.prayerTimes.enableAlerts = checked; }
+                }
+                ConfigSwitch {
+                    buttonIcon: "av_timer"
+                    enabled: Config.options.prayerTimes.enable
+                    text: Translation.tr("12-hour time format")
+                    checked: Config.options.prayerTimes.use12HourFormat
+                    onCheckedChanged: { Config.options.prayerTimes.use12HourFormat = checked; }
+                }
+                ConfigSpinBox {
+                    enabled: Config.options.prayerTimes.enable && Config.options.prayerTimes.enableAlerts
+                    icon: "alarm"
+                    text: Translation.tr("Pre-Adhan reminder (minutes)")
+                    value: Math.max(1, Math.min(15, Config.options.prayerTimes.reminderBufferMinutes))
+                    from: 1
+                    to: 15
+                    stepSize: 1
+                    onValueChanged: {
+                        const clamped = Math.max(1, Math.min(15, value));
+                        if (Config.options.prayerTimes.reminderBufferMinutes !== clamped)
+                            Config.options.prayerTimes.reminderBufferMinutes = clamped;
+                    }
+                }
+                ConfigComboBox {
+                    enabled: Config.options.prayerTimes.enable
+                    buttonIcon: "public"
+                    text: Translation.tr("Country / Region")
+                    textRole: "display"
+                    model: PrayerTimes.supportedCountries.map(c => ({ display: c.name, value: c.code }))
+                    currentValue: (Config.options.prayerTimes.countryOverride ?? "").toUpperCase()
+                    onSelected: newValue => {
+                        Config.options.prayerTimes.countryOverride = String(newValue ?? "");
+                    }
+                }
+                ConfigComboBox {
+                    enabled: Config.options.prayerTimes.enable
+                    buttonIcon: "calculate"
+                    text: Translation.tr("Calculation method")
+                    textRole: "display"
+                    model: PrayerTimes.supportedMethods.map(m => ({ display: m.name, value: m.id }))
+                    currentValue: Config.options.prayerTimes.methodId
+                    onSelected: newValue => {
+                        Config.options.prayerTimes.methodId = Number(newValue);
+                    }
+                }
+                ConfigSelectionArray {
+                    enabled: Config.options.prayerTimes.enable
+                    currentValue: Config.options.prayerTimes.school
+                    onSelected: newValue => { Config.options.prayerTimes.school = newValue; }
+                    options: [
+                        { displayName: Translation.tr("Standard Asr (Shafi'i)"), icon: "wb_sunny", value: 0 },
+                        { displayName: Translation.tr("Hanafi Asr"), icon: "partly_cloudy_day", value: 1 }
+                    ]
+                }
+            }
+
+            ContentSubsection {
+                visible: Config.options.prayerTimes.enable
+                title: Translation.tr("Custom Adhan audio")
+                tooltip: Translation.tr("Path to a local audio file (.mp3, .ogg, .wav, .flac). Leave empty to use the built-in chime.")
+                GroupedList {
+                    ConfigTextArea {
+                        id: adhanAudioPathField
+                        Layout.fillWidth: true
+                        buttonIcon: "audio_file"
+                        text: Translation.tr("Adhan audio path")
+                        placeholderText: Translation.tr("/path/to/adhan.mp3 (optional)")
+                        value: Config.options.prayerTimes.customSoundPath
+                        onValueChanged: adhanPathDebounce.restart()
+
+                        Timer {
+                            id: adhanPathDebounce
+                            interval: 600
+                            running: false
+                            onTriggered: Config.options.prayerTimes.customSoundPath = adhanAudioPathField.value.trim()
+                        }
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    RippleButtonWithIcon {
+                        materialIcon: "folder_open"
+                        mainText: Translation.tr("Browse audio file...")
+                        onClicked: {
+                            if (!adhanFilePickerProc.running) adhanFilePickerProc.running = true;
+                        }
+                    }
+                    RippleButtonWithIcon {
+                        materialIcon: PrayerTimes.isPlayingAdhan ? "stop" : "play_arrow"
+                        mainText: PrayerTimes.isPlayingAdhan ? Translation.tr("Stop") : Translation.tr("Test sound")
+                        onClicked: {
+                            if (PrayerTimes.isPlayingAdhan) PrayerTimes.stopAdhan();
+                            else PrayerTimes.playWaterDropSound();
+                        }
+                    }
+                    RippleButtonWithIcon {
+                        visible: (Config.options.prayerTimes.customSoundPath ?? "").length > 0
+                        materialIcon: "close"
+                        mainText: Translation.tr("Clear")
+                        onClicked: {
+                            Config.options.prayerTimes.customSoundPath = "";
+                        }
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+
+                Process {
+                    id: adhanFilePickerProc
+                    running: false
+                    command: [
+                        "sh", "-c",
+                        'if command -v zenity >/dev/null 2>&1; then zenity --file-selection --title="Select Adhan Audio" --file-filter="Audio files | *.mp3 *.wav *.ogg *.oga *.flac *.m4a *.opus"; '
+                        + 'elif command -v kdialog >/dev/null 2>&1; then kdialog --getopenfilename "$HOME" "Audio files (*.mp3 *.wav *.ogg *.oga *.flac *.m4a *.opus)"; fi'
+                    ]
+                    stdout: StdioCollector {
+                        onStreamFinished: {
+                            const picked = text.trim();
+                            if (picked.length > 0) {
+                                Config.options.prayerTimes.customSoundPath = picked;
+                            }
+                        }
+                    }
+                }
+            }
+
+            ContentSubsection {
+                visible: Config.options.prayerTimes.enable
+                title: Translation.tr("Fine-tune offsets (minutes)")
+                tooltip: Translation.tr("Adjust individual times by minutes to match your local authority or mosque.")
+                GroupedList {
+                    ConfigSpinBox {
+                        icon: "moon_stars"
+                        text: Translation.tr("Fajr offset (min)")
+                        value: Config.options.prayerTimes.tuneFajr
+                        from: -30; to: 30; stepSize: 1
+                        onValueChanged: { Config.options.prayerTimes.tuneFajr = value; }
+                    }
+                    ConfigSpinBox {
+                        icon: "wb_twilight"
+                        text: Translation.tr("Sunrise offset (min)")
+                        value: Config.options.prayerTimes.tuneSunrise
+                        from: -30; to: 30; stepSize: 1
+                        onValueChanged: { Config.options.prayerTimes.tuneSunrise = value; }
+                    }
+                    ConfigSpinBox {
+                        icon: "sunny"
+                        text: Translation.tr("Dhuhr offset (min)")
+                        value: Config.options.prayerTimes.tuneDhuhr
+                        from: -30; to: 30; stepSize: 1
+                        onValueChanged: { Config.options.prayerTimes.tuneDhuhr = value; }
+                    }
+                    ConfigSpinBox {
+                        icon: "partly_cloudy_day"
+                        text: Translation.tr("Asr offset (min)")
+                        value: Config.options.prayerTimes.tuneAsr
+                        from: -30; to: 30; stepSize: 1
+                        onValueChanged: { Config.options.prayerTimes.tuneAsr = value; }
+                    }
+                    ConfigSpinBox {
+                        icon: "wb_twilight"
+                        text: Translation.tr("Sunset offset (min)")
+                        value: Config.options.prayerTimes.tuneMaghrib
+                        from: -30; to: 30; stepSize: 1
+                        onValueChanged: { Config.options.prayerTimes.tuneMaghrib = value; }
+                    }
+                    ConfigSpinBox {
+                        icon: "bedtime"
+                        text: Translation.tr("Isha offset (min)")
+                        value: Config.options.prayerTimes.tuneIsha
+                        from: -30; to: 30; stepSize: 1
+                        onValueChanged: { Config.options.prayerTimes.tuneIsha = value; }
+                    }
+                }
+            }
         }
 
         ContentSection {

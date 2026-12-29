@@ -74,8 +74,12 @@ ContentSection {
     GroupedList {
         RippleButtonWithIcon {
             Layout.fillWidth: true
+            enabled: Config.imageCards.length < Config.maxMultiWidgetCount
+            opacity: enabled ? 1 : 0.5
             materialIcon: "add"
-            mainText: Translation.tr("Add Image Card")
+            mainText: Config.imageCards.length < Config.maxMultiWidgetCount
+                ? Translation.tr("Add Image Card (%1/%2)").arg(Config.imageCards.length).arg(Config.maxMultiWidgetCount)
+                : Translation.tr("Maximum reached (%1/%2)").arg(Config.imageCards.length).arg(Config.maxMultiWidgetCount)
             onClicked: Config.addImageCard()
         }
     }

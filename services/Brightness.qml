@@ -218,8 +218,8 @@ Singleton {
                 id: screenshotTimer
                 interval: 700 // This is what I have for a Hyprland ws anim
                 onTriggered: {
-                    screenshotProc.running = false;
-                    screenshotProc.running = true;
+                    if (!screenshotProc.running)
+                        screenshotProc.running = true;
                 }
             }
 
@@ -227,8 +227,8 @@ Singleton {
                 id: screenshotProc
                 command: ["bash", "-c",
                     `mkdir -p '${StringUtils.shellSingleQuoteEscape(root.screenshotDir)}'`
-                    + ` && grim -o '${StringUtils.shellSingleQuoteEscape(screenScope.screenName)}' -`
-                    + ` | magick png:- -colorspace Gray -format "%[fx:mean*100]" info:`
+                    + ` && timeout 4 grim -o '${StringUtils.shellSingleQuoteEscape(screenScope.screenName)}' -`
+                    + ` | timeout 4 magick png:- -colorspace Gray -format "%[fx:mean*100]" info:`
                 ]
                 stdout: StdioCollector {
                     id: lightnessCollector

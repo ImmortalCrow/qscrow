@@ -151,6 +151,132 @@ Scope {
     }
     readonly property real gridCardHeight: root.gridCardWidth / 1.6
 
+    readonly property var pinnedApps: Array.from(Config.options?.windowSwitcher?.pinnedApps ?? [])
+    readonly property int commitTimeoutMs: Math.max(200, Math.min(2000, Config.options?.windowSwitcher?.commitTimeoutMs ?? 400))
+    // True while the user is holding Alt; the switcher stays open until Alt is released.
+    property bool altHeld: false
+
+    function normalizedClass(entry) {
+        return String(entry?.windowData?.class ?? "").trim().toLowerCase();
+    }
+
+    function pinIndexFor(entry) {
+        const cls = root.normalizedClass(entry);
+        if (!cls) return -1;
+        return root.pinnedApps.indexOf(cls);
+    }
+
+    function togglePinSelected() {
+        const entry = root.selectedEntry;
+        if (!entry) return;
+        const cls = root.normalizedClass(entry);
+        if (!cls) return;
+        const list = root.pinnedApps.slice();
+        const idx = list.indexOf(cls);
+        if (idx >= 0) list.splice(idx, 1);
+        else list.push(cls);
+        Config.options.windowSwitcher.pinnedApps = list;
+        const keepAddr = entry.address;
+        root.entries = root.buildEntries(root.overviewWindowsMode ? root.overviewWindowsClass : "");
+        root.selectedIndex = WindowSearch.selectionIndex(root.displayEntries, keepAddr, root.selectedIndex);
+        root.bumpIdleTimer(true);
+    }
+
+    function movePinPriority(delta) {
+        const entry = root.selectedEntry;
+        if (!entry) return;
+        const curEntries = root.entries.slice();
+        const curIdx = curEntries.findIndex(e => e.address === entry.address);
+        if (curIdx < 0) return;
+        const targetIdx = Math.max(0, Math.min(curEntries.length - 1, curIdx + delta));
+        if (targetIdx === curIdx) return;
+
+        const neighbor = curEntries[targetIdx];
+        const cls = root.normalizedClass(entry);
+        const neighborCls = root.normalizedClass(neighbor);
+
+        // Always move the card visibly right away so [/] gives immediate feedback.
+        const moved = curEntries.splice(curIdx, 1)[0];
+        curEntries.splice(targetIdx, 0, moved);
+
+        let pinsChanged = false;
+        const pins = root.pinnedApps.slice();
+        if (cls && neighborCls && cls !== neighborCls) {
+            const pIdx = pins.indexOf(cls);
+            const nIdx = pins.indexOf(neighborCls);
+            if (pIdx >= 0 && nIdx >= 0) {
+                pins.splice(pIdx, 1);
+                const insertAt = pins.indexOf(neighborCls);
+                pins.splice(delta < 0 ? insertAt : insertAt + 1, 0, cls);
+                pinsChanged = true;
+            } else if (pIdx < 0 && nIdx >= 0 && delta < 0) {
+                // Moving an unpinned app ahead of a pinned app promotes & pins it right before it.
+                pins.splice(nIdx, 0, cls);
+                pinsChanged = true;
+            }
+        }
+        if (pinsChanged) {
+            Config.options.windowSwitcher.pinnedApps = pins;
+            root.entries = curEntries.map(e => Object.assign({}, e, {
+                pinRank: pins.indexOf(root.normalizedClass(e))
+            }));
+        } else {
+            root.entries = curEntries;
+        }
+        root.selectedIndex = WindowSearch.selectionIndex(root.displayEntries, entry.address, targetIdx);
+        root.bumpIdleTimer(true);
+        Qt.callLater(root.ensureGridSelectionVisible);
+    }
+
+    function ensureGridSelectionVisible() {
+        if (root.viewMode !== "grid" || !GlobalStates.windowSwitcherOpen)
+            return;
+        const count = root.displayEntries.length;
+        if (count === 0) {
+            gridFlick.contentY = 0;
+            return;
+        }
+        const cols = Math.max(1, root.gridColumns);
+        const idx = Math.max(0, Math.min(root.selectedIndex, count - 1));
+        const row = Math.floor(idx / cols);
+        const rowStep = root.gridCardHeight + root.gridSpacing;
+        const itemTop = 8 + row * rowStep;
+        const itemBottom = itemTop + root.gridCardHeight;
+        const pad = 16;
+        const maxY = Math.max(0, gridFlick.contentHeight - gridFlick.height);
+        if (maxY <= 0) {
+            gridFlick.contentY = 0;
+            return;
+        }
+        let nextY = Math.max(0, Math.min(maxY, gridFlick.contentY));
+        if (itemTop - pad < nextY)
+            nextY = Math.max(0, itemTop - pad);
+        else if (itemBottom + pad > nextY + gridFlick.height)
+            nextY = Math.min(maxY, itemBottom + pad - gridFlick.height);
+        gridFlick.contentY = nextY;
+    }
+
+    onSelectedIndexChanged: Qt.callLater(root.ensureGridSelectionVisible)
+    onGridColumnsChanged: Qt.callLater(root.ensureGridSelectionVisible)
+    onGridCardHeightChanged: Qt.callLater(root.ensureGridSelectionVisible)
+    onViewModeChanged: Qt.callLater(root.ensureGridSelectionVisible)
+    onDisplayEntriesChanged: Qt.callLater(root.ensureGridSelectionVisible)
+
+    function bumpIdleTimer(extended = false) {
+        if (root.locked) {
+            safetyTimer.stop();
+            return;
+        }
+        // While Alt is physically held, never prematurely auto-commit (keep only a 10s dead-man fallback).
+        // When navigating without Alt held, commit snappily after commitTimeoutMs (or extended grace during zoom/pin edits).
+        if (root.altHeld) {
+            safetyTimer.interval = 10000;
+        } else {
+            safetyTimer.interval = extended ? Math.max(1400, root.commitTimeoutMs * 3) : root.commitTimeoutMs;
+        }
+        safetyTimer.restart();
+    }
+
     // Grid zoom, driven by the wheel or +/- keys. The Behavior makes every
     // step a short animation, so previews grow and shrink smoothly.
     property real gridZoom: 1.0
@@ -163,6 +289,7 @@ Scope {
         if (root.viewMode !== "grid")
             return;
         root.gridZoom = Math.max(root.minGridZoom, Math.min(root.maxGridZoom, root.gridZoom + delta));
+        root.bumpIdleTimer(true);
     }
 
     // Wheel scrolls rows when the grid is taller than the viewport; with
@@ -178,6 +305,7 @@ Scope {
             gridFlick.contentY = Math.max(0, Math.min(
                 gridFlick.contentHeight - gridFlick.height,
                 gridFlick.contentY + dir * 120));
+            root.bumpIdleTimer(true);
         } else {
             root.zoomGrid(dir * 0.12);
         }
@@ -232,23 +360,37 @@ Scope {
             // the window is alive, so a dead client cannot reach this point.
             // Carry the flag through instead of dropping the entry; a card
             // can use it to show a "minimized" hint if it wants to.
+            const cls = String(windowData.class ?? "").trim().toLowerCase();
+            const pinRank = root.pinnedApps.indexOf(cls);
             windows.push({
                 toplevel: toplevel,
                 address: address,
                 windowData: windowData,
+                isActive: address === activeAddress,
+                pinRank: pinRank,
                 minimized: windowData.hidden === true || windowData.mapped === false
             });
         }
 
-        // focusHistoryID is Hyprland's MRU index (0 = focused). Filtering later
-        // keeps the relative order of whichever scope is selected.
-        windows.sort((a, b) => (a.windowData.focusHistoryID ?? 100000) - (b.windowData.focusHistoryID ?? 100000));
+        // Priority sort: pinned apps first (in user's configured priority order),
+        // then remaining windows by Hyprland MRU focusHistoryID (0 = focused).
+        windows.sort((a, b) => {
+            const aPin = a.pinRank >= 0;
+            const bPin = b.pinRank >= 0;
+            if (aPin && bPin) {
+                if (a.pinRank !== b.pinRank) return a.pinRank - b.pinRank;
+            } else if (aPin !== bPin) {
+                return aPin ? -1 : 1;
+            }
+            return (a.windowData.focusHistoryID ?? 100000) - (b.windowData.focusHistoryID ?? 100000);
+        });
 
-        // Defensive: the focused window must be the first card even if the
-        // client list was refreshed a moment late.
-        const currentIndex = windows.findIndex(w => w.address === activeAddress);
-        if (currentIndex > 0)
-            windows.unshift(windows.splice(currentIndex, 1)[0]);
+        // Keep the currently focused window at index 0 unless pinned apps are explicitly prioritized ahead of it.
+        if (root.pinnedApps.length === 0) {
+            const currentIndex = windows.findIndex(w => w.address === activeAddress);
+            if (currentIndex > 0)
+                windows.unshift(windows.splice(currentIndex, 1)[0]);
+        }
 
         // Overview Windows deliberately ignores the workspace/monitor scope:
         // the point is to cycle the windows of one application, wherever they
@@ -353,18 +495,70 @@ Scope {
         closeTimer.stop();
         root.closing = false;
         root.locked = locked;
+        root.altHeld = !locked;
         // The two full-screen overlays would stack; the switcher wins.
         GlobalStates.overviewOpen = false;
         root.entries = list;
-        // Opening shows the previous window; Shift reverses from the oldest.
-        root.selectedIndex = direction < 0 ? list.length - 1 : 1;
+        // Opening shows the next candidate window (avoiding re-selecting the already focused window).
+        const firstNonActive = list.findIndex(w => !w.isActive);
+        root.selectedIndex = direction < 0 ? list.length - 1 : (firstNonActive >= 0 ? firstNonActive : 1);
         const workspace = root.focusedMonitor?.activeWorkspace;
         root.openedWorkspaceId = String(workspace?.id ?? 1);
         root.panelScreenName = root.focusedMonitor?.name
             ?? (Quickshell.screens.length > 0 ? Quickshell.screens[0].name : "");
         GlobalStates.windowSwitcherOpen = true;
         if (!root.locked)
+            root.bumpIdleTimer(false);
+    }
+
+    // Instant MRU / 2-window quick toggle (Alt+Q): jumps directly to the most recent
+    // non-active window (with safe fallback if closed), respecting quickTogglePreview.
+    function quickToggleRecent() {
+        if (!root.enabled) return;
+        const activeAddress = root.addressOf(ToplevelManager.activeToplevel);
+        const list = root.buildEntries();
+        if (list.length < 2) return;
+        let targetEntry = null;
+        let bestHist = 1e9;
+        for (let i = 0; i < list.length; i++) {
+            const e = list[i];
+            if (!e || e.address === activeAddress) continue;
+            if (!HyprlandData.windowByAddress[e.address]) continue;
+            const h = e.windowData?.focusHistoryID ?? 100000;
+            if (h < bestHist) {
+                bestHist = h;
+                targetEntry = e;
+            }
+        }
+        if (!targetEntry) targetEntry = list.find(e => e.address !== activeAddress) ?? list[0];
+        if (!targetEntry) return;
+
+        if (Config.options?.windowSwitcher?.quickTogglePreview) {
+            root.openSwitcher(1, false);
+            const idx = root.displayEntries.findIndex(e => e.address === targetEntry.address);
+            if (idx >= 0) root.selectedIndex = idx;
+            safetyTimer.interval = 180;
             safetyTimer.restart();
+            return;
+        }
+        root._focusEntry(targetEntry);
+    }
+
+    function _focusEntry(entry) {
+        if (!entry) return;
+        // Safe fallback: ensure the window still exists before dispatching focus.
+        let targetEntry = entry;
+        if (!HyprlandData.windowByAddress[targetEntry.address]) {
+            targetEntry = root.displayEntries.find(e => e && HyprlandData.windowByAddress[e.address]) ?? null;
+        }
+        if (!targetEntry) return;
+        const monitorId = targetEntry.windowData?.monitor;
+        const target = monitorId !== undefined
+            ? Hyprland.monitors.values.find(m => m.id === monitorId)
+            : null;
+        if (target?.name && target.name !== root.focusedMonitor?.name)
+            WM.focusMonitor(target.name);
+        WM.focusWindow(targetEntry.address);
     }
 
     function focusedWindowClass() {
@@ -374,18 +568,10 @@ Scope {
             ?? "";
     }
 
-    // PowerToys-style Window Hopper, called "Overview Windows" here: hold the
-    // chord and press its key repeatedly to cycle the windows of the focused
-    // application. Releasing Alt commits through the same windowSwitcherCommit
-    // hook as normal Alt+Tab, so no compositor script changes are needed.
-    // Ctrl+Alt+` opens the same list pinned: the overview stays after Alt is
-    // released until an Enter/click commits it or Esc dismisses it.
     function openOverviewWindows(direction = 1, locked = false) {
         if (!root.enabled || !(Config.options?.overviewWindows?.enable ?? true))
             return;
 
-        // Already open in this mode: pin in place for Ctrl+Alt+`, or cycle for
-        // a plain Alt+` (which also clears a stale pin).
         if (GlobalStates.windowSwitcherOpen && root.overviewWindowsMode) {
             if (locked) {
                 root.locked = true;
@@ -394,7 +580,7 @@ Scope {
             }
             if (root.locked) {
                 root.locked = false;
-                safetyTimer.restart();
+                root.bumpIdleTimer(false);
             }
             root.step(direction);
             return;
@@ -411,15 +597,12 @@ Scope {
         closeTimer.stop();
         root.closing = false;
         root.locked = locked;
-        // The two full-screen overlays would stack; the switcher wins.
+        root.altHeld = !locked;
         GlobalStates.overviewOpen = false;
         root.overviewWindowsMode = true;
         root.overviewWindowsClass = className;
         root.entries = list;
-        // A query from the previous deck would filter a different entry set;
-        // clearing the field resets searchQuery and the highlight together.
         searchField.text = "";
-        // Opening shows the previous window; Shift reverses from the oldest.
         root.selectedIndex = direction < 0 ? list.length - 1 : 1;
         const workspace = root.focusedMonitor?.activeWorkspace;
         root.openedWorkspaceId = String(workspace?.id ?? 1);
@@ -427,7 +610,7 @@ Scope {
             ?? (Quickshell.screens.length > 0 ? Quickshell.screens[0].name : "");
         GlobalStates.windowSwitcherOpen = true;
         if (!root.locked)
-            safetyTimer.restart();
+            root.bumpIdleTimer(false);
     }
 
     function step(delta) {
@@ -437,8 +620,7 @@ Scope {
         if (count < 2)
             return;
         root.selectedIndex = (root.selectedIndex + delta + count) % count;
-        if (!root.locked)
-            safetyTimer.restart();
+        root.bumpIdleTimer(false);
     }
 
     // In grid mode Up/Down move by a whole row instead of a single tile.
@@ -452,25 +634,19 @@ Scope {
         root.selectedIndex = (next >= 0 && next < count)
             ? next
             : (root.selectedIndex + delta + count) % count;
-        if (!root.locked)
-            safetyTimer.restart();
+        root.bumpIdleTimer(false);
     }
 
     function setSearchQuery(text) {
         root.searchQuery = text;
-        // The previous highlight may point past the narrowed list; the first
-        // match is the useful landing spot. selectedEntry stays null when empty.
         root.selectedIndex = 0;
-        if (!root.locked)
-            safetyTimer.restart();
+        root.bumpIdleTimer(true);
     }
 
     function cycle(delta) {
         root.openSwitcher(root.shiftHeld ? -delta : delta);
     }
 
-    // The compositor chord and the in-deck key can both arrive for the same
-    // physical press on some layouts; ignore the second one within 250 ms.
     property real lastViewToggleMs: 0
 
     function toggleView() {
@@ -482,18 +658,12 @@ Scope {
         root.lastViewToggleMs = now;
         root.viewMode = root.viewMode === "list" ? "grid" : "list";
         Config.setNestedValue("windowSwitcher.viewMode", root.viewMode);
-        if (!root.locked)
-            safetyTimer.restart();
+        root.bumpIdleTimer(true);
     }
 
-    // Switch between windows on the focused monitor and windows on every
-    // monitor. Entries are rebuilt with the same list/grid UI, so the choice
-    // works in both view modes; the fallback is applied in buildEntries.
     property real lastScopeToggleMs: 0
 
     function toggleWorkspaceScope() {
-        // Overview Windows is class-based and spans every workspace; a scope
-        // toggle there would silently rebuild the normal all-windows list.
         if (!GlobalStates.windowSwitcherOpen || root.overviewWindowsMode)
             return;
         const now = Date.now();
@@ -501,49 +671,37 @@ Scope {
             return;
         root.lastScopeToggleMs = now;
         const previous = root.selectedEntry?.address;
+        if ((Config.options?.windowSwitcher?.scope ?? "all") !== "all")
+            Config.setNestedValue("windowSwitcher.scope", "all");
         root.workspaceScope = root.workspaceScope === "monitor" ? "all" : "monitor";
         Config.setNestedValue("windowSwitcher.workspaceScope", root.workspaceScope);
         root.entries = root.buildEntries();
-        // The highlight lives in filtered space, so resolve the preserved
-        // window against what is actually on screen.
         root.selectedIndex = WindowSearch.selectionIndex(root.displayEntries, previous, root.selectedIndex);
-        if (!root.locked)
-            safetyTimer.restart();
+        root.bumpIdleTimer(true);
     }
 
     function select(index) {
         if (index < 0 || index >= root.displayEntries.length || index === root.selectedIndex)
             return;
         root.selectedIndex = index;
-        safetyTimer.restart();
+        root.bumpIdleTimer(true);
     }
 
     function commit() {
         if (!GlobalStates.windowSwitcherOpen)
             return;
-        // A query with no match has nothing to commit; keeping the deck open
-        // lets the user correct the query instead of losing it.
         if (root.displayEntries.length === 0)
             return;
         const entry = root.selectedEntry;
         root.close();
-        if (entry) {
-            // The deck spans every monitor, so the target may live on another
-            // output. Focus that output first, then the window itself.
-            const monitorId = entry.windowData?.monitor;
-            const target = monitorId !== undefined
-                ? Hyprland.monitors.values.find(m => m.id === monitorId)
-                : null;
-            if (target?.name && target.name !== root.focusedMonitor?.name)
-                WM.focusMonitor(target.name);
-            WM.focusWindow(entry.address);
-        }
+        root._focusEntry(entry);
     }
 
     // The raw Alt-release hook dispatches windowSwitcherCommit for every
     // session. A locked overview ignores that one automatic request so it can
     // be used with the mouse; Enter and card clicks still call commit().
     function commitFromAltRelease() {
+        root.altHeld = false;
         if (root.locked)
             return;
         root.commit();
@@ -557,6 +715,7 @@ Scope {
 
     function close() {
         root.locked = false;
+        root.altHeld = false;
         root.searchQuery = "";
         root.overviewWindowsMode = false;
         root.overviewWindowsClass = "";
@@ -588,11 +747,11 @@ Scope {
         root.selectedIndex = WindowSearch.selectionIndex(root.displayEntries, selectedAddress, root.selectedIndex);
     }
 
-    // A missed compositor release must never leave a full-screen input layer
-    // behind, so the switcher gives up on its own.
+    // Snappy idle commit timer (configurable via windowSwitcher.commitTimeoutMs, default 400ms).
+    // Extended automatically during zoom/scroll/view/pin interactions so adjustments never get cut off.
     Timer {
         id: safetyTimer
-        interval: 8000
+        interval: root.commitTimeoutMs
         onTriggered: {
             if (root.locked)
                 return;
@@ -681,6 +840,11 @@ Scope {
             transformOrigin: Item.Center
 
             Keys.onPressed: event => {
+                if (event.key === Qt.Key_Alt || event.key === Qt.Key_AltGr) {
+                    root.altHeld = true;
+                } else {
+                    root.altHeld = (event.modifiers & Qt.AltModifier) !== 0;
+                }
                 if (event.key === Qt.Key_Escape) {
                     // The 2026-12-14 contract: Esc clears a query first, a
                     // second Esc closes. The query can exist while the deck,
@@ -728,17 +892,32 @@ Scope {
                     // Alt+M remains the intended scope key.
                     root.toggleWorkspaceScope();
                     event.accepted = true;
-                } else if (!searchField.activeFocus && (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal)) {
+                } else if (!searchField.activeFocus && (event.nativeScanCode === 21 || event.nativeScanCode === 86 || event.key === Qt.Key_Plus || event.key === Qt.Key_Equal)) {
                     root.zoomGrid(0.12);
                     event.accepted = true;
-                } else if (!searchField.activeFocus && event.key === Qt.Key_Minus) {
+                } else if (!searchField.activeFocus && (event.nativeScanCode === 20 || event.nativeScanCode === 82 || event.key === Qt.Key_Minus)) {
                     root.zoomGrid(-0.12);
+                    event.accepted = true;
+                } else if (!searchField.activeFocus && (event.nativeScanCode === 33 || event.key === Qt.Key_P)) {
+                    root.togglePinSelected();
+                    event.accepted = true;
+                } else if (!searchField.activeFocus && (event.nativeScanCode === 34 || event.key === Qt.Key_BracketLeft || event.key === Qt.Key_BraceLeft)) {
+                    root.movePinPriority(-1);
+                    event.accepted = true;
+                } else if (!searchField.activeFocus && (event.nativeScanCode === 35 || event.key === Qt.Key_BracketRight || event.key === Qt.Key_BraceRight)) {
+                    root.movePinPriority(1);
+                    event.accepted = true;
+                } else if (!searchField.activeFocus && (event.nativeScanCode === 61 || event.key === Qt.Key_Slash || event.key === Qt.Key_Question)) {
+                    root.locked = true;
+                    safetyTimer.stop();
+                    searchField.forceActiveFocus();
                     event.accepted = true;
                 } else if (event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp) {
                     const dir = event.key === Qt.Key_PageDown ? 1 : -1;
                     gridFlick.contentY = Math.max(0, Math.min(
                         gridFlick.contentHeight - gridFlick.height,
                         gridFlick.contentY + dir * gridFlick.height * 0.8));
+                    root.bumpIdleTimer(true);
                     event.accepted = true;
                 }
             }
@@ -750,7 +929,7 @@ Scope {
             // the deck is already closed, and commitFromAltRelease() still
             // ignores the release while the overview is pinned.
             Keys.onReleased: event => {
-                if (event.key === Qt.Key_Alt || event.key === Qt.Key_AltGr
+                if (event.key === Qt.Key_Alt || event.key === Qt.Key_AltGr || event.key === Qt.Key_Meta
                     || event.nativeScanCode === 56 || event.nativeScanCode === 64
                     || event.nativeScanCode === 100 || event.nativeScanCode === 108) {
                     root.commitFromAltRelease();
@@ -764,6 +943,7 @@ Scope {
                     if (GlobalStates.windowSwitcherOpen) {
                         stage.forceActiveFocus();
                         focusRetry.restart();
+                        Qt.callLater(root.ensureGridSelectionVisible);
                     }
                 }
             }
@@ -1080,7 +1260,11 @@ Scope {
                     id: gridArea
                     visible: root.viewMode === "grid"
                     width: parent.width
-                    height: Math.max(240, root.screenHeight - 300)
+                    height: Math.max(240, root.screenHeight - 320)
+
+                    readonly property bool canScroll: gridFlick.contentHeight > gridFlick.height + 2
+                    readonly property bool canScrollUp: canScroll && gridFlick.contentY > 4
+                    readonly property bool canScrollDown: canScroll && gridFlick.contentY < gridFlick.contentHeight - gridFlick.height - 4
 
                     Flickable {
                         id: gridFlick
@@ -1089,12 +1273,18 @@ Scope {
                         flickableDirection: Flickable.VerticalFlick
                         boundsBehavior: Flickable.StopAtBounds
                         contentWidth: Math.max(gridLayout.implicitWidth, gridFlick.width)
-                        contentHeight: Math.max(gridLayout.implicitHeight, gridFlick.height)
+                        contentHeight: Math.max(gridLayout.implicitHeight + 24, gridFlick.height)
+                        onContentHeightChanged: Qt.callLater(root.ensureGridSelectionVisible)
+
+                        Behavior on contentY {
+                            enabled: !gridFlick.dragging && !gridThumbArea.pressed
+                            NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+                        }
 
                         Grid {
                             id: gridLayout
                             x: Math.max(0, (gridFlick.width - gridLayout.implicitWidth) / 2)
-                            y: 0
+                            y: 8
                             columns: root.gridColumns
                             spacing: root.gridSpacing
 
@@ -1119,6 +1309,105 @@ Scope {
                                     onRequestWheel: delta => root.handleGridWheel(delta, false)
                                 }
                             }
+                        }
+                    }
+
+                    // Visible interactive vertical scrollbar when zoomed grid overflows.
+                    Rectangle {
+                        id: gridScrollTrack
+                        visible: gridArea.canScroll
+                        anchors.right: parent.right
+                        anchors.rightMargin: 12
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        anchors.topMargin: 8
+                        anchors.bottomMargin: 8
+                        width: 6
+                        radius: 3
+                        color: ColorUtils.applyAlpha("#ffffff", 0.14)
+                        z: 20
+
+                        Rectangle {
+                            id: gridScrollThumb
+                            width: parent.width
+                            radius: width / 2
+                            readonly property real viewRatio: gridFlick.contentHeight > 0
+                                ? Math.min(1, gridFlick.height / gridFlick.contentHeight)
+                                : 1
+                            height: Math.max(32, parent.height * viewRatio)
+                            readonly property real maxY: Math.max(1, gridFlick.contentHeight - gridFlick.height)
+                            y: Math.max(0, Math.min(parent.height - height, (gridFlick.contentY / maxY) * (parent.height - height)))
+                            color: gridThumbArea.pressed || gridThumbArea.containsMouse
+                                ? Appearance.colors.colPrimary
+                                : ColorUtils.applyAlpha("#ffffff", 0.58)
+                        }
+
+                        MouseArea {
+                            id: gridThumbArea
+                            anchors.fill: parent
+                            anchors.margins: -6
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            function scrollToY(mouseY) {
+                                const maxScroll = Math.max(0, gridFlick.contentHeight - gridFlick.height);
+                                const trackSpan = Math.max(1, gridScrollTrack.height - gridScrollThumb.height);
+                                const ratio = Math.max(0, Math.min(1, (mouseY - gridScrollThumb.height / 2) / trackSpan));
+                                gridFlick.contentY = ratio * maxScroll;
+                                root.bumpIdleTimer(true);
+                            }
+                            onPressed: mouse => scrollToY(mouse.y)
+                            onPositionChanged: mouse => { if (pressed) scrollToY(mouse.y); }
+                        }
+                    }
+
+                    // Subtle top/bottom scroll-more indicators so hidden rows when zoomed are unmistakable.
+                    Rectangle {
+                        visible: gridArea.canScrollUp
+                        anchors.top: parent.top
+                        anchors.topMargin: 4
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: 30
+                        height: 20
+                        radius: 10
+                        color: root.pillColor
+                        border.width: 1
+                        border.color: root.pillBorderColor
+                        z: 20
+                        MaterialSymbol {
+                            anchors.centerIn: parent
+                            text: "keyboard_arrow_up"
+                            iconSize: 16
+                            color: Appearance.colors.colOnSurface
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.handleGridWheel(120, false)
+                        }
+                    }
+
+                    Rectangle {
+                        visible: gridArea.canScrollDown
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 4
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: 30
+                        height: 20
+                        radius: 10
+                        color: root.pillColor
+                        border.width: 1
+                        border.color: root.pillBorderColor
+                        z: 20
+                        MaterialSymbol {
+                            anchors.centerIn: parent
+                            text: "keyboard_arrow_down"
+                            iconSize: 16
+                            color: Appearance.colors.colOnSurface
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.handleGridWheel(-120, false)
                         }
                     }
                 }
@@ -1200,8 +1489,7 @@ Scope {
                     }
                 }
 
-                // Key hints on a themed pill so they stay readable over any
-                // wallpaper without competing with the cards.
+                // Compact bottom keybind hint bar with '+' separators (no bulky pill clutter).
                 Item {
                     width: parent.width
                     height: hintPill.implicitHeight
@@ -1209,92 +1497,42 @@ Scope {
                     Rectangle {
                         id: hintPill
                         anchors.centerIn: parent
-                        implicitWidth: hintRow.implicitWidth + 28
-                        implicitHeight: hintRow.implicitHeight + 12
-                        radius: 16
+                        implicitWidth: hintCol.implicitWidth + 24
+                        implicitHeight: hintCol.implicitHeight + 12
+                        radius: 14
                         color: root.pillColor
                         border.width: 1
                         border.color: root.pillBorderColor
 
-                        Row {
-                            id: hintRow
+                        Column {
+                            id: hintCol
                             anchors.centerIn: parent
-                            spacing: 7
+                            spacing: 4
 
-                            KeyCap { label: "Alt" }
-                            KeyCap { label: root.overviewWindowsMode ? "\u0060" : "Tab" }
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Translation.tr("cycle")
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: Appearance.colors.colOnSurfaceVariant
+                            Row {
+                                id: hintRow
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                spacing: 12
+
+                                HintChip { keys: ["Alt", root.overviewWindowsMode ? "\u0060" : "Tab"]; label: Translation.tr("cycle") }
+                                HintChip { visible: !root.overviewWindowsMode; keys: ["Alt", "Q"]; label: Translation.tr("swap") }
+                                HintChip { keys: ["G"]; label: Translation.tr("view") }
+                                HintChip { visible: !root.overviewWindowsMode; keys: ["M"]; label: Translation.tr("monitors") }
+                                HintChip { keys: ["P"]; label: Translation.tr("pin app") }
+                                HintChip { keys: ["[", "]"]; label: Translation.tr("order"); joiner: "/" }
+                                HintChip { keys: ["+", "-"]; label: Translation.tr("zoom"); joiner: "/" }
+                                HintChip { keys: ["/"]; label: Translation.tr("filter") }
+                                HintChip { keys: ["Esc"]; label: Translation.tr("cancel") }
                             }
-                            Item { anchors.verticalCenter: parent.verticalCenter; width: 10; height: 1 }
-                            KeyCap { label: "Alt" }
-                            KeyCap { label: "G" }
+
                             StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Translation.tr("view")
-                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: root.locked
+                                    ? Translation.tr("Pinned open — click a window or press Enter to switch · Esc to close")
+                                    : Translation.tr("Hold Alt for all shortcuts (except / filter, which pins open) · Release Alt to switch")
+                                font.pixelSize: Appearance.font.pixelSize.smallest
                                 color: Appearance.colors.colOnSurfaceVariant
-                            }
-                            Item {
-                                visible: !root.overviewWindowsMode
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 10
-                                height: 1
-                            }
-                            KeyCap { visible: !root.overviewWindowsMode; label: "Alt" }
-                            KeyCap { visible: !root.overviewWindowsMode; label: "M" }
-                            StyledText {
-                                visible: !root.overviewWindowsMode
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Translation.tr("scope")
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: Appearance.colors.colOnSurfaceVariant
-                            }
-                            Item { anchors.verticalCenter: parent.verticalCenter; width: 10; height: 1 }
-                            KeyCap { label: "Wheel" }
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Translation.tr("scroll")
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: Appearance.colors.colOnSurfaceVariant
-                            }
-                            Item { anchors.verticalCenter: parent.verticalCenter; width: 10; height: 1 }
-                            KeyCap { label: "+ / -" }
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Translation.tr("zoom")
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: Appearance.colors.colOnSurfaceVariant
-                            }
-                            Item { anchors.verticalCenter: parent.verticalCenter; width: 10; height: 1 }
-                            KeyCap { label: "Alt" }
-                            KeyCap { label: "Ctrl" }
-                            KeyCap { label: "Tab" }
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Translation.tr("pin")
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: Appearance.colors.colOnSurfaceVariant
-                            }
-                            Item { visible: root.locked; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 1 }
-                            KeyCap { visible: root.locked; label: "Ctrl K" }
-                            StyledText {
-                                visible: root.locked
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Translation.tr("search")
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: Appearance.colors.colOnSurfaceVariant
-                            }
-                            Item { anchors.verticalCenter: parent.verticalCenter; width: 10; height: 1 }
-                            KeyCap { label: "Esc" }
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Translation.tr("cancel")
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: Appearance.colors.colOnSurfaceVariant
+                                opacity: 0.85
                             }
                         }
                     }
@@ -1303,11 +1541,50 @@ Scope {
         }
     }
 
+    component HintChip: Row {
+        id: chip
+        property var keys: []
+        property string label: ""
+        property string joiner: "+"
+        spacing: 4
+
+        Row {
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 2
+            Repeater {
+                model: chip.keys
+                delegate: Row {
+                    required property var modelData
+                    required property int index
+                    spacing: 2
+                    StyledText {
+                        visible: index > 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: chip.joiner
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        color: Appearance.colors.colOnSurfaceVariant
+                        opacity: 0.7
+                    }
+                    KeyCap {
+                        anchors.verticalCenter: parent.verticalCenter
+                        label: String(modelData)
+                    }
+                }
+            }
+        }
+        StyledText {
+            anchors.verticalCenter: parent.verticalCenter
+            text: chip.label
+            font.pixelSize: Appearance.font.pixelSize.smallest
+            color: Appearance.colors.colOnSurfaceVariant
+        }
+    }
+
     component KeyCap: Rectangle {
         id: keyCap
         property string label: ""
 
-        implicitWidth: keyLabel.implicitWidth + 14
+        implicitWidth: keyLabel.implicitWidth + 8
         implicitHeight: 22
         radius: 6
         color: ColorUtils.applyAlpha(Appearance.colors.colOnSurface, 0.10)
@@ -1442,11 +1719,21 @@ Scope {
     }
 
     CompositorGlobalShortcut {
+        name: "windowSwitcherAlt"
+        description: "Tracks Alt press/release so releasing Alt commits immediately"
+
+        onPressed: root.altHeld = true
+        onReleased: root.commitFromAltRelease()
+    }
+
+    CompositorGlobalShortcut {
         name: "windowSwitcherCommit"
         description: "Applies the window switcher selection"
 
-        // A locked overview ignores the automatic Alt-release commit.
+        // Hyprland's global shortcut dispatcher emits onReleased on { release = true } binds
+        // (matching SUPER_L / workspaceNumber in GlobalStates.qml); handle both signals safely.
         onPressed: root.commitFromAltRelease()
+        onReleased: root.commitFromAltRelease()
     }
 
     CompositorGlobalShortcut {
@@ -1468,6 +1755,13 @@ Scope {
         description: "Opens the window switcher locked, so it stays after key release"
 
         onPressed: root.openSwitcher(1, true)
+    }
+
+    CompositorGlobalShortcut {
+        name: "windowSwitcherQuickToggle"
+        description: "Instantly swaps between the 2 most recent windows"
+
+        onPressed: root.quickToggleRecent()
     }
 
     CompositorGlobalShortcut {

@@ -85,6 +85,7 @@ GroupButton {
     }
 
     enabled: available || editMode
+    mouseArea.enabled: !editMode
     padding: 6
     horizontalPadding: padding
     verticalPadding: padding
@@ -99,6 +100,7 @@ GroupButton {
     property color colIcon: expandedSize ? ((root.toggled) ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3) : colText
 
     onClicked: {
+        if (root.editMode) return;
         if (root.expandedSize && root.altAction) root.altAction();
         else root.mainAction();
     }
@@ -114,6 +116,7 @@ GroupButton {
 
         MouseArea {
             id: iconMouseArea
+            enabled: !root.editMode
             hoverEnabled: true
             acceptedButtons: (root.expandedSize && root.altAction) ? Qt.LeftButton : Qt.NoButton
             Layout.alignment: Qt.AlignHCenter
@@ -190,12 +193,15 @@ GroupButton {
         id: editModeInteraction
         visible: root.editMode && !root.isUnused
         anchors.fill: parent
+        z: 8
 
         property bool isDragging: false
 
         DragHandler {
             id: dragHandler
             target: null
+            dragThreshold: 2
+            grabPermissions: PointerHandler.CanTakeOverFromAnything
 
             function getAllSiblings() {
                 const siblings = [];
@@ -203,10 +209,11 @@ GroupButton {
                 for (let r = 0; r < root.gridRef.children.length; r++) {
                     const row = root.gridRef.children[r];
                     if (!row || !row.visible) continue;
-                    const rowLayout = row.children[0];
-                    if (!rowLayout) continue;
-                    for (let c = 0; c < rowLayout.children.length; c++) {
-                        const sib = rowLayout.children[c];
+                    // ButtonGroup has [WindowGlass, RowLayout]; prefer exposed rowLayout alias.
+                    const container = row.rowLayout ?? (row.children.length > 1 ? row.children[1] : row.children[0]);
+                    if (!container || !container.children) continue;
+                    for (let c = 0; c < container.children.length; c++) {
+                        const sib = container.children[c];
                         if (!sib || !sib.visible || !sib.buttonData) continue;
                         siblings.push(sib);
                     }
@@ -256,9 +263,10 @@ GroupButton {
                     const myIdx = toggleList.findIndex(t => t.type === myType);
                     const sibIdx = toggleList.findIndex(t => t.type === sibType);
                     if (myIdx !== -1 && sibIdx !== -1 && myIdx !== sibIdx) {
-                        const temp = toggleList[myIdx];
-                        toggleList[myIdx] = toggleList[sibIdx];
-                        toggleList[sibIdx] = temp;
+                        const next = Array.from(toggleList);
+                        const moved = next.splice(myIdx, 1)[0];
+                        next.splice(sibIdx, 0, moved);
+                        Config.options.sidebar.quickToggles.android.toggles = next;
                     }
                 }
                 settleSettleTimer.restart();
@@ -307,8 +315,11 @@ GroupButton {
         onClicked: {
             const toggleList = Config.options.sidebar.quickToggles.android.toggles;
             const buttonType = root.buttonData.type;
-            if (!toggleList.find(t => t.type === buttonType))
-                toggleList.push({ type: buttonType, size: 1 });
+            if (!toggleList.find(t => t.type === buttonType)) {
+                const next = Array.from(toggleList);
+                next.push({ type: buttonType, size: 1 });
+                Config.options.sidebar.quickToggles.android.toggles = next;
+            }
         }
     }
 
@@ -361,7 +372,11 @@ GroupButton {
                 const toggleList = Config.options.sidebar.quickToggles.android.toggles;
                 const buttonType = root.buttonData.type;
                 const idx = toggleList.findIndex(t => t.type === buttonType);
-                if (idx !== -1) toggleList.splice(idx, 1);
+                if (idx !== -1) {
+                    const next = Array.from(toggleList);
+                    next.splice(idx, 1);
+                    Config.options.sidebar.quickToggles.android.toggles = next;
+                }
             }
         }
     }
@@ -428,12 +443,16 @@ GroupButton {
                 const scene = resizeBtn.mapToItem(null, event.x, event.y);
                 const dx = scene.x - pressSceneX;
                 const steps = Math.round(dx / root.baseCellWidth);
-                const newSize = Math.max(1, Math.min(3, pressSize + steps));
+                const newSize = Math.max(1, Math.min(2, pressSize + steps));
                 if (newSize !== root.cellSize) {
                     const toggleList = Config.options.sidebar.quickToggles.android.toggles;
                     const buttonType = root.buttonData.type;
                     const idx = toggleList.findIndex(t => t.type === buttonType);
-                    if (idx !== -1) toggleList[idx].size = newSize;
+                    if (idx !== -1) {
+                        const next = Array.from(toggleList);
+                        next[idx] = { type: next[idx].type, size: newSize };
+                        Config.options.sidebar.quickToggles.android.toggles = next;
+                    }
                 }
             }
         }

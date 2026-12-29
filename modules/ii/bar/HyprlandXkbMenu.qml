@@ -113,7 +113,6 @@ PopupWindow {
 
                     onClicked: {
                         root.layoutSelected(layoutButton.modelData);
-                        root.menuClosed();
                     }
                 }
             }

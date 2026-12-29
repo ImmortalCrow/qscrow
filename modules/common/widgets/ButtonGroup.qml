@@ -16,6 +16,7 @@ Rectangle {
     property bool glass: false
     property alias clickIndex: rowLayout.clickIndex
     property alias childrenCount: rowLayout.childrenCount
+    property alias rowLayout: rowLayout
 
     property real contentWidth: {
         let total = 0;

@@ -19,7 +19,13 @@ AbstractWidget {
 
     property Item wallpaperItem: null
 
+    readonly property string lockWidgetKey: {
+        if (configEntryName === "customImages") return "customImage";
+        if (configEntryName === "stickers") return "sticker";
+        return configEntryName;
+    }
     property bool visibleWhenLocked: Config.options.lock.showWidgets
+        && !(Config.options.lock.hiddenWidgets ?? []).includes(lockWidgetKey)
     property var configEntry: Config.options.background.widgets[configEntryName]
     property string placementStrategy: configEntry?.placementStrategy ?? "free"
     property real targetX: Math.max(0, Math.min(configEntry?.x ?? 0, scaledScreenWidth - width))

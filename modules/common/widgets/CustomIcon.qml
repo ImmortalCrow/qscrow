@@ -29,7 +29,7 @@ Item {
     }
 
     Loader {
-        active: root.colorize
+        active: root.colorize && iconImage.status === Image.Ready
         anchors.fill: iconImage
         sourceComponent: ColorOverlay {
             source: iconImage

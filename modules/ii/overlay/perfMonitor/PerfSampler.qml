@@ -34,6 +34,7 @@ QtObject {
     property string cpuModel: ""
     property int cpuThreads: 0
     property bool cpuHasPower: false
+    property int ramSpeedMt: 0
     property var gpus: []
     property string selectedGpuId: ""
     readonly property var selectedGpu: root.gpus.find(g => g.id === root.selectedGpuId) ?? null
@@ -43,6 +44,8 @@ QtObject {
     property var cpu: ({})
     property var ram: ({})
     property var gpu: ({})
+    property var gpuSamples: []
+    property var gpuHistories: ({})
     property var fps: ({ "active": false })
     property var net: null
     // Processes Feral GameMode is optimising; null without the daemon
@@ -92,6 +95,7 @@ QtObject {
             root.cpuModel = data.cpu?.model ?? "";
             root.cpuThreads = data.cpu?.threads ?? 0;
             root.cpuHasPower = data.cpu?.hasPower ?? false;
+            root.ramSpeedMt = data.ram?.speedMt ?? 0;
             root.gpus = data.gpus ?? [];
             root.selectedGpuId = data.selectedGpu ?? "";
             if (data.mangohud)
@@ -105,6 +109,10 @@ QtObject {
         root.cpu = data.cpu ?? {};
         root.ram = data.ram ?? {};
         root.gpu = data.gpu ?? {};
+        const samples = Array.isArray(data.gpuSamples)
+            ? data.gpuSamples
+            : (data.gpu ? [data.gpu] : []);
+        root.gpuSamples = samples;
         root.fps = data.fps ?? { "active": false };
         root.net = data.net ?? null;
         root.gamemode = data.gamemode ?? null;
@@ -114,13 +122,25 @@ QtObject {
         root.cpuHistory = root.pushHistory(root.cpuHistory, root.cpu.usage);
         root.gpuHistory = root.pushHistory(root.gpuHistory, root.gpuSuspended ? 0 : root.gpu.usage);
         root.ramHistory = root.pushHistory(root.ramHistory, root.ram.total > 0 ? root.ram.used / root.ram.total : 0);
+
+        const nextHist = Object.assign({}, root.gpuHistories);
+        for (let i = 0; i < samples.length; i++) {
+            const g = samples[i];
+            if (!g || !g.id) continue;
+            const prev = nextHist[g.id] ?? [];
+            nextHist[g.id] = root.pushHistory(prev, (g.state === "suspended") ? 0 : g.usage);
+        }
+        root.gpuHistories = nextHist;
     }
 
     function reset() {
         root.ready = false;
+        root.ramSpeedMt = 0;
         root.cpu = {};
         root.ram = {};
         root.gpu = {};
+        root.gpuSamples = [];
+        root.gpuHistories = {};
         root.fps = { "active": false };
         root.net = null;
         root.gamemode = null;

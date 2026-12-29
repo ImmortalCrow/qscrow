@@ -138,6 +138,60 @@ Item {
         }
     }
 
+    // Top-left status badges: Active window indicator & Pinned priority rank
+    Row {
+        anchors {
+            top: parent.top
+            left: parent.left
+            margins: 10
+        }
+        spacing: 6
+        visible: (root.entry?.isActive ?? false) || ((root.entry?.pinRank ?? -1) >= 0)
+
+        Rectangle {
+            visible: root.entry?.isActive ?? false
+            implicitWidth: activeLabel.implicitWidth + 12
+            implicitHeight: 20
+            radius: 10
+            color: ColorUtils.applyAlpha(Appearance.colors.colPrimary, 0.85)
+            StyledText {
+                id: activeLabel
+                anchors.centerIn: parent
+                text: Translation.tr("Active")
+                font.pixelSize: 10
+                font.weight: Font.DemiBold
+                color: Appearance.colors.colOnPrimary
+            }
+        }
+
+        Rectangle {
+            visible: (root.entry?.pinRank ?? -1) >= 0
+            implicitWidth: pinRow.implicitWidth + 10
+            implicitHeight: 20
+            radius: 10
+            color: ColorUtils.applyAlpha(Appearance.colors.colSecondaryContainer, 0.9)
+            Row {
+                id: pinRow
+                anchors.centerIn: parent
+                spacing: 3
+                MaterialSymbol {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "keep"
+                    iconSize: 12
+                    fill: 1
+                    color: Appearance.colors.colOnSecondaryContainer
+                }
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: `#${(root.entry?.pinRank ?? 0) + 1}`
+                    font.pixelSize: 10
+                    font.weight: Font.Bold
+                    color: Appearance.colors.colOnSecondaryContainer
+                }
+            }
+        }
+    }
+
     // Shown only when the deck has widened beyond the focused workspace, so
     // the user can see which workspace a card will switch to.
     Rectangle {

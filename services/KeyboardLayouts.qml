@@ -33,6 +33,41 @@ Singleton {
         ? (NiriXkb.layoutNames ?? [])
         : root.hyprlandLayoutNames
 
+    function switchToLayout(code, fallbackCodes) {
+        const target = (code ?? "").trim().toLowerCase();
+        if (target.length === 0) return [];
+        const list = (root.layoutNames && root.layoutNames.length > 0)
+            ? root.layoutNames
+            : (fallbackCodes ?? []);
+        let idx = -1;
+        for (let i = 0; i < list.length; i++) {
+            if (String(list[i]).trim().toLowerCase() === target) {
+                idx = i;
+                break;
+            }
+        }
+        if (idx < 0) return [];
+        if (root.isNiri) {
+            Quickshell.execDetached(["niri", "msg", "action", "switch-layout", String(idx)]);
+            return [list[idx]];
+        }
+        // Optimistically update pill & menu immediately; confirm from hyprctl devices -j.
+        root.hyprlandCode = String(list[idx]).trim();
+        Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", String(idx)]);
+        postSwitchRefreshTimer.restart();
+        return [list[idx]];
+    }
+
+    Timer {
+        id: postSwitchRefreshTimer
+        interval: 90
+        repeat: false
+        onTriggered: {
+            if (!root.isNiri && !devicesProc.running)
+                devicesProc.running = true;
+        }
+    }
+
     Process {
         id: devicesProc
         running: false
@@ -68,17 +103,19 @@ Singleton {
 
     Timer {
         id: refreshTimer
-        interval: 1000
+        interval: 15000
         repeat: true
         running: !root.isNiri
-        onTriggered: devicesProc.running = true
+        onTriggered: {
+            if (!devicesProc.running) devicesProc.running = true;
+        }
     }
 
     Connections {
         target: Hyprland
         enabled: !root.isNiri
         function onRawEvent(event) {
-            if (event.name === "activelayout" || event.name === "configreloaded")
+            if ((event.name === "activelayout" || event.name === "configreloaded") && !devicesProc.running)
                 devicesProc.running = true;
         }
     }

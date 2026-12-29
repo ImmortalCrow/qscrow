@@ -10,7 +10,8 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 
-// Overlay Quick Accent: pita karakter di bawah bar, dikendalikan lewat IPC.
+// Quick Accent overlay: immediately shows a compact armed pill on Super+Ctrl+A
+// and expands into the character strip once a letter/digit is pressed.
 Scope {
     id: root
 
@@ -18,7 +19,7 @@ Scope {
 
     Loader {
         id: pickerLoader
-        active: AccentPicker.active
+        active: AccentPicker.panelOpen || AccentPicker.active
 
         sourceComponent: PanelWindow {
             id: pickerWindow
@@ -30,6 +31,16 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             exclusionMode: ExclusionMode.Ignore
             exclusiveZone: 0
+
+            Component.onCompleted: GlobalFocusGrab.addDismissable(pickerWindow)
+            Component.onDestruction: GlobalFocusGrab.removeDismissable(pickerWindow)
+
+            Connections {
+                target: GlobalFocusGrab
+                function onDismissed() {
+                    AccentPicker.dismissAndResetSubmap()
+                }
+            }
 
             anchors {
                 top: !Config.options.bar.bottom
@@ -48,16 +59,12 @@ Scope {
             Rectangle {
                 id: stripWrapper
                 anchors.centerIn: parent
-                implicitWidth: contentRow.implicitWidth + 16
-                implicitHeight: contentRow.implicitHeight + 16
+                implicitWidth: contentRow.implicitWidth + 20
+                implicitHeight: Math.max(38, contentRow.implicitHeight + 14)
                 radius: height / 2
-                // Warna permukaan bar: pill bar memakai colUiBackground yang
-                // tembus pandang, jadi yang terlihat adalah wallpaper di
-                // belakangnya. Picker berada di atas window, bukan wallpaper,
-                // jadi pakai warna solid yang sama dengan hasil tampil bar itu.
                 color: Appearance.m3colors.m3surfaceContainer
-                border.width: 1
-                border.color: ColorUtils.transparentize(Appearance.colors.colLayer0Border, 0.8)
+                border.width: 1.5
+                border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.3)
 
                 WindowGlass {
                     anchors.fill: parent
@@ -71,11 +78,46 @@ Scope {
                     anchors.centerIn: parent
                     spacing: 10
 
-                    // Karakter yang sudah dipilih sebelum pindah huruf. Belum bisa
-                    // diketik selama Alt masih ditahan (submap menangkap semua
-                    // huruf), jadi tampilkan di sini sampai Alt dilepas.
+                    // Armed badge (visible immediately on Super+Ctrl+A before any letter is typed)
+                    Row {
+                        visible: !AccentPicker.active
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 8
+
+                        Rectangle {
+                            width: 24
+                            height: 24
+                            radius: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: Appearance.colors.colPrimaryContainer
+
+                            MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: "spellcheck"
+                                iconSize: 15
+                                color: Appearance.colors.colOnPrimaryContainer
+                            }
+                        }
+
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Translation.tr("Quick Accent")
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            font.weight: Font.DemiBold
+                            color: Appearance.colors.colOnLayer0
+                        }
+
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Translation.tr("Type a letter · ←/→ pick · Enter insert · Esc or click outside")
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: Appearance.colors.colOnSurfaceVariant
+                        }
+                    }
+
+                    // Active strip once a letter/digit has been typed
                     StyledText {
-                        visible: AccentPicker.pending !== ""
+                        visible: AccentPicker.active && AccentPicker.pending !== ""
                         anchors.verticalCenter: parent.verticalCenter
                         text: AccentPicker.pending
                         font.pixelSize: Appearance.font.pixelSize.larger
@@ -83,7 +125,7 @@ Scope {
                     }
 
                     Rectangle {
-                        visible: AccentPicker.pending !== ""
+                        visible: AccentPicker.active && AccentPicker.pending !== ""
                         anchors.verticalCenter: parent.verticalCenter
                         width: 1
                         height: 20
@@ -93,6 +135,30 @@ Scope {
 
                     AccentStrip {
                         id: accentStrip
+                        visible: AccentPicker.active
+                    }
+
+                    StyledText {
+                        visible: AccentPicker.active
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Translation.tr("←/→ · Enter · Esc")
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        color: Appearance.colors.colOnSurfaceVariant
+                    }
+
+                    // Compact dismiss button
+                    RippleButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        implicitWidth: 24
+                        implicitHeight: 24
+                        buttonRadius: 12
+                        onClicked: AccentPicker.dismissAndResetSubmap()
+                        contentItem: MaterialSymbol {
+                            anchors.centerIn: parent
+                            text: "close"
+                            iconSize: 15
+                            color: Appearance.colors.colOnSurfaceVariant
+                        }
                     }
                 }
             }
@@ -103,7 +169,11 @@ Scope {
         target: "accent"
 
         function open() {
-            AccentPicker.cancel()
+            AccentPicker.openPicker()
+        }
+
+        function toggle() {
+            AccentPicker.openPicker()
         }
 
         function key(baseKey: string, shiftFlag: string) {

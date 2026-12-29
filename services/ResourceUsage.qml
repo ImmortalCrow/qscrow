@@ -110,7 +110,7 @@ Singleton {
 
     Process {
         id: tempProcFallback
-        command: ["bash", "-c", "sensors 2>/dev/null | grep -E 'Package id 0|Tctl|Tdie' | grep -oP '\\+\\K[0-9.]+(?=°C)' | head -1"]
+        command: ["bash", "-c", "timeout 4 sensors 2>/dev/null | grep -E 'Package id 0|Tctl|Tdie' | grep -oP '\\+\\K[0-9.]+(?=°C)' | head -1"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const parsed = parseFloat(text.trim());
@@ -125,7 +125,7 @@ Singleton {
         id: diskProc
         // -P keeps one filesystem per line even for long device names; the
         // excluded types are pseudo or read-only images, not disks.
-        command: ["df", "-kP", "-x", "tmpfs", "-x", "devtmpfs", "-x", "squashfs", "-x", "overlay", "-x", "efivarfs"]
+        command: ["timeout", "5", "df", "-kP", "-x", "tmpfs", "-x", "devtmpfs", "-x", "squashfs", "-x", "overlay", "-x", "efivarfs"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const bySource = new Map()
@@ -356,16 +356,13 @@ Singleton {
                 if (!isNaN(raw) && raw > 0) {
                     root.cpuTemp = raw > 200 ? Math.round(raw / 100) / 10 : raw
                 }
-            } else if (!findThermalPathProc.running) {
-                tempProcFallback.running = false
+            } else if (!findThermalPathProc.running && !tempProcFallback.running) {
                 tempProcFallback.running = true
             }
 
             if (root.diskTick % 10 === 0) {
-                diskProc.running = false
-                diskProc.running = true
-                lsblkProc.running = false
-                lsblkProc.running = true
+                if (!diskProc.running) diskProc.running = true
+                if (!lsblkProc.running) lsblkProc.running = true
             }
             root.diskTick++
 

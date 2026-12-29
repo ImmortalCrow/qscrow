@@ -16,26 +16,81 @@ MouseArea {
 
     signal menuOpened(qsWindow: var)
     signal menuClosed()
+    signal itemActivated()
     signal styleEditorRequested()
 
     hoverEnabled: true
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     implicitWidth: 20
     implicitHeight: 20
-    onPressed: (event) => {
-        switch (event.button) {
-        case Qt.LeftButton:
-            item.activate();
-            break;
-        }
-        event.accepted = true;
+
+    // Helper opener used to trigger a tray item's "Open"/"Show"/"Restore" menu action
+    // when the app runs in the background without an open window and activate() is a no-op.
+    QsMenuOpener {
+        id: smartOpenMenuOpener
+        menu: root.item.menu
     }
+
+    function triggerMenuOpenAction() {
+        const entries = smartOpenMenuOpener.children?.values ?? [];
+        const openPatterns = [/^open\b/i, /^show\b/i, /^restore\b/i, /^raise\b/i, /^activate\b/i, /\bopen\b/i, /\bshow window\b/i, /\bmain window\b/i];
+        for (let p = 0; p < openPatterns.length; p++) {
+            for (let i = 0; i < entries.length; i++) {
+                const e = entries[i];
+                if (!e || e.isSeparator || !e.enabled) continue;
+                const txt = String(e.text ?? "").replace(/&/g, "").trim();
+                if (openPatterns[p].test(txt)) {
+                    e.triggered();
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    function smartLeftClick() {
+        root.itemActivated();
+        // 1. If the app already has an open window on any workspace, switch & focus it.
+        if (TrayService.focusExistingWindow(root.item))
+            return;
+        // 2. Otherwise restore/open its window in the current workspace.
+        if (root.item.onlyMenu) {
+            if (!root.triggerMenuOpenAction()) {
+                if (!TrayService.launchFallback(root.item) && root.item.hasMenu)
+                    menu.open();
+            }
+            return;
+        }
+        // Standard SNI activate (restores apps like Steam/Telegram/etc.).
+        root.item.activate();
+        // Also check shortly after if an Electron/Vesktop tray ignored activate() and needs its Open menu action.
+        fallbackRestoreTimer.restart();
+    }
+
+    Timer {
+        id: fallbackRestoreTimer
+        interval: 220
+        repeat: false
+        onTriggered: {
+            if (TrayService.findWindowForTrayItem(root.item))
+                return;
+            if (!root.triggerMenuOpenAction())
+                TrayService.launchFallback(root.item);
+        }
+    }
+
     onClicked: (event) => {
-        if (event.button !== Qt.RightButton || !item.hasMenu) return;
+        if (event.button === Qt.LeftButton) {
+            root.smartLeftClick();
+            event.accepted = true;
+            return;
+        }
+        if (event.button !== Qt.RightButton) return;
         if (menu.active && menu.item && typeof menu.item.close === "function")
             menu.item.close();
         else
             menu.open();
+        event.accepted = true;
     }
     onPressAndHold: (event) => {
         if (event.button === Qt.RightButton) root.styleEditorRequested();

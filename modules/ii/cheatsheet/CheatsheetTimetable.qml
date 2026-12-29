@@ -332,15 +332,21 @@ Item {
         styledFlickable.contentY = Math.min(targetY, maxScroll);
     }
 
+    property int _scrollRetries: 0
+
     function maybeApplyInitialScroll() {
         if (root.initialScrollApplied)
             return;
 
         if (!styledFlickable || styledFlickable.height <= 0 || !root.days || root.days.length === 0) {
-            Qt.callLater(root.maybeApplyInitialScroll);
+            if (root._scrollRetries < 12) {
+                root._scrollRetries += 1;
+                Qt.callLater(root.maybeApplyInitialScroll);
+            }
             return;
         }
 
+        root._scrollRetries = 0;
         root.scrollToFirstEvent();
         root.initialScrollApplied = true;
     }

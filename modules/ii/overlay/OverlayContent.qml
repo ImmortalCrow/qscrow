@@ -29,7 +29,17 @@ Item {
     property real initScale: Config.options.overlay.openingZoomAnimation ? 1.08 : 1.000001
     scale: initScale
     Component.onCompleted: {
-        scale = 1
+        scale = 1;
+        // Migrate legacy standalone "resources" overlay entry into unified "perfMonitor".
+        const openList = Persistent.states.overlay.open ?? [];
+        if (openList.includes("resources")) {
+            const migrated = [];
+            for (let i = 0; i < openList.length; i++) {
+                const id = openList[i] === "resources" ? "perfMonitor" : openList[i];
+                if (!migrated.includes(id)) migrated.push(id);
+            }
+            Persistent.states.overlay.open = migrated;
+        }
     }
     Behavior on scale {
         animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
@@ -94,9 +104,9 @@ Item {
 
         Repeater {
             model: ScriptModel {
-                values: Persistent.states.overlay.open.map(identifier => {
-                    return OverlayContext.availableWidgets.find(w => w.identifier === identifier);
-                })
+                values: Persistent.states.overlay.open
+                    .map(identifier => OverlayContext.availableWidgets.find(w => w.identifier === identifier))
+                    .filter(w => w !== undefined)
                 objectProp: "identifier"
             }
             delegate: OverlayWidgetDelegateChooser {

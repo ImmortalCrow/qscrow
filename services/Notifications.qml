@@ -234,9 +234,19 @@ Singleton {
                 root.unread++;
             }
             root.notify(newNotifObject);
-            // console.log(notifToString(newNotifObject));
-            notifFileView.setText(stringifyList(root.list));
+            root.scheduleSave();
         }
+    }
+
+    Timer {
+        id: saveDebounceTimer
+        interval: 400
+        repeat: false
+        onTriggered: notifFileView.setText(stringifyList(root.list))
+    }
+
+    function scheduleSave() {
+        saveDebounceTimer.restart();
     }
 
     function markAllRead() {
@@ -256,7 +266,7 @@ Singleton {
         const remaining = root.list.filter((notif) => !idSet.has(notif.notificationId));
         if (remaining.length !== root.list.length) {
             root.list = remaining;
-            notifFileView.setText(stringifyList(root.list));
+            root.scheduleSave();
         }
         notifServer.trackedNotifications.values
             .filter((notif) => idSet.has(notif.id + root.idOffset))
@@ -269,7 +279,7 @@ Singleton {
         const discarded = Array.from(root.list);
         root.list = []
         triggerListChange()
-        notifFileView.setText(stringifyList(root.list));
+        root.scheduleSave();
         notifServer.trackedNotifications.values.forEach((notif) => {
             notif.dismiss()
         })

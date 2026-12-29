@@ -168,6 +168,30 @@ StyledPopup {
                     }
                 }
 
+                // When Prayer Times & Adhan is OFF: show only Sunrise & Sunset
+                GridLayout {
+                    visible: !PrayerTimes.enable
+                    Layout.fillWidth: true
+                    columns: 2
+                    rowSpacing: 6
+                    columnSpacing: 6
+                    uniformCellWidths: true
+
+                    SunChip {
+                        Layout.fillWidth: true
+                        icon: "wb_twilight"
+                        name: Translation.tr("Sunrise")
+                        label: (Weather.data?.sunrise ?? "").length > 0 ? Weather.data.sunrise : PrayerTimes.prayerTimes.sunrise
+                    }
+                    SunChip {
+                        Layout.fillWidth: true
+                        icon: "wb_twilight"
+                        name: Translation.tr("Sunset")
+                        label: (Weather.data?.sunset ?? "").length > 0 ? Weather.data.sunset : PrayerTimes.prayerTimes.maghrib
+                    }
+                }
+
+                // When Prayer Times & Adhan is ON: show full 6 timings with Maghrib
                 GridLayout {
                     visible: PrayerTimes.enable
                     Layout.fillWidth: true
@@ -210,7 +234,7 @@ StyledPopup {
                     // 5. Maghrib
                     SunChip {
                         Layout.fillWidth: true
-                        icon: "wb_twilight_2"
+                        icon: "wb_twilight"
                         name: Translation.tr("Maghrib")
                         label: PrayerTimes.prayerTimes.maghrib
                         isNext: PrayerTimes.nextPrayerInfo.key === "maghrib"

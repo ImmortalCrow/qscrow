@@ -43,13 +43,10 @@ MouseArea {
 
     visible: root.hasLayout
 
-    // Switching the layout has to make the chosen code the active group, not
-    // just reorder the list - HyprlandConfig.setKeyboardLayout does that.
+    // Switch active keyboard layout via compositor IPC (Hyprland or Niri).
     function applyLayout(code) {
-        if (WM.compositor !== "hyprland") return;
-
-        const applied = HyprlandConfig.setKeyboardLayout(code, root.layoutCodes);
-        if (applied.length === 0) return;
+        const applied = KeyboardLayouts.switchToLayout(code, root.layoutCodes);
+        if (!applied || applied.length === 0) return;
     }
 
     function toggleMenu() {
@@ -66,7 +63,6 @@ MouseArea {
     // down advances, up goes back, and both wrap around. The menu and the wheel
     // share applyLayout so a selection always goes through the same switch.
     onWheel: wheel => {
-        if (WM.compositor !== "hyprland") return;
         const direction = wheel.angleDelta.y < 0 ? 1 : -1;
         const next = KeyboardLayoutCycle.nextCode(root.layoutCodes, root.layoutCode, direction);
         if (next.length === 0 || next.toLowerCase() === root.layoutCode.toLowerCase()) return;

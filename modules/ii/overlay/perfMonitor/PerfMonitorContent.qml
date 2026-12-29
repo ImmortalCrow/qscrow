@@ -44,10 +44,10 @@ Rectangle {
         return Math.round(value * root.s);
     }
     readonly property var fontPx: Appearance.font.pixelSize
-    readonly property real pad: root.px(Appearance.rounding.small)
-    readonly property real gap: root.px(Appearance.rounding.verysmall)
-    readonly property real tilePad: root.px(Appearance.rounding.small)
-    readonly property real cardRadius: root.px(Appearance.rounding.large)
+    readonly property real pad: root.px(6)
+    readonly property real gap: root.px(4)
+    readonly property real tilePad: root.px(7)
+    readonly property real cardRadius: root.px(14)
     readonly property real tileRadius: Math.max(0, root.cardRadius - root.pad)
     readonly property var digitAxes: ({ "wght": 760, "wdth": 40, "ROND": 100 })
     // Monospace digits all have one width, so a value never nudges its
@@ -64,7 +64,7 @@ Rectangle {
 
     implicitWidth: root.cfg.fpsOnly ? fpsOnlyRow.implicitWidth + root.pad * 2
         : root.textStyle ? column.implicitWidth + root.pad * 2
-        : Math.round(root.cfg.width * root.s)
+        : Math.round(Math.min(root.cfg.width, 240) * root.s)
     implicitHeight: (root.cfg.fpsOnly ? fpsOnlyRow.implicitHeight : column.implicitHeight) + root.pad * 2
     radius: root.cfg.fpsOnly ? Math.min(height / 2, root.cardRadius) : root.cardRadius
     // Semi-transparent and never blurred: the overlay layer has no blur rule.
@@ -209,15 +209,12 @@ Rectangle {
             out.push({ "caption": Translation.tr("Freq"), "value": root.fmtInt(c.clock), "unit": "MHz" });
         if (root.cfg.showCpuPower && root.known(root.sampler.cpuPower))
             out.push({ "caption": Translation.tr("Power"), "value": root.fmtWatts(root.sampler.cpuPower), "unit": "W" });
-        if (root.cfg.showSwap && (root.ramData?.swapTotal ?? 0) > 0)
-            out.push({ "caption": Translation.tr("Swap"), "value": root.fmtGb(root.ramData.swapUsed), "unit": "GB" });
         return out;
     }
 
-    readonly property var gpuStats: {
-        const g = root.gpuData ?? {};
+    function gpuStatsFor(g, isPrimary) {
         const out = [];
-        if (root.sampler.gpuSuspended)
+        if (!g || g.state === "suspended")
             return out;
         if (root.cfg.showGpuTemp && g.temp !== undefined)
             out.push({ "caption": Translation.tr("Temp"), "value": root.fmtInt(g.temp), "unit": "°C", "hot": g.temp >= root.cfg.hotTemp });
@@ -225,25 +222,86 @@ Rectangle {
             out.push({ "caption": Translation.tr("Freq"), "value": root.fmtInt(g.clock), "unit": "MHz" });
         if (root.cfg.showGpuMemClock && g.memClock !== undefined)
             out.push({ "caption": Translation.tr("Mem freq"), "value": root.fmtInt(g.memClock), "unit": "MHz" });
-        if (root.cfg.showGpuPower && root.known(root.sampler.gpuPower))
-            out.push({ "caption": Translation.tr("Power"), "value": root.fmtWatts(root.sampler.gpuPower), "unit": "W" });
+        const powerVal = g.power ?? (isPrimary ? root.sampler.gpuPower : null);
+        if (root.cfg.showGpuPower && root.known(powerVal))
+            out.push({ "caption": Translation.tr("Power"), "value": root.fmtWatts(powerVal), "unit": "W" });
         if (root.cfg.showGpuFan && g.fan !== undefined)
             out.push({ "caption": Translation.tr("Fan"), "value": root.fmtInt(g.fan), "unit": "%" });
         return out;
     }
 
+    readonly property var gpuStats: root.gpuStatsFor(root.gpuData, true)
+
+    // Render all detected GPUs (up to 2, e.g. discrete + integrated) when present.
+    readonly property var gpuEntries: {
+        const list = root.sampler.gpus ?? [];
+        if (list.length === 0)
+            return root.gpuShown ? [{ info: root.gpuInfo, sample: root.gpuData, isPrimary: true, idx: 0 }] : [];
+        const samples = root.sampler.gpuSamples ?? [];
+        const out = [];
+        for (let i = 0; i < Math.min(2, list.length); i++) {
+            const info = list[i];
+            const sample = samples.find(s => s && s.id === info.id)
+                ?? (info.id === root.sampler.selectedGpuId ? root.gpuData : null)
+                ?? {};
+            out.push({
+                info: info,
+                sample: sample,
+                isPrimary: info.id === root.sampler.selectedGpuId || i === 0,
+                idx: i
+            });
+        }
+        return out;
+    }
+
+    readonly property string ramSpeedBadge: root.sampler.ramSpeedMt > 0 ? `${root.sampler.ramSpeedMt} MT/s` : ""
+
+    // Unified compact switcher for Battery / ZRAM / Swap (0 = Battery, 1 = ZRAM, 2 = Swap)
+    property int auxTab: Math.max(0, Math.min(2, Persistent.states.overlay.perfMonitor.auxTab ?? 0))
+    function setAuxTab(idx) {
+        const clamped = Math.max(0, Math.min(2, idx));
+        root.auxTab = clamped;
+        Persistent.states.overlay.perfMonitor.auxTab = clamped;
+    }
+
+    readonly property bool zramAvailable: (root.ramData?.zramTotal ?? 0) > 0
+    readonly property bool swapAvailable: (root.ramData?.swapTotal ?? 0) > 0
+    readonly property bool auxTileShown: root.cfg.showBattery || root.zramAvailable || root.swapAvailable || root.cfg.showSwap
+
     readonly property bool batteryShown: root.cfg.showBattery && Battery.available
-    readonly property real batteryEnergy: Battery.device?.energy ?? 0
+    readonly property real batteryEnergy: Battery.energy > 0 ? Battery.energy : (Battery.device?.energy ?? 0)
     readonly property var batteryStats: {
         const out = [];
         if (root.cfg.showBatteryEnergy && root.batteryEnergy > 0)
             out.push({ "caption": Translation.tr("Charge"), "value": root.batteryEnergy.toFixed(0), "unit": "Wh" });
         if (root.cfg.showBatteryPower && Battery.energyRate > 0)
-            out.push({ "caption": Battery.isCharging ? Translation.tr("Charging") : Translation.tr("Power draw"), "value": root.fmtWatts(Battery.energyRate), "unit": "W" });
+            out.push({ "caption": Battery.isCharging ? Translation.tr("Charging") : Translation.tr("Power"), "value": root.fmtWatts(Battery.energyRate), "unit": "W" });
         if (root.cfg.showBatteryTime) {
             const left = root.fmtRemaining(Battery.isCharging ? Battery.timeToFull : Battery.timeToEmpty);
             if (left.length > 0)
-                out.push({ "caption": Battery.isCharging ? Translation.tr("To full") : Translation.tr("Time left"), "value": left, "unit": "" });
+                out.push({ "caption": Battery.isCharging ? Translation.tr("To full") : Translation.tr("Left"), "value": left, "unit": "" });
+        }
+        return out;
+    }
+    readonly property var zramStats: {
+        const out = [];
+        const r = root.ramData ?? {};
+        const orig = r.zramOrig ?? 0;
+        const compr = r.zramCompressed ?? 0;
+        const memUsed = r.zramMemUsed ?? 0;
+        if (orig > 0 && compr > 0) {
+            out.push({ "caption": Translation.tr("Orig"), "value": root.fmtGb(orig), "unit": "GB" });
+            out.push({ "caption": Translation.tr("Compr"), "value": root.fmtGb(memUsed > 0 ? memUsed : compr), "unit": "GB" });
+            out.push({ "caption": Translation.tr("Ratio"), "value": (orig / compr).toFixed(1), "unit": "×" });
+        }
+        return out;
+    }
+    readonly property var swapStats: {
+        const out = [];
+        const r = root.ramData ?? {};
+        if ((r.swapTotal ?? 0) > 0) {
+            out.push({ "caption": Translation.tr("Used"), "value": root.fmtGb(r.swapUsed ?? 0), "unit": "GB" });
+            out.push({ "caption": Translation.tr("Total"), "value": root.fmtGb(r.swapTotal ?? 0), "unit": "GB" });
         }
         return out;
     }
@@ -329,12 +387,13 @@ Rectangle {
     }
     readonly property bool gameModeOn: (root.preview && !root.sampler.fpsActive) || (root.sampler.gamemode ?? 0) > 0
 
-    readonly property var gameWindow: GameDetector.focusedWindow
+    readonly property var _gameDetector: (typeof GameDetector !== "undefined" ? GameDetector : null)
+    readonly property var gameWindow: root._gameDetector ? root._gameDetector.focusedWindow : null
     // The focused game's window title names it better than MangoHud's
     // process ("java" for Minecraft, "sober" for Roblox), and works without
     // MangoHud at all.
     readonly property string gameName: {
-        if (GameDetector.gameFocused && root.gameWindow) {
+        if (root._gameDetector?.gameFocused && root.gameWindow) {
             const name = (root.gameWindow.title || root.gameWindow.class || "").trim();
             if (name.length > 0)
                 return name.length > 32 ? name.slice(0, 31) + "…" : name;
@@ -345,7 +404,7 @@ Rectangle {
     }
     readonly property string resolution: {
         const w = root.gameWindow;
-        if (!w?.size || !(root.hasFps || GameDetector.gameFocused))
+        if (!w?.size || !(root.hasFps || (root._gameDetector?.gameFocused ?? false)))
             return root.preview ? "2560×1440" : "";
         const monitor = HyprlandData.monitors.find(m => m.id === w.monitor);
         const scale = monitor?.scale ?? 1;
@@ -367,7 +426,7 @@ Rectangle {
     property bool noFpsLate: false
     Timer {
         interval: 12000
-        running: !root.preview && GameDetector.gameRunning && !root.hasFps && root.sampler.ready
+        running: !root.preview && (root._gameDetector?.gameRunning ?? false) && !root.hasFps && root.sampler.ready
         onTriggered: root.noFpsLate = true
     }
     Connections {
@@ -375,8 +434,9 @@ Rectangle {
         function onHasFpsChanged() { if (root.hasFps) root.noFpsLate = false; }
     }
     Connections {
-        target: GameDetector
-        function onGameRunningChanged() { if (!GameDetector.gameRunning) root.noFpsLate = false; }
+        target: root._gameDetector
+        enabled: root._gameDetector !== null
+        function onGameRunningChanged() { if (!root._gameDetector?.gameRunning) root.noFpsLate = false; }
     }
 
     readonly property var footerItems: {
@@ -483,7 +543,7 @@ Rectangle {
             elide: Text.ElideRight
             font {
                 family: Appearance.font.family.title
-                variableAxes: Appearance.font.variableAxes.titleRounded
+                variableAxes: (Appearance.font.variableAxes?.titleRounded ?? ({}))
                 pixelSize: root.px(root.textStyle ? root.fontPx.normal : root.fontPx.larger)
                 capitalization: root.cfg.uppercase ? Font.AllUppercase : Font.MixedCase
             }
@@ -605,7 +665,7 @@ Rectangle {
             history: root.sampler.cpuHistory
             stats: root.cpuStats
             memShown: root.cfg.showRam
-            memLabel: "RAM"
+            memLabel: root.ramSpeedBadge.length > 0 ? `RAM · ${root.ramSpeedBadge}` : "RAM"
             memUsed: root.ramData?.used ?? 0
             memTotal: root.ramData?.total ?? 0
         }
@@ -613,35 +673,42 @@ Rectangle {
         DeviceTile {
             visible: root.ramStandalone
             icon: "memory_alt"
-            label: "RAM"
+            label: root.ramSpeedBadge.length > 0 ? `RAM · ${root.ramSpeedBadge}` : "RAM"
             textLabel: "RAM"
             detail: root.memValue(root.ramData?.used ?? 0, root.ramData?.total ?? 0)
             deviceTone: root.cpuTone
             showUsage: true
             usage: (root.ramData?.total ?? 0) > 0 ? root.ramData.used / root.ramData.total : -1
             history: root.sampler.ramHistory
-            stats: root.cfg.showSwap && (root.ramData?.swapTotal ?? 0) > 0
-                ? [{ "caption": Translation.tr("Swap"), "value": root.fmtGb(root.ramData.swapUsed), "unit": "GB" }] : []
+            stats: []
         }
 
-        DeviceTile {
-            visible: root.gpuShown
-            icon: "developer_board"
-            label: root.gpuLabel
-            textLabel: "GPU"
-            deviceTone: root.gpuTone
-            showUsage: root.cfg.showGpuUsage
-            usage: root.sampler.gpuSuspended ? 0 : (root.gpuData?.usage ?? -1)
-            usageText: root.sampler.gpuSuspended ? Translation.tr("Sleeping") : ""
-            history: root.sampler.gpuHistory
-            stats: root.gpuStats
-            memShown: root.cfg.showVram && (root.gpuData?.vramTotal ?? 0) > 0
-            memLabel: "VRAM"
-            memUsed: root.gpuData?.vramUsed ?? 0
-            memTotal: root.gpuData?.vramTotal ?? 0
-            // Click through the GPUs while the overlay is open
-            cycleEnabled: GlobalStates.overlayOpen && !root.preview && root.sampler.gpus.length > 1
-            onCycleRequested: root.sampler.cycleGpu()
+        Repeater {
+            model: root.cfg.showGpu ? root.gpuEntries : []
+            delegate: DeviceTile {
+                id: gpuTile
+                required property var modelData
+                readonly property var gInfo: modelData.info
+                readonly property var gSample: modelData.sample ?? ({})
+                readonly property bool gSuspended: (gSample.state ?? "") === "suspended"
+                readonly property string gName: (modelData.idx === 0 && (root.cfg.gpuName ?? "").length > 0)
+                    ? root.cfg.gpuName
+                    : root.textStyle ? `GPU${root.gpuEntries.length > 1 ? modelData.idx : ""}` : (gInfo?.name || "GPU")
+                visible: root.gpuShown
+                icon: "developer_board"
+                label: gName
+                textLabel: root.gpuEntries.length > 1 ? `GPU${modelData.idx}` : "GPU"
+                deviceTone: root.gpuTone
+                showUsage: root.cfg.showGpuUsage
+                usage: gSuspended ? 0 : (gSample.usage ?? -1)
+                usageText: gSuspended ? Translation.tr("Sleeping") : ""
+                history: (gInfo?.id && root.sampler.gpuHistories[gInfo.id]) ? root.sampler.gpuHistories[gInfo.id] : root.sampler.gpuHistory
+                stats: root.gpuStatsFor(gSample, modelData.isPrimary)
+                memShown: root.cfg.showVram && ((gSample.vramTotal ?? 0) > 0)
+                memLabel: "VRAM"
+                memUsed: gSample.vramUsed ?? 0
+                memTotal: gSample.vramTotal ?? 0
+            }
         }
 
         DeviceTile {
@@ -662,17 +729,176 @@ Rectangle {
             stats: root.netStats
         }
 
-        DeviceTile {
-            visible: root.batteryShown
-            icon: Battery.isCharging ? "battery_charging_full" : "battery_horiz_075"
-            label: Translation.tr("Battery")
-            textLabel: "BAT"
-            deviceTone: root.batteryTone
-            showUsage: true
-            usage: Battery.percentage
-            history: []
-            forceLine: true
-            stats: root.batteryStats
+        // ── Compact Battery / ZRAM / Swap Switcher Tile ──────────────
+        Tile {
+            id: auxSwitcherTile
+            visible: root.auxTileShown && !root.textStyle
+            spacing: root.px(5)
+
+            readonly property real zramFrac: root.zramAvailable ? (root.ramData.zramUsed ?? 0) / root.ramData.zramTotal : -1
+            readonly property real swapFrac: root.swapAvailable ? (root.ramData.swapUsed ?? 0) / root.ramData.swapTotal : -1
+
+            // 3-tab compact segmented bar
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: root.px(22)
+                radius: height / 2
+                color: ColorUtils.transparentize(Appearance.colors.colSurfaceContainerHighest, 0.45)
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: root.px(2)
+                    spacing: root.px(2)
+
+                    Repeater {
+                        model: [
+                            { "idx": 0, "label": Translation.tr("Battery") },
+                            { "idx": 1, "label": Translation.tr("ZRAM") },
+                            { "idx": 2, "label": Translation.tr("Swap") }
+                        ]
+                        delegate: Rectangle {
+                            id: auxTabBtn
+                            required property var modelData
+                            readonly property bool selected: root.auxTab === modelData.idx
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            radius: height / 2
+                            color: selected ? root.batteryTone.iconBg : "transparent"
+
+                            StyledText {
+                                anchors.centerIn: parent
+                                text: auxTabBtn.modelData.label
+                                color: auxTabBtn.selected ? root.batteryTone.iconFg : root.colDim
+                                font {
+                                    family: Appearance.font.family.title
+                                    pixelSize: root.px(root.fontPx.smallest)
+                                    weight: auxTabBtn.selected ? Font.Bold : Font.Medium
+                                    capitalization: root.cfg.uppercase ? Font.AllUppercase : Font.MixedCase
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.setAuxTab(auxTabBtn.modelData.idx)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Active tab header + percentage
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: root.gap
+
+                Rectangle {
+                    implicitWidth: root.px(22)
+                    implicitHeight: root.px(22)
+                    radius: Math.min(width / 2, Appearance.rounding.full)
+                    color: root.batteryTone.iconBg
+
+                    MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: root.auxTab === 0
+                            ? (Battery.isCharging ? "battery_charging_full" : "battery_horiz_075")
+                            : root.auxTab === 1 ? "compress" : "swap_horiz"
+                        iconSize: root.px(root.fontPx.small)
+                        fill: 1
+                        color: root.batteryTone.iconFg
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    spacing: 0
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        color: root.colText
+                        text: root.auxTab === 0
+                            ? (Battery.available ? Translation.tr("Battery") : Translation.tr("No battery"))
+                            : root.auxTab === 1
+                                ? (root.zramAvailable ? root.memValue(root.ramData.zramUsed ?? 0, root.ramData.zramTotal ?? 0) : Translation.tr("Inactive"))
+                                : (root.swapAvailable ? root.memValue(root.ramData.swapUsed ?? 0, root.ramData.swapTotal ?? 0) : Translation.tr("None"))
+                        font {
+                            family: root.auxTab === 0 ? Appearance.font.family.title : root.numberFamily
+                            variableAxes: root.auxTab === 0 ? (Appearance.font.variableAxes?.titleRounded ?? ({})) : ({})
+                            pixelSize: root.px(root.fontPx.smaller)
+                            capitalization: (root.auxTab === 0 && root.cfg.uppercase) ? Font.AllUppercase : Font.MixedCase
+                        }
+                    }
+                }
+
+                StyledText {
+                    readonly property real activeFrac: root.auxTab === 0
+                        ? (Battery.available ? Battery.percentage : -1)
+                        : root.auxTab === 1 ? auxSwitcherTile.zramFrac : auxSwitcherTile.swapFrac
+                    text: activeFrac >= 0 ? root.fmtPct(activeFrac) : "–"
+                    color: activeFrac >= 0 ? root.batteryTone.label : root.colDim
+                    font {
+                        family: root.bigFamily(activeFrac >= 0)
+                        variableAxes: root.bigAxes(activeFrac >= 0)
+                        pixelSize: root.px(root.fontPx.larger)
+                    }
+                }
+            }
+
+            ProgressLine {
+                readonly property real activeFrac: root.auxTab === 0
+                    ? (Battery.available ? Battery.percentage : 0)
+                    : root.auxTab === 1 ? Math.max(0, auxSwitcherTile.zramFrac) : Math.max(0, auxSwitcherTile.swapFrac)
+                frac: activeFrac
+                fillColor: root.batteryTone.accent
+                trackColor: root.batteryTone.track
+            }
+
+            RowLayout {
+                id: auxStatsRow
+                readonly property var activeStats: root.auxTab === 0
+                    ? (Battery.available ? root.batteryStats : [])
+                    : root.auxTab === 1 ? root.zramStats : root.swapStats
+                visible: activeStats.length > 0
+                Layout.fillWidth: true
+                spacing: root.gap
+
+                Repeater {
+                    model: auxStatsRow.activeStats
+                    delegate: Item {
+                        id: auxCell
+                        required property var modelData
+                        required property int index
+                        Layout.fillWidth: true
+                        implicitWidth: auxFig.implicitWidth
+                        implicitHeight: auxFig.implicitHeight
+
+                        Figure {
+                            id: auxFig
+                            readonly property bool last: auxCell.index === auxStatsRow.activeStats.length - 1 && auxCell.index > 0
+                            x: last ? auxCell.width - width : auxCell.index === 0 ? 0 : Math.round((auxCell.width - width) / 2)
+                            caption: auxCell.modelData.caption
+                            value: auxCell.modelData.value
+                            unit: auxCell.modelData.unit
+                            alignRight: last
+                        }
+                    }
+                }
+            }
+        }
+
+        TextLine {
+            visible: root.auxTileShown && root.textStyle
+            label: root.auxTab === 0 ? "BAT" : root.auxTab === 1 ? "ZRAM" : "SWAP"
+            labelColor: root.batteryTone.label
+            leadValue: root.auxTab === 0
+                ? (Battery.available ? root.fmtPct(Battery.percentage) : "–")
+                : root.auxTab === 1
+                    ? (root.zramAvailable ? root.fmtPct((root.ramData.zramUsed ?? 0) / root.ramData.zramTotal) : "–")
+                    : (root.swapAvailable ? root.fmtPct((root.ramData.swapUsed ?? 0) / root.ramData.swapTotal) : "–")
+            leadColor: root.colText
+            stats: root.auxTab === 0 ? root.batteryStats : root.auxTab === 1 ? root.zramStats : root.swapStats
         }
 
         // ── Footer ──────────────────────────────────────────────────
@@ -698,8 +924,8 @@ Rectangle {
                 delegate: Rectangle {
                     id: chip
                     required property var modelData
-                    implicitWidth: chipRow.implicitWidth + root.px(16)
-                    implicitHeight: chipRow.implicitHeight + root.px(8)
+                    implicitWidth: chipRow.implicitWidth + root.px(10)
+                    implicitHeight: chipRow.implicitHeight + root.px(5)
                     radius: Math.min(height / 2, Appearance.rounding.full)
                     color: root.tileColor
 
@@ -747,7 +973,7 @@ Rectangle {
                     : Appearance.colors.colOnPrimary
                 font {
                     family: Appearance.font.family.title
-                    variableAxes: Appearance.font.variableAxes.titleRounded
+                    variableAxes: (Appearance.font.variableAxes?.titleRounded ?? ({}))
                     pixelSize: root.px(root.fontPx.normal)
                     capitalization: root.cfg.uppercase ? Font.AllUppercase : Font.MixedCase
                 }
@@ -762,6 +988,7 @@ Rectangle {
         id: tile
         default property alias content: tileColumn.data
         property real padding: root.tilePad
+        property alias spacing: tileColumn.spacing
         Layout.fillWidth: true
         implicitWidth: tileColumn.implicitWidth + tile.padding * 2
         implicitHeight: tileColumn.implicitHeight + tile.padding * 2
@@ -776,7 +1003,7 @@ Rectangle {
                 top: parent.top
                 margins: tile.padding
             }
-            spacing: root.px(6)
+            spacing: root.px(4)
         }
     }
 
@@ -816,7 +1043,7 @@ Rectangle {
                 font {
                     family: root.numberFamily
                     variableAxes: root.valueAxes
-                    pixelSize: root.px(root.fontPx.normal)
+                    pixelSize: root.px(root.fontPx.small)
                 }
             }
             StyledText {
@@ -824,7 +1051,7 @@ Rectangle {
                 Layout.alignment: Qt.AlignBaseline
                 text: figure.unit
                 color: figure.hot ? root.colHot : root.colDim
-                font.pixelSize: root.px(root.fontPx.smaller)
+                font.pixelSize: root.px(root.fontPx.smallest)
             }
         }
     }
@@ -836,7 +1063,7 @@ Rectangle {
         property color fillColor
         property color trackColor
         Layout.fillWidth: true
-        implicitHeight: root.px(6)
+        implicitHeight: root.px(5)
 
         readonly property real fillWidth: line.frac > 0.001 ? Math.max(line.height, Math.round(line.width * Math.min(1, line.frac))) : 0
         readonly property real gapWidth: line.fillWidth > 0 && line.fillWidth < line.width ? root.px(4) : 0
@@ -952,15 +1179,15 @@ Rectangle {
             spacing: root.gap
 
             Rectangle {
-                implicitWidth: root.px(28)
-                implicitHeight: root.px(28)
+                implicitWidth: root.px(22)
+                implicitHeight: root.px(22)
                 radius: Math.min(width / 2, Appearance.rounding.full)
                 color: device.deviceTone.iconBg
 
                 MaterialSymbol {
                     anchors.centerIn: parent
                     text: device.icon
-                    iconSize: root.px(root.fontPx.normal)
+                    iconSize: root.px(root.fontPx.small)
                     fill: 1
                     color: device.deviceTone.iconFg
                 }
@@ -978,8 +1205,8 @@ Rectangle {
                     color: root.colText
                     font {
                         family: Appearance.font.family.title
-                        variableAxes: Appearance.font.variableAxes.titleRounded
-                        pixelSize: root.px(root.fontPx.small)
+                        variableAxes: (Appearance.font.variableAxes?.titleRounded ?? ({}))
+                        pixelSize: root.px(root.fontPx.smaller)
                         capitalization: root.cfg.uppercase ? Font.AllUppercase : Font.MixedCase
                     }
                 }
@@ -991,7 +1218,7 @@ Rectangle {
                     color: root.colDim
                     font {
                         family: root.numberFamily
-                        pixelSize: root.px(root.fontPx.smaller)
+                        pixelSize: root.px(root.fontPx.smallest)
                     }
                 }
             }
@@ -1002,7 +1229,7 @@ Rectangle {
                 font {
                     family: root.bigFamily(device.hasValue)
                     variableAxes: root.bigAxes(device.hasValue)
-                    pixelSize: root.px(device.usageText.length > 0 ? root.fontPx.normal : root.fontPx.huge)
+                    pixelSize: root.px(device.usageText.length > 0 ? root.fontPx.small : root.fontPx.larger)
                 }
             }
 
@@ -1068,7 +1295,7 @@ Rectangle {
                 }
             }
             ProgressLine {
-                implicitHeight: root.px(4)
+                implicitHeight: root.px(3)
                 frac: device.memFrac
                 fillColor: device.deviceTone.soft
                 trackColor: device.deviceTone.track
@@ -1126,7 +1353,7 @@ Rectangle {
             color: line.labelColor
             font {
                 family: Appearance.font.family.title
-                variableAxes: Appearance.font.variableAxes.titleRounded
+                variableAxes: (Appearance.font.variableAxes?.titleRounded ?? ({}))
                 pixelSize: root.px(root.fontPx.small)
                 capitalization: root.cfg.uppercase ? Font.AllUppercase : Font.MixedCase
             }

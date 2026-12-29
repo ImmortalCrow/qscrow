@@ -96,6 +96,9 @@ Item { // Wrapper
                 LauncherSearch.setTabbedSearchActive(false)
                 root.resetPreview()
                 LauncherSearch.resetCategory()
+                searchBar.searchInput.text = ""
+                LauncherSearch.query = ""
+                appResults.currentIndex = -1
             }
         }
     }
@@ -144,14 +147,19 @@ Item { // Wrapper
         searchBar.animateWidth = false;
     }
 
-    // Reopening the launcher keeps the previous request in the field, fully
-    // selected: the next keystroke replaces it like in a text editor.
-    function restoreSearch() {
+    // Start fresh with an empty search input so the workspaces grid is immediately visible.
+    function clearSearch() {
         searchBar.animateWidth = true;
-        searchBar.searchInput.text = LauncherSearch.query;
+        searchBar.searchInput.text = "";
+        LauncherSearch.query = "";
+        LauncherSearch.resetCategory();
+        root.resetPreview();
+        appResults.currentIndex = -1;
+    }
+
+    function restoreSearch() {
+        root.clearSearch();
         searchBar.forceFocus();
-        if (LauncherSearch.query.length > 0)
-            searchBar.searchInput.selectAll();
     }
 
     function setSearchingText(text) {

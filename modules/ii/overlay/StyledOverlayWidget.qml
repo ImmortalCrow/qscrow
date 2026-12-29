@@ -102,10 +102,14 @@ AbstractOverlayWidget {
         OverlayContext.registerClickableWidget(contentItem, actuallyClickable);
     }
 
-    // Self-registeration with OverlayContext
+    // Self-registration with OverlayContext
     Component.onCompleted: {
         reportPinnedState();
         reportClickableState();
+    }
+    Component.onDestruction: {
+        OverlayContext.pin(identifier, false);
+        OverlayContext.registerClickableWidget(contentItem, false);
     }
 
     Connections {

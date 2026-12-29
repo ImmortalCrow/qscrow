@@ -218,6 +218,18 @@ QtObject {
         "interface:Hot corner bottom-right": { type: "select", get: () => Config.options.sidebar.cornerOpen.bottomRightAction, set: v => { Config.options.sidebar.cornerOpen.bottomRightAction = v; }, get options() { return GlobalStates.hotCornerOptions; } },
         "interface:Border color": { type: "select", get: () => Config.options.settings.borderColor, set: v => { Config.options.settings.borderColor = v; }, get options() { return ["primary", "secondary", "tertiary", "primaryContainer", "secondaryContainer", "tertiaryContainer", "layer0Border"].map(name => ({ value: name, color: Appearance.getColorFromName(name) })); } },
         "interface:Floating image source": { type: "text", get: () => Config.options.overlay.floatingImage.imageSource, set: v => { Config.options.overlay.floatingImage.imageSource = v; } },
+        "services:Prayer/Country": {
+            type: "combo",
+            get: () => (Config.options.prayerTimes.countryOverride ?? "").toUpperCase(),
+            set: v => { Config.options.prayerTimes.countryOverride = String(v ?? ""); },
+            get options() { return PrayerTimes.supportedCountries.map(c => ({ displayName: c.name, value: c.code })); }
+        },
+        "services:Prayer/Method": {
+            type: "combo",
+            get: () => Config.options.prayerTimes.methodId,
+            set: v => { Config.options.prayerTimes.methodId = Number(v); },
+            get options() { return PrayerTimes.supportedMethods.map(m => ({ displayName: m.name, value: m.id })); }
+        },
         "interface:Crosshair code": { type: "text", get: () => Config.options.crosshair.code, set: v => { Config.options.crosshair.code = v; } },
         "interface:Custom wallpaper folder": { type: "text", get: () => Config.options.wallpaperSelector.userPath ?? "", set: v => { Config.options.wallpaperSelector.userPath = v; } },
         "interface:Live wallpaper folder": { type: "text", get: () => Config.options.wallpaperSelector.liveWallpapersPath ?? "", set: v => { Config.options.wallpaperSelector.liveWallpapersPath = v; } },
@@ -912,6 +924,24 @@ QtObject {
                 { type: "toggle", key: "services:Fahrenheit unit", title: Translation.tr("Fahrenheit"), icon: "thermometer" },
                 { type: "spin", key: "services:Polling interval (m)", title: Translation.tr("Polling interval (m)"), icon: "av_timer" },
                 { type: "text", w: 2, key: "services:City name", title: Translation.tr("City name"), icon: "location_city" }
+            ]
+        },
+        {
+            page: Translation.tr("Services"), title: Translation.tr("Prayer Times & Adhan"), icon: "mosque", cards: [
+                { type: "toggle", key: "services:Prayer/Enable", title: Translation.tr("Enable Prayer Times"), icon: "schedule", kw: "prayer adhan azan salah fajr sunset maghrib isha" },
+                { type: "toggle", key: "services:Prayer/Alerts", title: Translation.tr("Adhan alerts"), icon: "notifications_active", kw: "prayer adhan reminder alert sound" },
+                { type: "toggle", key: "services:Prayer/12h", title: Translation.tr("12-hour format"), icon: "av_timer", kw: "prayer 12 hour am pm" },
+                { type: "spin", key: "services:Prayer/Reminder", title: Translation.tr("Pre-Adhan reminder (min)"), icon: "alarm", kw: "prayer adhan reminder minutes lead" },
+                { type: "combo", key: "services:Prayer/Country", title: Translation.tr("Country / Region"), icon: "public", kw: "prayer country region egypt saudi" },
+                { type: "combo", key: "services:Prayer/Method", title: Translation.tr("Calculation method"), icon: "calculate", kw: "prayer method egyptian mwl isna umm al qura" },
+                { type: "select", key: "services:Prayer/School", title: Translation.tr("Asr school"), icon: "wb_sunny", kw: "prayer asr shafi hanafi madhab" },
+                { type: "text", w: 2, key: "services:Prayer/AudioPath", title: Translation.tr("Custom Adhan audio path"), icon: "audio_file", kw: "prayer adhan sound audio file mp3" },
+                { type: "spin", key: "services:Prayer/TuneFajr", title: Translation.tr("Fajr offset (min)"), icon: "moon_stars" },
+                { type: "spin", key: "services:Prayer/TuneSunrise", title: Translation.tr("Sunrise offset (min)"), icon: "wb_twilight" },
+                { type: "spin", key: "services:Prayer/TuneDhuhr", title: Translation.tr("Dhuhr offset (min)"), icon: "sunny" },
+                { type: "spin", key: "services:Prayer/TuneAsr", title: Translation.tr("Asr offset (min)"), icon: "partly_cloudy_day" },
+                { type: "spin", key: "services:Prayer/TuneSunset", title: Translation.tr("Sunset offset (min)"), icon: "wb_twilight" },
+                { type: "spin", key: "services:Prayer/TuneIsha", title: Translation.tr("Isha offset (min)"), icon: "bedtime" }
             ]
         }
     ]

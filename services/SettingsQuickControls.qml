@@ -24,6 +24,14 @@ Singleton {
         return { type: "select", get: get, set: set, options: options };
     }
 
+    function combo(get, set, options) {
+        return { type: "combo", get: get, set: set, options: options };
+    }
+
+    function text(get, set) {
+        return { type: "text", get: get, set: set };
+    }
+
     function hyprSwitch(read, write, key) {
         return root.toggle(read, value => {
             write(value);
@@ -212,7 +220,7 @@ Singleton {
             { displayName: Translation.tr("Classic"), icon: "password_2", value: "classic" },
             { displayName: Translation.tr("Android"), icon: "action_key", value: "android" }
         ]),
-        "interface:Right Sidebar/Columns": root.optionSpin("sidebar.quickToggles.android.columns", 1, 8, 1),
+        "interface:Right Sidebar/Columns": root.optionSpin("sidebar.quickToggles.android.columns", 3, 4, 1),
         "interface:Right Sidebar/Enable": root.optionSwitch("sidebar.quickSliders.enable"),
         "interface:Brightness": root.optionSwitch("sidebar.quickSliders.showBrightness"),
         "interface:Volume": root.optionSwitch("sidebar.quickSliders.showVolume"),
@@ -466,6 +474,36 @@ Singleton {
         "services:Polling interval (s)": root.spin(() => Config.options.musicRecognition.interval, v => Config.options.musicRecognition.interval = v, 2, 10, 1),
         "services:Check interval (mins)": root.spin(() => Config.options.updates.checkInterval, v => Config.options.updates.checkInterval = v, 60, 1440, 60),
         "services:Polling interval (m)": root.spin(() => Config.options.bar.weather.fetchInterval, v => Config.options.bar.weather.fetchInterval = v, 5, 50, 5),
+
+        "services:Prayer/Enable": root.toggle(() => Config.options.prayerTimes.enable, v => Config.options.prayerTimes.enable = v),
+        "services:Prayer/Alerts": root.toggle(() => Config.options.prayerTimes.enableAlerts, v => Config.options.prayerTimes.enableAlerts = v),
+        "services:Prayer/12h": root.toggle(() => Config.options.prayerTimes.use12HourFormat, v => Config.options.prayerTimes.use12HourFormat = v),
+        "services:Prayer/Reminder": root.spin(() => Config.options.prayerTimes.reminderBufferMinutes, v => Config.options.prayerTimes.reminderBufferMinutes = Math.max(1, Math.min(15, v)), 1, 15, 1),
+        "services:Prayer/Country": root.combo(
+            () => (Config.options.prayerTimes.countryOverride ?? "").toUpperCase(),
+            val => { Config.options.prayerTimes.countryOverride = String(val ?? ""); },
+            PrayerTimes.supportedCountries.map(c => ({ displayName: c.name, value: c.code }))
+        ),
+        "services:Prayer/Method": root.combo(
+            () => Config.options.prayerTimes.methodId,
+            val => { Config.options.prayerTimes.methodId = Number(val); },
+            PrayerTimes.supportedMethods.map(m => ({ displayName: m.name, value: m.id }))
+        ),
+        "services:Prayer/School": root.select(
+            () => Config.options.prayerTimes.school,
+            v => Config.options.prayerTimes.school = v,
+            [
+                { displayName: Translation.tr("Standard (Shafi'i)"), icon: "wb_sunny", value: 0 },
+                { displayName: Translation.tr("Hanafi"), icon: "partly_cloudy_day", value: 1 }
+            ]
+        ),
+        "services:Prayer/AudioPath": root.text(() => Config.options.prayerTimes.customSoundPath, v => Config.options.prayerTimes.customSoundPath = v.trim()),
+        "services:Prayer/TuneFajr": root.spin(() => Config.options.prayerTimes.tuneFajr, v => Config.options.prayerTimes.tuneFajr = v, -30, 30, 1),
+        "services:Prayer/TuneSunrise": root.spin(() => Config.options.prayerTimes.tuneSunrise, v => Config.options.prayerTimes.tuneSunrise = v, -30, 30, 1),
+        "services:Prayer/TuneDhuhr": root.spin(() => Config.options.prayerTimes.tuneDhuhr, v => Config.options.prayerTimes.tuneDhuhr = v, -30, 30, 1),
+        "services:Prayer/TuneAsr": root.spin(() => Config.options.prayerTimes.tuneAsr, v => Config.options.prayerTimes.tuneAsr = v, -30, 30, 1),
+        "services:Prayer/TuneSunset": root.spin(() => Config.options.prayerTimes.tuneMaghrib, v => Config.options.prayerTimes.tuneMaghrib = v, -30, 30, 1),
+        "services:Prayer/TuneIsha": root.spin(() => Config.options.prayerTimes.tuneIsha, v => Config.options.prayerTimes.tuneIsha = v, -30, 30, 1),
 
         "hyprland:Numlock by default": hyprSwitch(() => root.hypr.input.numlock, v => root.hypr.input.numlock = v, "input:numlock_by_default"),
         "hyprland:Natural scroll": hyprSwitch(() => root.hypr.input.touchpad.naturalScroll, v => root.hypr.input.touchpad.naturalScroll = v, "input:touchpad:natural_scroll"),

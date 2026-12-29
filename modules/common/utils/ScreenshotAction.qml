@@ -80,17 +80,24 @@ Singleton {
         switch (action) {
             case ScreenshotAction.Action.Copy:
                 if (saveDir === "") {
-                    // not saving the screenshot, just copy to clipboard
-                    return ["bash", "-c", `${cropToStdout} | wl-copy --type image/png && ${cleanup}`]
+                    // Crop to temp file first, then detach wl-copy with closed stdio so it never blocks
+                    return [
+                        "bash", "-c",
+                        `tmpOut=$(mktemp --suffix=.png) && `
+                        + `${cropBase} "$tmpOut" && `
+                        + `wl-copy --type image/png < "$tmpOut" >/dev/null 2>&1 & `
+                        + `sleep 0.1; rm -f -- "$tmpOut" ${quotedPath}`
+                    ]
                 }
                 return [
                     "bash", "-c",
-                    `saveDir='${StringUtils.shellSingleQuoteEscape(saveDir)}' && \
-                    mkdir -p -- "$saveDir" && \
-                    saveFileName="screenshot-$(date '+%Y-%m-%d_%H.%M.%S').png" && \
-                    savePath="$saveDir/$saveFileName" && \
-                    ${cropToStdout} | tee >(wl-copy --type image/png) > "$savePath" && \
-                    ${cleanup}`
+                    `saveDir='${StringUtils.shellSingleQuoteEscape(saveDir)}' && `
+                    + `mkdir -p -- "$saveDir" && `
+                    + `saveFileName="screenshot-$(date '+%Y-%m-%d_%H.%M.%S').png" && `
+                    + `savePath="$saveDir/$saveFileName" && `
+                    + `${cropBase} "$savePath" && `
+                    + `wl-copy --type image/png < "$savePath" >/dev/null 2>&1 & `
+                    + `${cleanup}`
                 ]
             case ScreenshotAction.Action.Edit:
                 return ["bash", "-c", `${cropToStdout} | ${annotationCommand} && ${cleanup}`]

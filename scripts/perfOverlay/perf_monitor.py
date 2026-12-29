@@ -230,6 +230,41 @@ class Cpu:
 
 # ───────────────────────────────────────────────────────────── memory
 
+def read_ram_speed_mts():
+    """Read configured memory speed (MT/s) from SMBIOS Type 17 if readable; else None."""
+    try:
+        with open("/sys/firmware/dmi/tables/DMI", "rb") as f:
+            buf = f.read()
+    except OSError:
+        return None
+    i = 0
+    best = None
+    n = len(buf)
+    while i + 4 <= n:
+        htype = buf[i]
+        hlen = buf[i + 1]
+        if hlen < 4 or i + hlen > n:
+            break
+        if htype == 17 and hlen >= 0x17:
+            size_field = int.from_bytes(buf[i + 0x0C : i + 0x0E], "little")
+            if size_field not in (0, 0xFFFF):
+                cfg_spd = int.from_bytes(buf[i + 0x20 : i + 0x22], "little") if hlen >= 0x22 else 0
+                max_spd = int.from_bytes(buf[i + 0x15 : i + 0x17], "little")
+                cand = cfg_spd if 400 <= cfg_spd <= 20000 else (max_spd if 400 <= max_spd <= 20000 else None)
+                if cand is not None:
+                    best = cand if best is None else max(best, cand)
+        j = i + hlen
+        while j + 1 < n:
+            if buf[j] == 0 and buf[j + 1] == 0:
+                j += 2
+                break
+            j += 1
+        if j <= i + hlen:
+            break
+        i = j
+    return best
+
+
 def memory_sample():
     info = read("/proc/meminfo", "")
     values = {}
@@ -243,14 +278,67 @@ def memory_sample():
                 pass
     total = values.get("MemTotal", 0)
     available = values.get("MemAvailable", values.get("MemFree", 0))
-    swap_total = values.get("SwapTotal", 0)
-    swap_free = values.get("SwapFree", 0)
-    return {
-        "used": total - available,
+    meminfo_swap_total = values.get("SwapTotal", 0)
+    meminfo_swap_free = values.get("SwapFree", 0)
+
+    zram_total = 0
+    zram_used = 0
+    disk_swap_total = 0
+    disk_swap_used = 0
+    parsed_swaps = False
+    zram_devs = []
+    swaps = read("/proc/swaps", "")
+    for line in swaps.splitlines()[1:]:
+        parts = line.split()
+        if len(parts) >= 4:
+            try:
+                sz = int(parts[2]) * 1024
+                us = int(parts[3]) * 1024
+            except ValueError:
+                continue
+            parsed_swaps = True
+            if parts[0].startswith("/dev/zram"):
+                zram_total += sz
+                zram_used += us
+                zram_devs.append(parts[0][len("/dev/"):])
+            else:
+                disk_swap_total += sz
+                disk_swap_used += us
+
+    if parsed_swaps:
+        swap_total, swap_used = disk_swap_total, disk_swap_used
+    else:
+        swap_total, swap_used = meminfo_swap_total, max(0, meminfo_swap_total - meminfo_swap_free)
+
+    out = {
+        "used": max(0, total - available),
         "total": total,
-        "swapUsed": swap_total - swap_free,
+        "swapUsed": swap_used,
         "swapTotal": swap_total,
+        "zramUsed": zram_used,
+        "zramTotal": zram_total,
     }
+    zram_orig = 0
+    zram_compr = 0
+    zram_mem_used = 0
+    for dev in zram_devs:
+        stat = read(f"/sys/block/{dev}/mm_stat", "")
+        if stat:
+            nums = []
+            for tok in stat.split():
+                try:
+                    nums.append(int(tok))
+                except ValueError:
+                    pass
+            if len(nums) >= 3:
+                zram_orig += nums[0]
+                zram_compr += nums[1]
+                zram_mem_used += nums[2]
+    if zram_orig > 0:
+        out["zramOrig"] = zram_orig
+        out["zramCompressed"] = zram_compr
+        out["zramMemUsed"] = zram_mem_used
+    return out
 
 
 # ───────────────────────────────────────────────────────────── GPUs
@@ -1608,13 +1696,17 @@ def run(args):
     gamemode = None
     gamemode_at = 0
 
-    emit({
+    ram_speed_mt = read_ram_speed_mts()
+    devices_msg = {
         "t": "devices",
         "cpu": {"model": cpu.model, "threads": cpu.threads, "hasPower": cpu.energy is not None},
         "gpus": [g.describe() for g in gpus],
         "selectedGpu": gpu.slot if gpu else "",
         "mangohud": mangohud_status(args.mangohud_dir),
-    })
+    }
+    if ram_speed_mt:
+        devices_msg["ram"] = {"speedMt": ram_speed_mt}
+    emit(devices_msg)
 
     interval = max(250, args.interval) / 1000
     tick = 0
@@ -1622,11 +1714,14 @@ def run(args):
         if os.getppid() != parent:
             return
         now = time.monotonic()
+        all_gpu_samples = [g.sample(now) for g in gpus]
+        sel_gpu_idx = gpus.index(gpu) if gpu in gpus else -1
         sample = {
             "t": "sample",
             "cpu": cpu.sample(now),
             "ram": memory_sample(),
-            "gpu": gpu.sample(now) if gpu else None,
+            "gpu": all_gpu_samples[sel_gpu_idx] if sel_gpu_idx >= 0 else None,
+            "gpuSamples": all_gpu_samples,
             "fps": mango.poll(),
             "net": net.sample(now) if net else None,
         }

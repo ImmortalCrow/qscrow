@@ -77,6 +77,22 @@ apply_anyterm() {
 }
 
 apply_term() {
+  local core_bin="$CONFIG_DIR/scripts/bin/qscrow-core"
+  if [ -x "$core_bin" ]; then
+    "$core_bin" apply-colors \
+      --scss "$STATE_DIR/user/generated/material_colors.scss" \
+      --template-dir "$SCRIPT_DIR/terminal" \
+      --out-dir "$STATE_DIR/user/generated/terminal" \
+      --alpha "$term_alpha" \
+      --push-pts >/dev/null 2>&1
+    local pid
+    for pid in $(pgrep -x kitty); do
+      kitten @ --to "unix:@kitty-$pid" set-colors --all --configured \
+        "$STATE_DIR"/user/generated/terminal/kitty-theme.conf >/dev/null 2>&1 \
+        || kill -SIGUSR1 "$pid" 2>/dev/null
+    done
+    return
+  fi
   apply_kitty
   apply_anyterm
 }

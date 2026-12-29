@@ -461,26 +461,62 @@ switch() {
         done
     fi
 
-    source "${ILLOGICAL_IMPULSE_VIRTUAL_ENV/#\~/$HOME}/bin/activate"
+    # Secondary heavy theming (Python material-scss generator, terminal sequences,
+    # icon theme sync, KDE colors) runs asynchronously after matugen has already updated
+    # colors.json so wallpaper/preset switches stay snappy (<250ms) and coalesce on rapid switches.
+    run_secondary_theming() {
+        local _scss="$1" _mode="$2" _img="$3" _lock="$4"
+        shift 4
+        local _gen_args=("$@")
+        local _stamp_file="$CACHE_DIR/user/generated/switchwall.gen"
+        mkdir -p "$(dirname "$_stamp_file")"
+        local _my_gen="${EPOCHREALTIME:-$$}"
+        printf '%s' "$_my_gen" > "$_stamp_file"
+
+        # Wait briefly to coalesce rapid wallpaper clicks before launching heavy Python/icon work
+        sleep 0.12
+        [[ "$(cat "$_stamp_file" 2>/dev/null || true)" != "$_my_gen" ]] && return 0
+
+        source "${ILLOGICAL_IMPULSE_VIRTUAL_ENV/#\~/$HOME}/bin/activate"
+        python3 "$SCRIPT_DIR/generate_colors_material.py" "${_gen_args[@]}" > "$_scss"
+        deactivate
+
+        [[ "$(cat "$_stamp_file" 2>/dev/null || true)" != "$_my_gen" ]] && return 0
+
+        if [[ -z "$_lock" ]]; then
+            "$SCRIPT_DIR"/applycolor.sh
+            update_icon_scheme "$_mode"
+        fi
+
+        local _mw _mh
+        _mw="$(hyprctl monitors -j | jq '([.[].width] | min)' | xargs)"
+        _mh="$(hyprctl monitors -j | jq '([.[].height] | min)' | xargs)"
+        post_process "$_mw" "$_mh" "$_img" "$_lock"
+    }
 
     if [[ -n "$colors_lock_flag" ]]; then
         output_scss="$STATE_DIR/user/generated/material_colors_lock.scss"
+        run_secondary_theming "$output_scss" "$mode_flag" "$imgpath" "$colors_lock_flag" "${generate_colors_material_args[@]}"
     else
         output_scss="$STATE_DIR/user/generated/material_colors.scss"
+        nohup bash -c '
+            SCRIPT_DIR="$1"; STATE_DIR="$2"; CACHE_DIR="$3"; ILLOGICAL_IMPULSE_VIRTUAL_ENV="$4"
+            _scss="$5"; _mode="$6"; _img="$7"; shift 7
+            exec 8>"$CACHE_DIR/user/generated/switchwall-secondary.lock"
+            flock -w 15 8 || exit 0
+            source "${ILLOGICAL_IMPULSE_VIRTUAL_ENV/#\~/$HOME}/bin/activate"
+            python3 "$SCRIPT_DIR/generate_colors_material.py" "$@" > "$_scss"
+            deactivate
+            "$SCRIPT_DIR/applycolor.sh"
+            if [ -x "$SCRIPT_DIR/../theming/icon-theme-manager.sh" ]; then
+                "$SCRIPT_DIR/../theming/icon-theme-manager.sh" --sync --apply >/dev/null 2>&1 || true
+            fi
+            if [ -x "$SCRIPT_DIR/kde/kde-material-you-colors-wrapper.sh" ]; then
+                "$SCRIPT_DIR/kde/kde-material-you-colors-wrapper.sh" >/dev/null 2>&1 || true
+            fi
+        ' _ "$SCRIPT_DIR" "$STATE_DIR" "$CACHE_DIR" "${ILLOGICAL_IMPULSE_VIRTUAL_ENV:-$HOME/.local/state/quickshell/.venv}" \
+            "$output_scss" "$mode_flag" "$imgpath" "${generate_colors_material_args[@]}" >/dev/null 2>&1 &
     fi
-
-    python3 "$SCRIPT_DIR/generate_colors_material.py" "${generate_colors_material_args[@]}" \
-        > "$output_scss"
-    deactivate
-
-    if [[ -z "$colors_lock_flag" ]]; then
-        "$SCRIPT_DIR"/applycolor.sh
-        update_icon_scheme "$mode_flag"
-    fi
-
-    max_width_desired="$(hyprctl monitors -j | jq '([.[].width] | min)' | xargs)"
-    max_height_desired="$(hyprctl monitors -j | jq '([.[].height] | min)' | xargs)"
-    post_process "$max_width_desired" "$max_height_desired" "$imgpath" "$colors_lock_flag"
 }
 
 main() {
@@ -587,6 +623,11 @@ main() {
                 ;;
             --noswitch)
                 noswitch_flag="1"
+                # Do not rewrite config.json or respawn mpvpaper when --noswitch is requested
+                # without an explicit --image (prevents double Config.qml reload storms on preset switch).
+                if [[ -z "$explicit_image" ]]; then
+                    colors_only_flag="1"
+                fi
                 if [[ -z "$imgpath" ]]; then
                     imgpath=$(jq -r '.background.wallpaperPath' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "")
                 fi

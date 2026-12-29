@@ -124,8 +124,19 @@ Item {
             }
         }
         Loader {
+            readonly property bool standalonePlaced: {
+                const l = Config.options.bar.layouts;
+                return (l.leftLayout ?? []).includes("hyprlandXkbIndicator")
+                    || (l.middleLayout ?? []).includes("hyprlandXkbIndicator")
+                    || (l.rightLayout ?? []).includes("hyprlandXkbIndicator");
+            }
+            active: !standalonePlaced
+            visible: active
             source: "HyprlandXkbIndicator.qml"
-            onLoaded: item.color = root.iconColor
+            onLoaded: {
+                item.contentColor = Qt.binding(() => root.iconColor);
+                item.contentColorOverridden = true;
+            }
         }
         MaterialSymbol {
             text: Network.materialSymbol

@@ -200,9 +200,30 @@ PanelWindow {
         screenshotDir: root.screenshotDir
         screenshotPath: root.screenshotPath
         onExited: (exitCode, exitStatus) => {
-            if (root.enableContentRegions) imageDetectionProcess.running = true;
+            if (exitCode !== 0) {
+                console.warn("[RegionSelection] grim capture failed or timed out (exit:", exitCode, ")");
+                Quickshell.execDetached(["notify-send", "-a", "Screen Snip", "Screen capture failed", "Retry or check compositor output"]);
+                root.dismiss();
+                return;
+            }
             root.preparationDone = !checkRecordingProc.running;
+            // Defer OpenCV content region detection so it never stalls the freeze overlay map.
+            if (root.enableContentRegions)
+                deferredRegionDetectTimer.restart();
         }
+    }
+    Timer {
+        id: deferredRegionDetectTimer
+        interval: 150
+        repeat: false
+        onTriggered: {
+            if (root.visible && root.phase === RegionSelection.Phase.Select && !imageDetectionProcess.running)
+                imageDetectionProcess.running = true;
+        }
+    }
+    Component.onDestruction: {
+        deferredRegionDetectTimer.stop();
+        if (imageDetectionProcess.running) imageDetectionProcess.signal(15);
     }
     property bool isRecording: root.action === RegionSelection.SnipAction.Record || root.action === RegionSelection.SnipAction.RecordWithSound
     property bool recordingShouldStop: false
@@ -237,7 +258,7 @@ PanelWindow {
 
     Process {
         id: imageDetectionProcess
-        command: ["bash", "-c", `${Directories.scriptPath}/images/find-regions-venv.sh ` 
+        command: ["bash", "-c", `timeout 4 '${StringUtils.shellSingleQuoteEscape(Directories.scriptPath)}/images/find-regions-venv.sh' `
             + `--hyprctl ` 
             + `--image '${StringUtils.shellSingleQuoteEscape(root.screenshotPath)}' ` 
             + `--max-width ${Math.round(root.screen.width * root.falsePositivePreventionRatio)} ` 
@@ -347,11 +368,11 @@ PanelWindow {
         }
     }
 
-    Image { // For freezing
+    Image { // For freezing (decode asynchronously so the Qt GUI thread never stalls)
         anchors.fill: parent
         source: root.preparationDone ? `file://${root.screenshotPath}` : ""
         cache: false
-        asynchronous: false
+        asynchronous: true
         fillMode: Image.Stretch
         visible: root.phase === RegionSelection.Phase.Select
 

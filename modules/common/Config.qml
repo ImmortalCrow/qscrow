@@ -14,6 +14,7 @@ Singleton {
     property bool blockWrites: false
 
     // customImages — persisted in its own file to avoid JsonObject re-read crashes
+    readonly property int maxMultiWidgetCount: 5
     property var customImages: []
     property var imageCards: []
     property var stickers: []
@@ -25,11 +26,12 @@ Singleton {
         if (!root.ready) return;
         const w = root.options?.background?.widgets;
         if (!w) return;
+        // Only migrate legacy entries when explicitly enabled (never resurrect disabled widgets just because path is non-empty!).
         if (root._customImagesLoaded && (!Array.isArray(root.customImages) || root.customImages.length === 0)) {
             const ci = w.customImage;
-            if (ci && (ci.enable || (ci.path && String(ci.path).length > 0))) {
+            if (ci && Boolean(ci.enable)) {
                 root.customImages = [{
-                    enable: Boolean(ci.enable),
+                    enable: true,
                     placementStrategy: ci.placementStrategy ?? "free",
                     x: ci.x ?? 400,
                     y: ci.y ?? 100,
@@ -40,14 +42,15 @@ Singleton {
                     rotation: 0
                 }];
                 ci.enable = false;
+                ci.path = "";
                 _saveCustomImages();
             }
         }
         if (root._imageCardsLoaded && (!Array.isArray(root.imageCards) || root.imageCards.length === 0)) {
             const ic = w.imageCard;
-            if (ic && (ic.enable || (ic.path && String(ic.path).length > 0))) {
+            if (ic && Boolean(ic.enable)) {
                 root.imageCards = [{
-                    enable: Boolean(ic.enable),
+                    enable: true,
                     placementStrategy: ic.placementStrategy ?? "free",
                     x: ic.x ?? 400,
                     y: ic.y ?? 100,
@@ -56,14 +59,15 @@ Singleton {
                     sizeMode: ic.sizeMode ?? "1x2"
                 }];
                 ic.enable = false;
+                ic.path = "";
                 _saveImageCards();
             }
         }
         if (root._stickersLoaded && (!Array.isArray(root.stickers) || root.stickers.length === 0)) {
             const st = w.sticker;
-            if (st && (st.enable || (st.path && String(st.path).length > 0))) {
+            if (st && Boolean(st.enable)) {
                 root.stickers = [{
-                    enable: Boolean(st.enable),
+                    enable: true,
                     placementStrategy: st.placementStrategy ?? "free",
                     x: st.x ?? 400,
                     y: st.y ?? 100,
@@ -75,16 +79,40 @@ Singleton {
                     outlineWidth: st.outlineWidth ?? 8
                 }];
                 st.enable = false;
+                st.path = "";
                 _saveStickers();
             }
         }
     }
 
+    // Force an authoritative reload of config.json + multi-widget sidecars from disk
+    // (cancelling any stale pending writeAdapter timer so external preset writes are never clobbered).
+    function reloadFromDisk() {
+        fileWriteTimer.stop()
+        fileReloadTimer.stop()
+        _reloadCustomImagesTimer.stop()
+        _reloadImageCardsTimer.stop()
+        _reloadStickersTimer.stop()
+        root._writingCustomImages = false
+        root._writingImageCards = false
+        root._writingStickers = false
+        _customImagesFileView.reload()
+        _imageCardsFileView.reload()
+        _stickersFileView.reload()
+        configFileView.reload()
+    }
+
+    property bool _writingCustomImages: false
+    property bool _writingImageCards: false
+    property bool _writingStickers: false
+
     function _customImagesPath() {
         return Directories.shellConfig + "/custom-images.json"
     }
     function _saveCustomImages() {
+        root._writingCustomImages = true
         _customImagesFileView.setText(JSON.stringify(root.customImages))
+        _clearCustomImagesWriteFlag.restart()
     }
     function updateCustomImage(index, props) {
         const current = Array.isArray(root.customImages) ? root.customImages : [];
@@ -93,8 +121,16 @@ Singleton {
     }
     function addCustomImage() {
         const current = Array.isArray(root.customImages) ? root.customImages : [];
-        root.customImages = [...current, { enable: true, placementStrategy: "free", x: 400, y: 100, path: "", shape: "Cookie4Sided", size: 200, rotation: 0 }];
+        if (current.length >= root.maxMultiWidgetCount) return false;
+        const offset = current.length * 36;
+        root.customImages = [...current, { enable: true, placementStrategy: "free", x: 360 + offset, y: 100 + offset, path: "", shape: "Cookie4Sided", size: 200, rotation: 0 }];
         _saveCustomImages();
+        return true;
+    }
+    function removeLastCustomImage() {
+        const current = Array.isArray(root.customImages) ? root.customImages : [];
+        if (current.length === 0) return;
+        root.removeCustomImage(current.length - 1);
     }
     function removeCustomImage(index) {
         const current = Array.isArray(root.customImages) ? root.customImages : [];
@@ -103,6 +139,10 @@ Singleton {
     }
     function clearCustomImages() {
         root.customImages = [];
+        if (root.options?.background?.widgets?.customImage) {
+            root.options.background.widgets.customImage.enable = false;
+            root.options.background.widgets.customImage.path = "";
+        }
         _saveCustomImages();
     }
     function saveCustomImageProps(index, props) {
@@ -116,7 +156,9 @@ Singleton {
         return Directories.shellConfig + "/image-cards.json"
     }
     function _saveImageCards() {
+        root._writingImageCards = true
         _imageCardsFileView.setText(JSON.stringify(root.imageCards))
+        _clearImageCardsWriteFlag.restart()
     }
     function updateImageCard(index, props) {
         const current = Array.isArray(root.imageCards) ? root.imageCards : [];
@@ -125,8 +167,16 @@ Singleton {
     }
     function addImageCard() {
         const current = Array.isArray(root.imageCards) ? root.imageCards : [];
-        root.imageCards = [...current, { enable: true, placementStrategy: "free", x: 400, y: 100, path: "", sizeMode: "1x2" }];
+        if (current.length >= root.maxMultiWidgetCount) return false;
+        const offset = current.length * 36;
+        root.imageCards = [...current, { enable: true, placementStrategy: "free", x: 420 + offset, y: 120 + offset, path: "", sizeMode: "1x2" }];
         _saveImageCards();
+        return true;
+    }
+    function removeLastImageCard() {
+        const current = Array.isArray(root.imageCards) ? root.imageCards : [];
+        if (current.length === 0) return;
+        root.removeImageCard(current.length - 1);
     }
     function removeImageCard(index) {
         const current = Array.isArray(root.imageCards) ? root.imageCards : [];
@@ -135,6 +185,10 @@ Singleton {
     }
     function clearImageCards() {
         root.imageCards = [];
+        if (root.options?.background?.widgets?.imageCard) {
+            root.options.background.widgets.imageCard.enable = false;
+            root.options.background.widgets.imageCard.path = "";
+        }
         _saveImageCards();
     }
     function saveImageCardProps(index, props) {
@@ -148,7 +202,9 @@ Singleton {
         return Directories.shellConfig + "/stickers.json"
     }
     function _saveStickers() {
+        root._writingStickers = true
         _stickersFileView.setText(JSON.stringify(root.stickers))
+        _clearStickersWriteFlag.restart()
     }
     function updateSticker(index, props) {
         const current = Array.isArray(root.stickers) ? root.stickers : [];
@@ -157,8 +213,16 @@ Singleton {
     }
     function addSticker() {
         const current = Array.isArray(root.stickers) ? root.stickers : [];
-        root.stickers = [...current, { enable: true, placementStrategy: "free", x: 400, y: 100, path: "", size: 200, rotation: 0, outlineColor: "#ffffff", outlineWidth: 8 }];
+        if (current.length >= root.maxMultiWidgetCount) return false;
+        const offset = current.length * 36;
+        root.stickers = [...current, { enable: true, placementStrategy: "free", x: 380 + offset, y: 140 + offset, path: "", size: 200, rotation: 0, outlineColor: "#ffffff", outlineWidth: 8 }];
         _saveStickers();
+        return true;
+    }
+    function removeLastSticker() {
+        const current = Array.isArray(root.stickers) ? root.stickers : [];
+        if (current.length === 0) return;
+        root.removeSticker(current.length - 1);
     }
     function removeSticker(index) {
         const current = Array.isArray(root.stickers) ? root.stickers : [];
@@ -167,6 +231,10 @@ Singleton {
     }
     function clearStickers() {
         root.stickers = [];
+        if (root.options?.background?.widgets?.sticker) {
+            root.options.background.widgets.sticker.enable = false;
+            root.options.background.widgets.sticker.path = "";
+        }
         _saveStickers();
     }
     function saveStickerProps(index, props) {
@@ -208,7 +276,7 @@ Singleton {
 
     Timer {
         id: fileReloadTimer
-        interval: root.readWriteDelay
+        interval: 120
         repeat: false
         onTriggered: {
             if (fileWriteTimer.running) return
@@ -240,6 +308,21 @@ Singleton {
         onLoaded: {
             root.ready = true
             root._migrateLegacyMultiWidgets()
+            // Strip removed/ghost toggle types (e.g. findMouse, dropShelf) that have no delegate and eat empty slots.
+            const validToggles = new Set(["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "winterSnow", "mouseClickRipple"]);
+            const curToggles = Array.from(configOptionsJsonAdapter.sidebar.quickToggles.android.toggles ?? []);
+            const cleanedToggles = curToggles.filter(t => t && validToggles.has(t.type));
+            if (cleanedToggles.length !== curToggles.length) {
+                configOptionsJsonAdapter.sidebar.quickToggles.android.toggles = cleanedToggles;
+            }
+            // Clamp Right Sidebar Android quick-toggle columns to [3, 4].
+            const cols = configOptionsJsonAdapter.sidebar.quickToggles.android.columns;
+            if (cols < 3) configOptionsJsonAdapter.sidebar.quickToggles.android.columns = 3;
+            else if (cols > 4) configOptionsJsonAdapter.sidebar.quickToggles.android.columns = 4;
+            // Clamp Prayer Times pre-notification lead time to [1, 15] minutes.
+            const lead = configOptionsJsonAdapter.prayerTimes.reminderBufferMinutes;
+            if (lead < 1) configOptionsJsonAdapter.prayerTimes.reminderBufferMinutes = 1;
+            else if (lead > 15) configOptionsJsonAdapter.prayerTimes.reminderBufferMinutes = 15;
         }
         onLoadFailed: error => {
             if (error == FileViewError.FileNotFound) {
@@ -1028,6 +1111,7 @@ Singleton {
                 property bool useHyprlock: false
                 property bool launchOnStartup: false
                 property bool showWidgets: false
+                property list<string> hiddenWidgets: ["screentime"]
                 property bool showMedia: true
                 property bool showToolbars: true
                 property JsonObject blur: JsonObject {
@@ -1083,11 +1167,11 @@ Singleton {
                     property string gpuDevice: "auto"
                     property bool uppercase: true
                     property bool showIcons: false
-                    property real scale: 1.0
-                    property int width: 280
+                    property real scale: 0.95
+                    property int width: 232
                     property real backgroundOpacity: 0.55
                     property bool blur: false
-                    property string anchor: "topLeft"
+                    property string anchor: "none"
                     property int snapMargin: 16
                     property int updateInterval: 1000
                     property int statsWindow: 30
@@ -1182,6 +1266,14 @@ Singleton {
                 property bool use12HourFormat: true
                 property string customSoundPath: ""
                 property int methodId: -1 // -1 = auto by country
+                property int school: 0 // 0 = Standard (Shafi/Maliki/Hanbali), 1 = Hanafi
+                property string countryOverride: "" // ISO-2 code or "" for auto
+                property int tuneFajr: 0
+                property int tuneSunrise: 0
+                property int tuneDhuhr: 0
+                property int tuneAsr: 0
+                property int tuneMaghrib: 0
+                property int tuneIsha: 0
             }
 
             property JsonObject windowSwitcher: JsonObject {
@@ -1193,6 +1285,9 @@ Singleton {
                 property int gridColumns: 0
                 property string workspaceScope: "monitor" // monitor, all
                 property int workspacesPerMonitor: 10
+                property int commitTimeoutMs: 400
+                property list<string> pinnedApps: []
+                property bool quickTogglePreview: false
             }
 
             property JsonObject overviewWindows: JsonObject {
@@ -1393,7 +1488,7 @@ Singleton {
                 property JsonObject quickToggles: JsonObject {
                     property string style: "android" // Options: classic, android
                     property JsonObject android: JsonObject {
-                        property int columns: 5
+                        property int columns: 4
                         property list<var> toggles: [
                             { "size": 2, "type": "network" },
                             { "size": 2, "type": "bluetooth"  },
@@ -1586,10 +1681,23 @@ Singleton {
         }
     }
 
+    Timer {
+        id: _clearCustomImagesWriteFlag
+        interval: 250
+        onTriggered: root._writingCustomImages = false
+    }
+    Timer {
+        id: _reloadCustomImagesTimer
+        interval: 100
+        onTriggered: _customImagesFileView.reload()
+    }
     FileView {
         id: _customImagesFileView
         path: root._customImagesPath()
-        watchChanges: false
+        watchChanges: true
+        onFileChanged: {
+            if (!root._writingCustomImages) _reloadCustomImagesTimer.restart()
+        }
         onLoaded: {
             const raw = _customImagesFileView.text()
             if (raw) {
@@ -1600,6 +1708,8 @@ Singleton {
                 } catch (e) {
                     console.warn("Config: failed to parse custom-images.json:", e)
                 }
+            } else {
+                root.customImages = []
             }
             root._customImagesLoaded = true
             root._migrateLegacyMultiWidgets()
@@ -1609,15 +1719,28 @@ Singleton {
                 root._customImagesLoaded = true
                 root._migrateLegacyMultiWidgets()
                 if (root.customImages.length === 0)
-                    _customImagesFileView.setText("[]")
+                    root._saveCustomImages()
             }
         }
     }
 
+    Timer {
+        id: _clearImageCardsWriteFlag
+        interval: 250
+        onTriggered: root._writingImageCards = false
+    }
+    Timer {
+        id: _reloadImageCardsTimer
+        interval: 100
+        onTriggered: _imageCardsFileView.reload()
+    }
     FileView {
         id: _imageCardsFileView
         path: root._imageCardsPath()
-        watchChanges: false
+        watchChanges: true
+        onFileChanged: {
+            if (!root._writingImageCards) _reloadImageCardsTimer.restart()
+        }
         onLoaded: {
             const raw = _imageCardsFileView.text()
             if (raw) {
@@ -1628,6 +1751,8 @@ Singleton {
                 } catch (e) {
                     console.warn("Config: failed to parse image-cards.json:", e)
                 }
+            } else {
+                root.imageCards = []
             }
             root._imageCardsLoaded = true
             root._migrateLegacyMultiWidgets()
@@ -1637,15 +1762,28 @@ Singleton {
                 root._imageCardsLoaded = true
                 root._migrateLegacyMultiWidgets()
                 if (root.imageCards.length === 0)
-                    _imageCardsFileView.setText("[]")
+                    root._saveImageCards()
             }
         }
     }
 
+    Timer {
+        id: _clearStickersWriteFlag
+        interval: 250
+        onTriggered: root._writingStickers = false
+    }
+    Timer {
+        id: _reloadStickersTimer
+        interval: 100
+        onTriggered: _stickersFileView.reload()
+    }
     FileView {
         id: _stickersFileView
         path: root._stickersPath()
-        watchChanges: false
+        watchChanges: true
+        onFileChanged: {
+            if (!root._writingStickers) _reloadStickersTimer.restart()
+        }
         onLoaded: {
             const raw = _stickersFileView.text()
             if (raw) {
@@ -1656,6 +1794,8 @@ Singleton {
                 } catch (e) {
                     console.warn("Config: failed to parse stickers.json:", e)
                 }
+            } else {
+                root.stickers = []
             }
             root._stickersLoaded = true
             root._migrateLegacyMultiWidgets()
@@ -1665,7 +1805,7 @@ Singleton {
                 root._stickersLoaded = true
                 root._migrateLegacyMultiWidgets()
                 if (root.stickers.length === 0)
-                    _stickersFileView.setText("[]")
+                    root._saveStickers()
             }
         }
     }

@@ -98,6 +98,8 @@ DashboardCard {
                     required property var modelData
                     required property int index
 
+                    readonly property bool isMulti: DesktopWidgets.isMulti(modelData.key)
+                    readonly property int count: isMulti ? DesktopWidgets.instanceCount(modelData.key) : 0
                     readonly property bool on: DesktopWidgets.isEnabled(modelData.key)
                     readonly property bool starred: DesktopWidgets.isStarred(modelData.key)
 
@@ -113,6 +115,12 @@ DashboardCard {
                         colRipple: tile.on ? Appearance.colors.colPrimaryContainerActive : Appearance.colors.colLayer2Active
                         downAction: () => {
                             const key = tile.modelData.key;
+                            if (tile.isMulti) {
+                                // Click tile to add one if off, or clear if all removed via '-'
+                                if (tile.count === 0)
+                                    Qt.callLater(() => DesktopWidgets.addInstance(key));
+                                return;
+                            }
                             const next = !tile.on;
                             Qt.callLater(() => DesktopWidgets.setEnabled(key, next));
                         }
@@ -141,11 +149,62 @@ DashboardCard {
                                 font.weight: Font.Medium
                                 color: tile.on ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer2
                             }
-                            StyledText {
-                                text: tile.on ? Translation.tr("On desktop") : Translation.tr("Off")
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: tile.on ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colSubtext
-                                opacity: tile.on ? 0.75 : 1
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    text: tile.isMulti
+                                        ? (tile.count > 0
+                                            ? Translation.tr("%1 / %2 on desktop").arg(tile.count).arg(DesktopWidgets.maxMultiInstances)
+                                            : Translation.tr("Off (max %1)").arg(DesktopWidgets.maxMultiInstances))
+                                        : (tile.on ? Translation.tr("On desktop") : Translation.tr("Off"))
+                                    elide: Text.ElideRight
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    color: tile.on ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colSubtext
+                                    opacity: tile.on ? 0.8 : 1
+                                }
+                            }
+                        }
+                    }
+
+                    // Clean compact −/+ stepper for multi-instance widgets (Custom Image, Image Card, Sticker: up to 5 each)
+                    Row {
+                        visible: tile.isMulti
+                        anchors.bottom: parent.bottom
+                        anchors.right: parent.right
+                        anchors.margins: 8
+                        spacing: 4
+                        z: 2
+
+                        RippleButton {
+                            implicitWidth: 24
+                            implicitHeight: 24
+                            buttonRadius: 12
+                            enabled: tile.count > 0
+                            opacity: enabled ? 1 : 0.35
+                            colBackground: Appearance.colors.colLayer1
+                            onClicked: DesktopWidgets.removeLastInstance(tile.modelData.key)
+                            contentItem: MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: "remove"
+                                iconSize: 15
+                                color: Appearance.colors.colOnLayer1
+                            }
+                        }
+                        RippleButton {
+                            implicitWidth: 24
+                            implicitHeight: 24
+                            buttonRadius: 12
+                            enabled: tile.count < DesktopWidgets.maxMultiInstances
+                            opacity: enabled ? 1 : 0.35
+                            colBackground: Appearance.colors.colPrimary
+                            onClicked: DesktopWidgets.addInstance(tile.modelData.key)
+                            contentItem: MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: "add"
+                                iconSize: 15
+                                color: Appearance.colors.colOnPrimary
                             }
                         }
                     }

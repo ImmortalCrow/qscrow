@@ -69,12 +69,12 @@ Singleton {
     }
 
     Timer {
-        id: delayedFileRead
-        interval: Config.options?.hacks?.arbitraryRaceConditionDelay ?? 100
+        id: reloadDebounce
+        interval: Math.max(60, Config.options?.hacks?.arbitraryRaceConditionDelay ?? 100)
         repeat: false
         running: false
         onTriggered: {
-            root.applyColors(themeFileView.text())
+            themeFileView.reload()
         }
     }
 
@@ -82,13 +82,11 @@ Singleton {
         id: themeFileView
         path: Qt.resolvedUrl(root.filePath)
         watchChanges: true
-        onFileChanged: {
-            this.reload()
-            delayedFileRead.start()
-        }
-        onLoadedChanged: {
+        onFileChanged: reloadDebounce.restart()
+        onLoaded: {
             const fileContent = themeFileView.text()
-            root.applyColors(fileContent)
+            if (fileContent && fileContent.trim().length > 0)
+                root.applyColors(fileContent)
         }
         onLoadFailed: root.resetFilePathNextTime();
     }

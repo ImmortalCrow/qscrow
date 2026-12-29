@@ -198,21 +198,38 @@ WINDOW_SWITCHER_BLOCK = f"""{WINDOW_SWITCHER_START}
 --##! Window
 hl.bind("ALT + Tab", hl.dsp.global("quickshell:windowSwitcherNext"), {{ description = "Window: Switch next" }})
 hl.bind("ALT + SHIFT + Tab", hl.dsp.global("quickshell:windowSwitcherPrev"), {{ description = "Window: Switch previous" }})
+hl.bind("ALT + Q", hl.dsp.global("quickshell:windowSwitcherQuickToggle"), {{ description = "Window: Swap 2 recent windows" }})
 hl.bind("CTRL + ALT + Tab", hl.dsp.global("quickshell:windowSwitcherLock"), {{ description = "Window: Pin window switcher" }})
-hl.bind("ALT + Alt_L", hl.dsp.global("quickshell:windowSwitcherCommit"), {{ release = true, transparent = true }}) -- [hidden]
-hl.bind("ALT + Alt_R", hl.dsp.global("quickshell:windowSwitcherCommit"), {{ release = true, transparent = true }}) -- [hidden]
+hl.bind("Alt_L", hl.dsp.global("quickshell:windowSwitcherAlt"), {{ ignore_mods = true, transparent = true, non_consuming = true }}) -- [hidden]
+hl.bind("Alt_R", hl.dsp.global("quickshell:windowSwitcherAlt"), {{ ignore_mods = true, transparent = true, non_consuming = true }}) -- [hidden]
+hl.bind("Alt_L", hl.dsp.global("quickshell:windowSwitcherAlt"), {{ ignore_mods = true, transparent = true, non_consuming = true, release = true }}) -- [hidden]
+hl.bind("Alt_R", hl.dsp.global("quickshell:windowSwitcherAlt"), {{ ignore_mods = true, transparent = true, non_consuming = true, release = true }}) -- [hidden]
 {WINDOW_SWITCHER_END}
 """
 
 UTILITY_BINDS_START = "-- >>> qscrow utility binds"
 UTILITY_BINDS_END = "-- <<< qscrow utility binds"
+_SMART_MEDIA_SH = "$HOME/.config/quickshell/${qsConfig:-qscrow}/scripts/media/smart-media-key.sh"
 UTILITY_BINDS_BLOCK = f"""{UTILITY_BINDS_START}
 --##! Utilities
+if hl.unbind then hl.unbind("SUPER + SHIFT + S") end
+hl.bind("SUPER + SHIFT + S", hl.dsp.global("quickshell:regionScreenshot"), {{ description = "Utilities: Screen snip" }})
 hl.bind("SUPER + SHIFT + V", hl.dsp.global("quickshell:advancedPaste"), {{ description = "Utilities: Advanced Paste" }})
 hl.bind("SUPER + SHIFT + U", hl.dsp.global("quickshell:screenRuler"), {{ description = "Utilities: Screen Ruler" }})
 hl.bind("SUPER + ALT + U", hl.dsp.global("quickshell:findMouse"), {{ description = "Utilities: Find My Mouse" }})
 hl.bind("mouse:272", hl.dsp.global("quickshell:mouseClickRipple:left"), {{ non_consuming = true }}) -- [hidden]
 hl.bind("mouse:273", hl.dsp.global("quickshell:mouseClickRipple:right"), {{ non_consuming = true }}) -- [hidden]
+--##! Media
+if hl.unbind then
+    hl.unbind("XF86AudioPlay")
+    hl.unbind("XF86AudioPause")
+    hl.unbind("XF86AudioStop")
+    hl.unbind("SUPER + SHIFT + P")
+end
+hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call mpris playPause || {_SMART_MEDIA_SH} play-pause"), {{ locked = true, description = "Media: Smart play/pause" }})
+hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call mpris playPause || {_SMART_MEDIA_SH} play-pause"), {{ locked = true }})
+hl.bind("XF86AudioPause", hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call mpris pause || {_SMART_MEDIA_SH} pause"), {{ locked = true }})
+hl.bind("XF86AudioStop", hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call mpris stop || {_SMART_MEDIA_SH} stop"), {{ locked = true }})
 {UTILITY_BINDS_END}
 """
 
@@ -223,6 +240,7 @@ hl.layer_rule({{ match = {{ namespace = "quickshell:winterSnow" }}, blur = false
 hl.layer_rule({{ match = {{ namespace = "quickshell:mouseClickRipple" }}, blur = false, no_anim = true }})
 hl.layer_rule({{ match = {{ namespace = "quickshell:findMouse" }}, blur = false, no_anim = true }})
 hl.layer_rule({{ match = {{ namespace = "quickshell:screenRuler" }}, blur = false, no_anim = true }})
+hl.layer_rule({{ match = {{ namespace = "quickshell:regionSelector" }}, blur = false, no_anim = true }})
 hl.layer_rule({{ match = {{ namespace = "quickshell:screenshotEditor" }}, blur = false, no_anim = true }})
 hl.layer_rule({{ match = {{ namespace = "quickshell:notificationBubble" }}, blur = false, no_anim = true }})
 hl.layer_rule({{ match = {{ namespace = "quickshell:accentPicker" }}, blur = false, no_anim = true }})
@@ -234,10 +252,16 @@ hl.layer_rule({{ match = {{ namespace = "quickshell:windowSwitcher" }}, blur = f
 ACCENT_PICKER_START = "-- >>> qscrow accentPicker binds"
 ACCENT_PICKER_END = "-- <<< qscrow accentPicker binds"
 _ACCENT_LETTERS = "abcdefghijklmnopqrstuvwxyz"
+_ACCENT_DIGITS = "0123456789"
 _ACCENT_BIND_LINES = "\n".join(
-    f'    hl.bind("{ch}", hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call accent key {ch} 0"))\n'
-    f'    hl.bind("SHIFT + {ch}", hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call accent key {ch} 1"))'
-    for ch in _ACCENT_LETTERS
+    [
+        f'    hl.bind("{ch}", hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call accent key {ch} 0"))\n'
+        f'    hl.bind("SHIFT + {ch}", hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call accent key {ch} 1"))'
+        for ch in _ACCENT_LETTERS
+    ] + [
+        f'    hl.bind("{d}", hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call accent key {d} 0"))'
+        for d in _ACCENT_DIGITS
+    ]
 )
 ACCENT_PICKER_BLOCK = f"""{ACCENT_PICKER_START}
 --##! Utilities
@@ -255,6 +279,10 @@ hl.define_submap("qscrow-accent", function()
     end)
     hl.bind("Space", function()
         hl.dispatch(hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call accent commit"))
+        hl.dispatch(hl.dsp.submap("reset"))
+    end)
+    hl.bind("SUPER + CTRL + A", function()
+        hl.dispatch(hl.dsp.exec_cmd("qs -c ${{qsConfig:-qscrow}} ipc call accent cancel"))
         hl.dispatch(hl.dsp.submap("reset"))
     end)
     hl.bind("Escape", function()

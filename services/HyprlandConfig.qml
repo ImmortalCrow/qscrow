@@ -105,41 +105,47 @@ Singleton {
         ])
     }
 
-    function applyWindowSwitcherBinds() {
-        if (WM.compositor !== "hyprland" || !Config.ready) return
-        const enabled = Config.options?.windowSwitcher?.enable ?? true
-        Quickshell.execDetached([
-            "python3", root.configuratorScriptPath,
-            "--file", root.shellOverridesPath,
-            "--window-switcher-binds", enabled ? "on" : "off"
-        ])
+    function setKeyboardLayout(code: string, availableCodes: var) {
+        return KeyboardLayouts.switchToLayout(code, availableCodes)
     }
 
-    function applyAccentPickerBinds(shouldReload = false) {
+    // Single atomic invocation updating both windowSwitcher & accentPicker blocks so
+    // two startup processes never race writing shellOverrides/main.lua.
+    function applyAllOverrideBinds(shouldReload = false) {
         if (WM.compositor !== "hyprland" || !Config.ready) return
-        const enabled = Config.options?.accentPicker?.enable ?? false
+        const wsEnabled = Config.options?.windowSwitcher?.enable ?? true
+        const apEnabled = Config.options?.accentPicker?.enable ?? false
         if (shouldReload) {
             Quickshell.execDetached([
                 "bash", "-c",
-                'python3 "$1" --file "$2" --accent-picker-binds "$3" && hyprctl reload',
-                "qscrow-accent-binds",
+                'python3 "$1" --file "$2" --window-switcher-binds "$3" --accent-picker-binds "$4" && hyprctl reload',
+                "qscrow-binds",
                 root.configuratorScriptPath,
                 root.shellOverridesPath,
-                enabled ? "on" : "off"
+                wsEnabled ? "on" : "off",
+                apEnabled ? "on" : "off"
             ])
         } else {
             Quickshell.execDetached([
                 "python3", root.configuratorScriptPath,
                 "--file", root.shellOverridesPath,
-                "--accent-picker-binds", enabled ? "on" : "off"
+                "--window-switcher-binds", wsEnabled ? "on" : "off",
+                "--accent-picker-binds", apEnabled ? "on" : "off"
             ])
         }
     }
 
+    function applyWindowSwitcherBinds() {
+        root.applyAllOverrideBinds(false)
+    }
+
+    function applyAccentPickerBinds(shouldReload = false) {
+        root.applyAllOverrideBinds(shouldReload)
+    }
+
     Component.onCompleted: {
         if (Config.ready) {
-            root.applyWindowSwitcherBinds()
-            root.applyAccentPickerBinds()
+            root.applyAllOverrideBinds(false)
         }
     }
 
@@ -150,8 +156,7 @@ Singleton {
         function onReadyChanged() {
             if (Config.ready) {
                 root.applyBorderColors()
-                root.applyWindowSwitcherBinds()
-                root.applyAccentPickerBinds()
+                root.applyAllOverrideBinds(false)
             }
         }
     }

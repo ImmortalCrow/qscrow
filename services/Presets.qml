@@ -362,20 +362,39 @@ Singleton {
         saveProc.running = true
     }
 
-    function apply(name) {
+    property real _lastApplyMs: 0
+
+    Process {
+        id: applyProc
+        onExited: (code) => {
+            if (code === 0) {
+                // Authoritatively reload config.json + sidecars from disk so no stale
+                // pending Config.qml writeAdapter timer can ever clobber the applied preset.
+                Config.reloadFromDisk()
+            } else {
+                console.warn("[Presets] presets.sh --apply exited with code:", code)
+            }
+        }
+    }
+
+    function _runApply(args) {
+        if (applyProc.running) return
+        const now = Date.now()
+        if (now - root._lastApplyMs < 500) return
+        root._lastApplyMs = now
         GlobalStates.settingsOpen = false
-        Collage.armEntrance()
         Wallpapers.confirmedPath = ""
         Wallpapers.previewPath = ""
-        Quickshell.execDetached(["bash", Directories.presetsScriptPath, "--apply", name])
+        applyProc.command = ["bash", Directories.presetsScriptPath].concat(args)
+        applyProc.running = true
+    }
+
+    function apply(name) {
+        root._runApply(["--apply", name])
     }
 
     function applyOnline(name) {
-        GlobalStates.settingsOpen = false
-        Collage.armEntrance()
-        Wallpapers.confirmedPath = ""
-        Wallpapers.previewPath = ""
-        Quickshell.execDetached(["bash", Directories.presetsScriptPath, "--apply", name, "--online"])
+        root._runApply(["--apply", name, "--online"])
     }
 
     function remove(name) {
@@ -400,11 +419,7 @@ Singleton {
     }
 
     function applyImported(name) {
-        GlobalStates.settingsOpen = false
-        Collage.armEntrance()
-        Wallpapers.confirmedPath = ""
-        Wallpapers.previewPath = ""
-        Quickshell.execDetached(["bash", Directories.presetsScriptPath, "--apply", name, "--imported"])
+        root._runApply(["--apply", name, "--imported"])
     }
 
     function overwrite(name) {
