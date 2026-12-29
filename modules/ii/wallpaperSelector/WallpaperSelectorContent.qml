@@ -495,6 +495,37 @@ MouseArea {
                             }
                         }
 
+                        // Local view-mode switcher: Grid / Hex / Diagonal Slice
+                        Row {
+                            visible: root.source === "local"
+                            spacing: 4
+                            Repeater {
+                                model: [
+                                    { mode: "grid",  icon: "grid_view",    tip: Translation.tr("Grid view") },
+                                    { mode: "hex",   icon: "hexagon",      tip: Translation.tr("Hexagonal view") },
+                                    { mode: "slice", icon: "view_carousel", tip: Translation.tr("Diagonal slice view") }
+                                ]
+                                delegate: RippleButton {
+                                    required property var modelData
+                                    readonly property bool activeMode: (Config.options.wallpaperSelector.viewMode ?? "grid") === modelData.mode
+                                    implicitWidth: 34
+                                    implicitHeight: 34
+                                    buttonRadius: height / 2
+                                    toggled: activeMode
+                                    glass: true
+                                    colBackground: Appearance.colors.colSecondaryContainer
+                                    onClicked: Config.options.wallpaperSelector.viewMode = modelData.mode
+                                    contentItem: MaterialSymbol {
+                                        anchors.centerIn: parent
+                                        text: modelData.icon
+                                        iconSize: 18
+                                        color: activeMode ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
+                                    }
+                                    StyledToolTip { text: modelData.tip }
+                                }
+                            }
+                        }
+
                         RippleButton {
                             implicitWidth: 36
                             implicitHeight: 36
@@ -533,10 +564,32 @@ MouseArea {
                     Loader {
                         id: gridLoader
                         anchors.fill: parent
-                        sourceComponent: root.source === "local" ? localGridComponent
-                            : root.source === "moewalls" ? moeWallsGridComponent
-                            : root.source === "wallhaven" ? wallhavenGridComponent
-                            : onlineGridComponent
+                        sourceComponent: {
+                            if (root.source === "local") {
+                                const vm = Config.options.wallpaperSelector.viewMode ?? "grid";
+                                if (vm === "hex") return hexGridComponent;
+                                if (vm === "slice") return sliceGridComponent;
+                                return localGridComponent;
+                            }
+                            if (root.source === "moewalls") return moeWallsGridComponent;
+                            if (root.source === "wallhaven") return wallhavenGridComponent;
+                            return onlineGridComponent;
+                        }
+                    }
+
+                    Component {
+                        id: hexGridComponent
+                        HexWallpaperView {
+                            columns: root.columns
+                            onWallpaperSelected: path => root.selectWallpaperPath(path)
+                        }
+                    }
+
+                    Component {
+                        id: sliceGridComponent
+                        SliceWallpaperView {
+                            onWallpaperSelected: path => root.selectWallpaperPath(path)
+                        }
                     }
 
                     Component {

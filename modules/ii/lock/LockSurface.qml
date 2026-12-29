@@ -379,6 +379,25 @@ MouseArea {
         sourceComponent: LockFetchCard {}
     }
 
+    // Optional playable Dino Runner mini-game (top-right of lock screen)
+    Loader {
+        id: lockDinoLoader
+        active: (Config.options?.lock?.showDinoGame ?? false) && (Config.options?.lock?.showWidgets ?? true)
+        visible: active
+        anchors {
+            top: parent.top
+            right: parent.right
+            topMargin: 28
+            rightMargin: 28
+        }
+        scale: root.toolbarScale
+        opacity: root.toolbarOpacity
+        sourceComponent: DinoRunnerGame {
+            implicitWidth: 340
+            implicitHeight: 190
+        }
+    }
+
     // Main toolbar: password box
     Toolbar {
         id: mainIsland

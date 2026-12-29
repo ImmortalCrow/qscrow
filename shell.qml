@@ -60,6 +60,10 @@ ShellRoot {
         Updates.load()
         PrayerTimes.load()
         LyricsService.restartLyrics()
+        // Touch background automation singletons so they initialize at startup
+        void AutoGameMode.enabled
+        void BluetoothReconnect.enabled
+        void SolarThemeService.enabled
     }
     
     PanelFamilyLoader {

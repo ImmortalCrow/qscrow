@@ -27,7 +27,8 @@ Singleton {
         { key: "news",        icon: "newspaper",         name: Translation.tr("News") },
         { key: "devices",     icon: "devices",           name: Translation.tr("Connected Devices") },
         { key: "screentime",  icon: "hourglass_empty",   name: Translation.tr("Screen Time") },
-        { key: "lyrics",      icon: "lyrics",            name: Translation.tr("Lyrics") }
+        { key: "lyrics",      icon: "lyrics",            name: Translation.tr("Lyrics") },
+        { key: "github",      icon: "code",              name: Translation.tr("GitHub") }
     ]
 
     readonly property var hidden: Array.from(Config.options.background.widgets.menuHidden)

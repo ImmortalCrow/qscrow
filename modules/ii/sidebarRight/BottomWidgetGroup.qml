@@ -49,6 +49,12 @@ Rectangle {
             "icon": "video_library",
             "widget": "recordings/RecordingsWidget.qml"
         },
+        {
+            "type": "dino",
+            "name": Translation.tr("Dino"),
+            "icon": "sports_esports",
+            "widget": "dino/DinoTabWidget.qml"
+        },
     ]
 
     Behavior on implicitHeight {

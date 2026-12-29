@@ -427,6 +427,11 @@ Variants {
                 wallpaperIsVideo: bgRoot.wallpaperIsVideo
             }
 
+            /* Optional Native ~/Desktop Icons */
+            DesktopIcons {
+                anchors.fill: parent
+            }
+
             /* Widgets Loader */
             WidgetCanvas {
                 id: widgetCanvas

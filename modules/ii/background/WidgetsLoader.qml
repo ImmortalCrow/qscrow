@@ -25,6 +25,7 @@ import qs.modules.ii.background.widgets.news
 import qs.modules.ii.background.widgets.devices
 import qs.modules.ii.background.widgets.screentime
 import qs.modules.ii.background.widgets.lyrics
+import qs.modules.ii.background.widgets.github
 
 Item {
     id: root
@@ -60,6 +61,7 @@ Item {
             { key: "news" },
             { key: "devices" },
             { key: "screentime" },
+            { key: "github" },
         ]
 
         delegate: FadeLoader {
@@ -103,6 +105,7 @@ Item {
                     case "timers":       return timersComp
                     case "customText":   return customTextComp
                     case "lyrics":       return lyricsComp
+                    case "github":       return githubComp
                     case "stocks":       return stocksComp
                     case "news":         return newsComp
                     case "devices":      return devicesComp
@@ -409,6 +412,17 @@ Item {
     Component {
         id: lyricsComp
         LyricsWidget {
+            screenWidth: root.screen.width
+            screenHeight: root.screen.height
+            scaledScreenWidth: root.screen.width
+            scaledScreenHeight: root.screen.height
+            wallpaperScale: 1
+            wallpaperItem: root.wallpaperItem
+        }
+    }
+    Component {
+        id: githubComp
+        GithubWidget {
             screenWidth: root.screen.width
             screenHeight: root.screen.height
             scaledScreenWidth: root.screen.width

@@ -84,6 +84,17 @@ DialogListItem {
                 Layout.fillWidth: true
             }
             ActionButton {
+                visible: root.device?.paired ?? false
+                readonly property bool pinned: BluetoothReconnect.isAutoReconnect(root.device?.address)
+                colBackground: pinned ? Appearance.colors.colSecondaryContainer : ColorUtils.transparentize(Appearance.colors.colLayer3, 0.4)
+                colBackgroundHover: pinned ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colLayer3Hover
+                colRipple: Appearance.colors.colSecondaryContainerActive
+                colText: pinned ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer3
+
+                buttonText: pinned ? Translation.tr("Auto ✓") : Translation.tr("Auto-connect")
+                onClicked: BluetoothReconnect.toggleDevice(root.device?.address, root.device?.name)
+            }
+            ActionButton {
                 readonly property bool p: root.device?.paired ?? false
                 colBackground: p ? Appearance.colors.colError : ColorUtils.transparentize(Appearance.colors.colLayer3, 1)
                 colBackgroundHover: p ? Appearance.colors.colErrorHover : ColorUtils.transparentize(Appearance.colors.colLayer3, 1)

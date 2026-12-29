@@ -31,7 +31,10 @@ QtObject {
         { id: "aiUsage", name: Translation.tr("AI Usage"), icon: "neurology" },
         { id: "avatar", name: Translation.tr("Avatar"), icon: "account_circle" },
         { id: "stockTicker", name: Translation.tr("Stock Ticker"), icon: "candlestick_chart" },
-        { id: "newsTicker", name: Translation.tr("News Ticker"), icon: "newspaper" }
+        { id: "newsTicker", name: Translation.tr("News Ticker"), icon: "newspaper" },
+        { id: "githubActivity", name: Translation.tr("GitHub Activity"), icon: "code" },
+        { id: "greeter", name: Translation.tr("Greeter"), icon: "waving_hand" },
+        { id: "showDesktop", name: Translation.tr("Show Desktop"), icon: "desktop_windows" }
     ]
 
     function byId(id) {

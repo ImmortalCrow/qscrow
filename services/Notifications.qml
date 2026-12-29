@@ -2,6 +2,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import qs.modules.common
+import qs.modules.common.functions
 import qs.services
 import qs
 import QtQuick
@@ -112,6 +113,67 @@ Singleton {
     }
 
     property bool silent: false
+    property real _lastSoundMs: 0
+    readonly property var availableSounds: [
+        { displayName: "Drip",       value: "Drip.wav" },
+        { displayName: "Moonbeam",   value: "moonbeam.wav" },
+        { displayName: "Pizzicato",  value: "pizzicato.wav" },
+        { displayName: "Pixie Dust", value: "pixiedust.wav" },
+        { displayName: "Tinkerbell", value: "Tinkerbell.wav" },
+        { displayName: "TaDa",       value: "TaDa.wav" },
+        { displayName: "Heaven",     value: "Heaven.wav" },
+        { displayName: "Aldebaran",  value: "Aldebaran.wav" },
+        { displayName: "Altair",     value: "Altair.wav" },
+        { displayName: "Antares",    value: "Antares.wav" },
+        { displayName: "Ariel",      value: "Ariel.wav" },
+        { displayName: "Capella",    value: "Capella.wav" },
+        { displayName: "Ceres",      value: "Ceres.wav" },
+        { displayName: "Deneb",      value: "Deneb.wav" },
+        { displayName: "Doink",      value: "Doink.wav" },
+        { displayName: "Europa",     value: "Europa.wav" },
+        { displayName: "Io",         value: "Io.wav" },
+        { displayName: "Mira",       value: "Mira.wav" },
+        { displayName: "Polaris",    value: "Polaris.wav" },
+        { displayName: "Rhea",       value: "Rhea.wav" },
+        { displayName: "Vega",       value: "vega.wav" },
+        { displayName: "Sirius",     value: "sirius.wav" },
+        { displayName: "Kratos",     value: "kratos1.wav" },
+        { displayName: "Hypnos",     value: "hypnos1.wav" }
+    ]
+
+    function isAppSoundMuted(appName, desktopEntry = "") {
+        const muted = Config.options?.notifications?.sound?.mutedApps ?? [];
+        if (!muted || muted.length === 0) return false;
+        const a = String(appName ?? "").toLowerCase();
+        const d = String(desktopEntry ?? "").toLowerCase();
+        for (let i = 0; i < muted.length; i++) {
+            const m = String(muted[i] ?? "").trim().toLowerCase();
+            if (!m) continue;
+            if ((a && a.includes(m)) || (d && d.includes(m)))
+                return true;
+        }
+        return false;
+    }
+
+    function playNotificationSound(appName = "", desktopEntry = "", force = false) {
+        const cfg = Config.options?.notifications?.sound;
+        if (!force) {
+            if (!(cfg?.enable ?? false) || root.silent) return;
+            if (root.isAppSoundMuted(appName, desktopEntry)) return;
+            const now = Date.now();
+            if (now - root._lastSoundMs < 450) return;
+            root._lastSoundMs = now;
+        }
+        const file = String(cfg?.file ?? "Drip.wav").trim() || "Drip.wav";
+        const base = FileUtils.trimFileProtocol(Quickshell.shellPath("assets/sounds/notifications"));
+        const fullPath = file.startsWith("/") ? file : `${base}/${file}`;
+        const vol = Math.max(0.1, Math.min(1.0, cfg?.volume ?? 0.65));
+        Quickshell.execDetached([
+            "bash", "-c",
+            "if command -v pw-play >/dev/null 2>&1; then pw-play --volume \"$2\" \"$1\"; elif command -v paplay >/dev/null 2>&1; then paplay \"$1\"; fi",
+            "_", fullPath, String(vol)
+        ]);
+    }
     readonly property bool bubbleMode: Config.options.notifications.style === "bubble" && !Config.options.bar.vertical
     readonly property string popupPosition: {
         const value = Config.options.notifications.position;
@@ -234,6 +296,7 @@ Singleton {
                 root.unread++;
             }
             root.notify(newNotifObject);
+            root.playNotificationSound(notification.appName, notification.desktopEntry, false);
             root.scheduleSave();
         }
     }

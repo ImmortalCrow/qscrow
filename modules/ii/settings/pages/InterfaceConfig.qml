@@ -1108,6 +1108,13 @@ ContentPage {
                     onCheckedChanged: { Config.options.lock.showFetchCard = checked }
                 }
                 ConfigSwitch {
+                    buttonIcon: "sports_esports"
+                    enabled: Config.options.lock.showWidgets
+                    text: Translation.tr("Show playable Dino Runner on lock screen")
+                    checked: Config.options.lock.showDinoGame
+                    onCheckedChanged: { Config.options.lock.showDinoGame = checked }
+                }
+                ConfigSwitch {
                     buttonIcon: "tools_installation_kit"
                     text: Translation.tr("Show Toolbars")
                     checked: Config.options.lock.showToolbars
@@ -1875,6 +1882,90 @@ ContentPage {
                             GlobalStates.settingsOpen = false;
                             GlobalStates.openWindowInfo("");
                         }
+                    }
+                }
+            }
+            ContentSubsection {
+                title: Translation.tr("Desktop Icons & Solar Theme")
+
+                GroupedList {
+                    ConfigSwitch {
+                        buttonIcon: "folder"
+                        text: Translation.tr("Show ~/Desktop icons on wallpaper")
+                        checked: Config.options.background.desktopIcons.enable
+                        onCheckedChanged: { Config.options.background.desktopIcons.enable = checked }
+                    }
+                    ConfigSpinBox {
+                        icon: "photo_size_select_large"
+                        text: Translation.tr("Desktop icon size (px)")
+                        value: Config.options.background.desktopIcons.iconSize
+                        from: 36; to: 84; stepSize: 4
+                        onValueChanged: { Config.options.background.desktopIcons.iconSize = value }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "brightness_auto"
+                        text: Translation.tr("Auto Light/Dark theme switcher")
+                        checked: Config.options.appearance.solarTheme.enable
+                        onCheckedChanged: { Config.options.appearance.solarTheme.enable = checked }
+                    }
+                    ConfigComboBox {
+                        Layout.fillWidth: true
+                        buttonIcon: "wb_twilight"
+                        text: Translation.tr("Theme schedule mode")
+                        fieldWidth: 160
+                        model: [
+                            { displayName: Translation.tr("Sunrise / Sunset"), icon: "wb_twilight", value: "solar" },
+                            { displayName: Translation.tr("Fixed times"), icon: "schedule", value: "fixed" }
+                        ]
+                        currentValue: Config.options.appearance.solarTheme.mode
+                        onSelected: newValue => { Config.options.appearance.solarTheme.mode = newValue }
+                    }
+                    ConfigTextArea {
+                        buttonIcon: "light_mode"
+                        text: Translation.tr("Light mode time")
+                        description: Translation.tr("Used in Fixed times mode (HH:MM)")
+                        placeholderText: "07:00"
+                        fieldWidth: 110
+                        colBackground: Appearance.colors.colLayer2
+                        value: Config.options.appearance.solarTheme.lightTime
+                        onValueChanged: { Config.options.appearance.solarTheme.lightTime = value.trim() }
+                    }
+                    ConfigTextArea {
+                        buttonIcon: "dark_mode"
+                        text: Translation.tr("Dark mode time")
+                        description: Translation.tr("Used in Fixed times mode (HH:MM)")
+                        placeholderText: "19:00"
+                        fieldWidth: 110
+                        colBackground: Appearance.colors.colLayer2
+                        value: Config.options.appearance.solarTheme.darkTime
+                        onValueChanged: { Config.options.appearance.solarTheme.darkTime = value.trim() }
+                    }
+                }
+            }
+
+            ContentSubsection {
+                title: Translation.tr("Bar GitHub Activity & Greeter")
+
+                GroupedList {
+                    ConfigTextArea {
+                        buttonIcon: "code"
+                        text: Translation.tr("GitHub username")
+                        description: Translation.tr("Add 'GitHub Activity' in Bar Layout")
+                        placeholderText: "ImmortalCrow"
+                        fieldWidth: 180
+                        colBackground: Appearance.colors.colLayer2
+                        value: Config.options.bar.github.username
+                        onValueChanged: { Config.options.bar.github.username = value.trim() }
+                    }
+                    ConfigTextArea {
+                        buttonIcon: "waving_hand"
+                        text: Translation.tr("Custom Greeter text")
+                        description: Translation.tr("Blank = Good Morning/Evening, {user}")
+                        placeholderText: "Hello, {user}"
+                        fieldWidth: 180
+                        colBackground: Appearance.colors.colLayer2
+                        value: Config.options.bar.greeter.customText
+                        onValueChanged: { Config.options.bar.greeter.customText = value.trim() }
                     }
                 }
             }

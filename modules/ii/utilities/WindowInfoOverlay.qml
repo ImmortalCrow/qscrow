@@ -307,7 +307,7 @@ Scope {
                                 label: win.info?.floating ? Translation.tr("Tile") : Translation.tr("Float")
                                 enabled: win.addr.length > 0
                                 onClicked: {
-                                    Quickshell.execDetached(["hyprctl", "dispatch", "togglefloating", `address:${win.addr}`]);
+                                    Hyprland.dispatch(`hl.dsp.window.float({ window = "address:${win.addr}" })`);
                                     Qt.callLater(HyprlandData.updateWindowList);
                                 }
                             }
@@ -316,7 +316,7 @@ Scope {
                                 label: win.info?.pinned ? Translation.tr("Unpin") : Translation.tr("Pin")
                                 enabled: win.addr.length > 0
                                 onClicked: {
-                                    Quickshell.execDetached(["hyprctl", "dispatch", "pin", `address:${win.addr}`]);
+                                    Hyprland.dispatch(`hl.dsp.pin({ window = "address:${win.addr}" })`);
                                     Qt.callLater(HyprlandData.updateWindowList);
                                 }
                             }
@@ -335,7 +335,7 @@ Scope {
                                 destructive: true
                                 enabled: win.addr.length > 0
                                 onClicked: {
-                                    Quickshell.execDetached(["hyprctl", "dispatch", "closewindow", `address:${win.addr}`]);
+                                    WM.closeWindow(win.addr);
                                     GlobalStates.windowInfoOpen = false;
                                 }
                             }

@@ -85,6 +85,11 @@ Singleton {
                 property bool enable: false
             }
 
+            property JsonObject dino: JsonObject {
+                property int highScore: 0
+                property string skin: "dino"
+            }
+
             property JsonObject sidebar: JsonObject {
                 property JsonObject policies: JsonObject {
                     property int tab: 0

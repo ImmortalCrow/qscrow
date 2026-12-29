@@ -365,6 +365,12 @@ Singleton {
                 property bool extraBackgroundTint: true
                 property int fakeScreenRounding: 2 // 0: None | 1: Always | 2: When not fullscreen
                 property list<string> matugenDisabled: []
+                property JsonObject solarTheme: JsonObject {
+                    property bool enable: false
+                    property string mode: "solar" // "solar" | "fixed"
+                    property string lightTime: "07:00"
+                    property string darkTime: "19:00"
+                }
                 property JsonObject icons: JsonObject {
                     property string theme: "Tela"
                     property bool followScheme: true
@@ -661,6 +667,14 @@ Singleton {
                         property real z: 0
                     }
 
+                    property JsonObject github: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 120
+                        property real y: 120
+                        property real z: 0
+                    }
+
                     property JsonObject visualizer: JsonObject {
                         property bool enable: false
                         property string placementStrategy: "free"
@@ -842,6 +856,11 @@ Singleton {
                     property bool enableSidebar: true
                     property real widgetsFactor: 1.2
                 }
+                property JsonObject desktopIcons: JsonObject {
+                    property bool enable: false
+                    property int iconSize: 48
+                    property bool showHidden: false
+                }
             }
 
             property JsonObject bar: JsonObject {
@@ -899,6 +918,12 @@ Singleton {
                     property bool showChangePercent: true
                     property bool scrollToSwitch: true
                     property bool compactSymbols: true
+                }
+                property JsonObject github: JsonObject {
+                    property string username: ""
+                }
+                property JsonObject greeter: JsonObject {
+                    property string customText: ""
                 }
 
                 property JsonObject newsTicker: JsonObject {
@@ -1113,6 +1138,7 @@ Singleton {
                 property bool launchOnStartup: false
                 property bool showWidgets: false
                 property bool showFetchCard: true
+                property bool showDinoGame: false
                 property list<string> hiddenWidgets: ["screentime"]
                 property bool showMedia: true
                 property bool showToolbars: true
@@ -1186,6 +1212,22 @@ Singleton {
                 property int timeout: 7000
                 property string position: "top_right"
                 property string style: "standard" // "standard" | "bubble"
+                property JsonObject sound: JsonObject {
+                    property bool enable: false
+                    property string file: "Drip.wav"
+                    property real volume: 0.65
+                    property list<string> mutedApps: []
+                }
+            }
+
+            property JsonObject gameMode: JsonObject {
+                property bool autoEnable: false
+                property list<string> targetApps: ["steam_app_", "gamescope", "lutris", "minecraft"]
+            }
+
+            property JsonObject bluetooth: JsonObject {
+                property bool autoReconnect: true
+                property list<string> autoReconnectDevices: []
             }
 
             property JsonObject osd: JsonObject {
@@ -1603,6 +1645,7 @@ Singleton {
                 property bool useSystemFileDialog: false
                 property bool showBlurBackground: false
                 property bool showHomePath: true
+                property string viewMode: "grid" // "grid" | "hex" | "slice"
                 property string userPath: "" // This can be set to any path and it will show up as a quick access in the wallpaper selector"
                 property string liveWallpapersPath: ""
                 property bool showSearchbar: true

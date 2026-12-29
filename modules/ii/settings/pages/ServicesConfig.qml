@@ -809,6 +809,93 @@ ContentPage {
                     )
                 }
             }
+
+            ContentSubsection {
+                title: Translation.tr("Notification Sounds & Muted Apps")
+
+                GroupedList {
+                    ConfigSwitch {
+                        buttonIcon: "volume_up"
+                        text: Translation.tr("Play chime on incoming notifications")
+                        checked: Config.options.notifications.sound.enable
+                        onCheckedChanged: { Config.options.notifications.sound.enable = checked }
+                    }
+                    ConfigComboBox {
+                        Layout.fillWidth: true
+                        buttonIcon: "music_note"
+                        text: Translation.tr("Notification chime")
+                        fieldWidth: 160
+                        model: Notifications.availableSounds
+                        currentValue: Config.options.notifications.sound.file
+                        onSelected: newValue => {
+                            Config.options.notifications.sound.file = newValue;
+                            Notifications.playNotificationSound("", "", true);
+                        }
+                    }
+                    ConfigSpinBox {
+                        icon: "volume_down"
+                        text: Translation.tr("Chime volume (%)")
+                        value: Math.round((Config.options.notifications.sound.volume ?? 0.65) * 100)
+                        from: 10; to: 100; stepSize: 5
+                        onValueChanged: { Config.options.notifications.sound.volume = value / 100.0 }
+                    }
+                    ConfigTextArea {
+                        buttonIcon: "notifications_off"
+                        text: Translation.tr("Muted apps")
+                        description: Translation.tr("Comma-separated app names (e.g. discord, spotify)")
+                        placeholderText: "discord, spotify"
+                        fieldWidth: 200
+                        colBackground: Appearance.colors.colLayer2
+                        value: (Config.options.notifications.sound.mutedApps ?? []).join(", ")
+                        onValueChanged: {
+                            Config.options.notifications.sound.mutedApps = value
+                                .split(",")
+                                .map(s => s.trim())
+                                .filter(s => s.length > 0);
+                        }
+                    }
+                }
+
+                RippleButtonWithIcon {
+                    materialIcon: "play_arrow"
+                    mainText: Translation.tr("Preview Chime")
+                    onClicked: Notifications.playNotificationSound("", "", true)
+                }
+            }
+
+            ContentSubsection {
+                title: Translation.tr("Auto Game Mode & Bluetooth Reconnect")
+
+                GroupedList {
+                    ConfigSwitch {
+                        buttonIcon: "sports_esports"
+                        text: Translation.tr("Auto-enable Game Mode for target apps")
+                        checked: Config.options.gameMode.autoEnable
+                        onCheckedChanged: { Config.options.gameMode.autoEnable = checked }
+                    }
+                    ConfigTextArea {
+                        buttonIcon: "videogame_asset"
+                        text: Translation.tr("Target app classes")
+                        description: Translation.tr("Comma-separated Hyprland class substrings")
+                        placeholderText: "steam_app_, gamescope, lutris"
+                        fieldWidth: 200
+                        colBackground: Appearance.colors.colLayer2
+                        value: (Config.options.gameMode.targetApps ?? []).join(", ")
+                        onValueChanged: {
+                            Config.options.gameMode.targetApps = value
+                                .split(",")
+                                .map(s => s.trim())
+                                .filter(s => s.length > 0);
+                        }
+                    }
+                    ConfigSwitch {
+                        buttonIcon: "bluetooth_connected"
+                        text: Translation.tr("Auto-reconnect pinned Bluetooth devices on startup")
+                        checked: Config.options.bluetooth.autoReconnect
+                        onCheckedChanged: { Config.options.bluetooth.autoReconnect = checked }
+                    }
+                }
+            }
         }
     }
 }
