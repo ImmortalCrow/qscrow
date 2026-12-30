@@ -872,7 +872,7 @@ QtObject {
                 { type: "spin", key: "hyprland:Repeat delay (ms)", title: Translation.tr("Repeat delay (ms)"), icon: "timer" },
                 { type: "spin", key: "hyprland:Repeat rate", title: Translation.tr("Repeat rate"), icon: "speed" },
                 { type: "text", key: "hyprland:opt:input:kb_variant", title: Translation.tr("Keyboard variant"), icon: "keyboard_alt", w: 2 },
-                { type: "text", key: "hyprland:opt:input:kb_options", title: Translation.tr("Keyboard options"), icon: "keyboard_command_key", w: 2 }
+                { type: "text", key: "hyprland:opt:input:kb_options", title: Translation.tr("Keyboard options"), icon: "keyboard_command_key", w: 2, placeholder: "grp:alt_shift_toggle", helpText: Translation.tr("Comma-separated XKB options. Examples:\n• grp:alt_shift_toggle — Alt + Shift (switch language)\n• grp:win_space_toggle — Super + Space\n• grp:ctrl_shift_toggle — Ctrl + Shift\n• grp:caps_toggle — Caps Lock\n• caps:escape — Caps Lock acts as Esc") }
             ]
         },
         {

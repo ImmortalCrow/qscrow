@@ -508,7 +508,8 @@ ContentPage {
                         Layout.fillWidth: true
                         buttonIcon: "keyboard_command_key"
                         text: Translation.tr("Keyboard options")
-                        placeholderText: Translation.tr("e.g., caps:escape, grp:alt_shift_toggle")
+                        placeholderText: Translation.tr("e.g., grp:alt_shift_toggle, caps:escape")
+                        helpText: Translation.tr("Comma-separated XKB options. Examples:\n• grp:alt_shift_toggle — Alt + Shift (switch language)\n• grp:win_space_toggle — Super + Space\n• grp:ctrl_shift_toggle — Ctrl + Shift\n• grp:caps_toggle — Caps Lock\n• caps:escape — Caps Lock acts as Esc")
                     }
                     ConfigSelectionArray {
                         text: Translation.tr("Follow mouse")

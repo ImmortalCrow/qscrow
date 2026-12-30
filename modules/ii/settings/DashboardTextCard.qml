@@ -13,6 +13,7 @@ DashboardCard {
     property var tileShape: MaterialShape.Shape.Slanted
     property var override: null
     property string placeholder: ""
+    property string helpText: ""
 
     readonly property var control: override ?? SettingsQuickControls.controls[controlKey] ?? null
     readonly property string current: control ? String(control.get() ?? "") : ""
@@ -60,6 +61,32 @@ DashboardCard {
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
+            }
+
+            Item {
+                visible: root.helpText.length > 0
+                implicitWidth: 22
+                implicitHeight: 22
+
+                MaterialSymbol {
+                    anchors.centerIn: parent
+                    text: "help"
+                    iconSize: 18
+                    color: Appearance.colors.colOnSecondaryContainer
+                    opacity: helpHover.containsMouse ? 1.0 : 0.65
+                }
+
+                MouseArea {
+                    id: helpHover
+                    anchors.fill: parent
+                    anchors.margins: -6
+                    hoverEnabled: true
+                    cursorShape: Qt.WhatsThisCursor
+                    StyledToolTip {
+                        extraVisibleCondition: helpHover.containsMouse
+                        text: root.helpText
+                    }
+                }
             }
 
             MaterialSymbol {

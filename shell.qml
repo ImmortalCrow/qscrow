@@ -93,6 +93,7 @@ ShellRoot {
         void SuikinAudio.enabled
         void EqualizerAutoService.autoEnabled
         void ShowDesktopService.hasStashed
+        void KeyboardLayouts.currentLayoutCode
     }
     
     PanelFamilyLoader {

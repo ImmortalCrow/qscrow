@@ -2,6 +2,7 @@ pragma Singleton
 
 import qs.modules.common
 import qs.modules.common.functions
+import qs.services
 import Quickshell
 import Quickshell.Io
 
@@ -28,6 +29,28 @@ Singleton {
     function handleFirstRun() {
         Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, root.defaultWallpaperPath])
         Quickshell.execDetached(["bash", "-c", `qs -p '${root.welcomeQmlPath}'`])
+        // For brand-new installations only (never runs on updates): if no Hyprland
+        // kb_options are configured yet, default to Alt+Shift layout switching.
+        if (WM.compositor === "hyprland") {
+            kbOptionsInitProc.running = true
+        }
+    }
+
+    Process {
+        id: kbOptionsInitProc
+        running: false
+        command: ["hyprctl", "getoption", "input:kb_options", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const parsed = JSON.parse(this.text)
+                    const current = String(parsed?.str ?? "").trim()
+                    if (current.length === 0) {
+                        HyprlandConfig.set("input:kb_options", "grp:alt_shift_toggle")
+                    }
+                } catch (_) {}
+            }
+        }
     }
 
     FileView {

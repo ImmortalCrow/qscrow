@@ -12,7 +12,16 @@ Singleton {
         const configured = (Config.options?.apps?.terminal ?? "").trim()
         const term = configured.length > 0 ? configured : "kitty"
         const isKitty = /(?:^|\/|\s)kitty(?:\s|$)/.test(term)
-        const termCmd = (isKitty && !/--hold\b/.test(term)) ? `${term} --hold` : term
+        const needsDashE = /(?:^|\/|\s)(alacritty|konsole|xterm|uxterm|xfce4-terminal)(?:\s|$)/.test(term)
+        const isWezterm = /(?:^|\/|\s)wezterm(?:\s|$)/.test(term)
+        let termCmd = term
+        if (isKitty && !/--hold\b/.test(term)) {
+            termCmd = `${term} --hold`
+        } else if (isWezterm && !/\bstart\b/.test(term)) {
+            termCmd = `${term} start --`
+        } else if (needsDashE && !/\s-e(\s|$)/.test(term)) {
+            termCmd = `${term} -e`
+        }
         Quickshell.execDetached(["bash", "-c", `exec ${termCmd} "$@"`, "dots-updater"].concat(commandArgs))
     }
 
@@ -41,6 +50,12 @@ Singleton {
             BACKUP_DIR="\$DIR/qscrow-backups"
             TIMESTAMP="\$(date +%Y%m%d-%H%M%S)"
             BACKUP_PATH="\$BACKUP_DIR/qscrow-\$TIMESTAMP"
+            TMP_DIR=""
+
+            cleanup() {
+                [ -n "\$TMP_DIR" ] && [ -d "\$TMP_DIR" ] && rm -rf -- "\$TMP_DIR"
+            }
+            trap cleanup EXIT
 
             if [ -L "\$TARGET" ]; then
                 echo "Refusing to update: \$TARGET is a symlink (\$(readlink -f "\$TARGET" 2>/dev/null || echo symlink))." >&2
@@ -59,7 +74,9 @@ Singleton {
             echo "Target : \$TARGET"
             echo "Backup : \$BACKUP_PATH (preserved after update)"
             echo ""
-            echo "Note: If you manage qscrow from a separate local git checkout using"
+            echo "Note: Your settings (~/.config/illogical-impulse/config.json) and"
+            echo "Hyprland overrides (~/.config/hypr/) are preserved."
+            echo "If you manage qscrow from a separate local git checkout using"
             echo "scripts/sync-quickshell.sh, prefer pulling in that repo and re-syncing."
             echo ""
 
@@ -72,9 +89,9 @@ Singleton {
                     ;;
             esac
 
-            TMP_DIR="\$(mktemp -d "\${TMPDIR:-/tmp}/qscrow-update.XXXXXX")"
-            cleanup() { rm -rf -- "\$TMP_DIR"; }
-            trap cleanup EXIT
+            mkdir -p -- "\$DIR" "\$BACKUP_DIR"
+            # Keep temp staging inside $DIR so mv into $TARGET is atomic on the same filesystem.
+            TMP_DIR="\$(mktemp -d "\$DIR/.qscrow-update.XXXXXX")"
 
             echo "Cloning \$REPO_URL (\$BRANCH)..."
             git clone --depth 1 --branch "\$BRANCH" --single-branch "\$REPO_URL" "\$TMP_DIR/qscrow"
@@ -85,7 +102,11 @@ Singleton {
             fi
             rm -rf -- "\$TMP_DIR/qscrow/.git"
 
-            mkdir -p -- "\$DIR" "\$BACKUP_DIR"
+            HAD_RUST_CORE=0
+            if [ -x "\$TARGET/scripts/bin/qscrow-core" ]; then
+                HAD_RUST_CORE=1
+            fi
+
             if [ -d "\$TARGET" ]; then
                 mv -- "\$TARGET" "\$BACKUP_PATH"
             fi
@@ -96,10 +117,28 @@ Singleton {
                 exit 1
             fi
 
+            # Preserve/rebuild optional Rust accelerator if the user had it built.
+            if [ "\$HAD_RUST_CORE" -eq 1 ]; then
+                if command -v cargo >/dev/null 2>&1 && [ -x "\$TARGET/scripts/build-rust.sh" ]; then
+                    echo "Rebuilding optional Rust accelerator (qscrow-core)..."
+                    if ! "\$TARGET/scripts/build-rust.sh"; then
+                        echo "Warning: Rust rebuild failed; keeping previous binary." >&2
+                        mkdir -p -- "\$TARGET/scripts/bin"
+                        cp -f -- "\$BACKUP_PATH/scripts/bin/qscrow-core" "\$TARGET/scripts/bin/qscrow-core" 2>/dev/null || true
+                    fi
+                elif [ -x "\$BACKUP_PATH/scripts/bin/qscrow-core" ]; then
+                    mkdir -p -- "\$TARGET/scripts/bin"
+                    cp -f -- "\$BACKUP_PATH/scripts/bin/qscrow-core" "\$TARGET/scripts/bin/qscrow-core" 2>/dev/null || true
+                fi
+            fi
+
             echo "Reloading qs -c qscrow..."
             qs kill -c qscrow 2>/dev/null || true
-            sleep 0.5
-            qs -d -c qscrow >/dev/null 2>&1 < /dev/null
+            sleep 1.5
+            # If quickshell-watchdog.sh is running it will auto-restart qs; otherwise start it directly.
+            if ! qs list --all 2>/dev/null | grep -q "/quickshell/qscrow/shell.qml"; then
+                qs -d -c qscrow >/dev/null 2>&1 < /dev/null
+            fi
 
             echo ""
             echo "Update complete."

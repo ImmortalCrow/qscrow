@@ -838,6 +838,7 @@ Item {
                             DashboardTextCard {
                                 anchors.fill: parent
                                 placeholder: slot.modelData.placeholder ?? ""
+                                helpText: slot.modelData.helpText ?? ""
                                 controlKey: slot.modelData.key
                                 override: catalog.controlFor(slot.modelData.key)
                                 title: slot.modelData.title

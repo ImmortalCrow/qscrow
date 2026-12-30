@@ -9,6 +9,7 @@ RowLayout {
 
     property string text: ""
     property string description: ""
+    property string helpText: ""
     property string buttonIcon: ""
     property alias placeholderText: textArea.placeholderText
     property alias value: textArea.text
@@ -48,11 +49,42 @@ RowLayout {
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 0
-        StyledText {
+        RowLayout {
             Layout.fillWidth: true
-            text: root.text
-            color: root.colLabel
-            opacity: root.enabled ? 1 : 0.4
+            spacing: 6
+            StyledText {
+                text: root.text
+                color: root.colLabel
+                opacity: root.enabled ? 1 : 0.4
+                elide: Text.ElideRight
+            }
+            Item {
+                visible: root.helpText.length > 0
+                implicitWidth: 18
+                implicitHeight: 18
+                Layout.alignment: Qt.AlignVCenter
+
+                MaterialSymbol {
+                    anchors.centerIn: parent
+                    text: "help"
+                    iconSize: 16
+                    color: Appearance.colors.colSubtext
+                    opacity: cfgHelpHover.containsMouse ? 1.0 : 0.75
+                }
+
+                MouseArea {
+                    id: cfgHelpHover
+                    anchors.fill: parent
+                    anchors.margins: -5
+                    hoverEnabled: true
+                    cursorShape: Qt.WhatsThisCursor
+                    StyledToolTip {
+                        extraVisibleCondition: cfgHelpHover.containsMouse
+                        text: root.helpText
+                    }
+                }
+            }
+            Item { Layout.fillWidth: true }
         }
         StyledText {
             Layout.fillWidth: true

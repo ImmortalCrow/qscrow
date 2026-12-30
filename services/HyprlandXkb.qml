@@ -111,10 +111,11 @@ Singleton {
                 const dataString = event.data;
                 const commaIdx = dataString.indexOf(",");
                 if (commaIdx < 0) return;
-                const deviceName = dataString.substring(0, commaIdx);
-                // Ignore virtual/auxiliary keyboard events (e.g. ydotool/wtype) so they never
-                // overwrite the real physical keyboard's displayed layout.
-                if (root.mainKeyboardName.length > 0 && deviceName !== root.mainKeyboardName)
+                const deviceName = dataString.substring(0, commaIdx).trim();
+                const devLower = deviceName.toLowerCase();
+                // Ignore virtual/synthetic keyboards (e.g. ydotool/wtype), while accepting
+                // layout changes from any real physical keyboard (built-in or external USB/BT).
+                if (!devLower || devLower.includes("ydotool") || devLower.includes("wtype") || devLower.includes("dotool") || devLower.includes("virtual") || devLower.includes("fcitx"))
                     return;
                 root.currentLayoutName = dataString.substring(commaIdx + 1);
 
