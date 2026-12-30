@@ -13,19 +13,49 @@ LazyLoader {
     id: root
     property Item hoverTarget
     property bool suppressed: false
+    property bool keepOpenOnHover: false
     default property Item contentItem
     property real popupBackgroundMargin: 0
+    readonly property bool targetHovered: Boolean(
+        root.hoverTarget
+        && root.hoverTarget.containsMouse
+        && (!Config.options.bar.tooltips.clickToShow || ((root.hoverTarget.pressedButtons ?? Qt.LeftButton) & Qt.LeftButton))
+    )
+    readonly property bool popupHovered: root.keepOpenOnHover && Boolean(root.item?.popupHovered)
+    readonly property bool rawHovered: root.targetHovered || root.popupHovered
+    property bool latchedHover: false
+
+    onRawHoveredChanged: {
+        if (!root.keepOpenOnHover) return
+        if (root.rawHovered) {
+            root.hoverGraceTimer.stop()
+            root.latchedHover = true
+        } else {
+            root.hoverGraceTimer.restart()
+        }
+    }
+
+    property Timer hoverGraceTimer: Timer {
+        interval: 220
+        repeat: false
+        onTriggered: {
+            if (!root.rawHovered) root.latchedHover = false
+        }
+    }
+
     readonly property bool shouldShow: Boolean(
         root.hoverTarget
         && !root.suppressed
-        && root.hoverTarget.containsMouse
+        && (root.keepOpenOnHover ? root.latchedHover : root.targetHovered)
         && Config.options.bar.tooltips.enable
         && !GlobalStates.barStyleEditorOpen
-        && (!Config.options.bar.tooltips.clickToShow || ((root.hoverTarget.pressedButtons ?? Qt.LeftButton) & Qt.LeftButton))
     )
     property bool closing: false
     active: root.shouldShow || root.closing
-    onShouldShowChanged: if (!root.shouldShow && root.item) root.closing = true
+    onShouldShowChanged: {
+        if (root.shouldShow) root.closing = false
+        else if (root.item) root.closing = true
+    }
 
     readonly property bool barVertical: Config.options.bar.vertical
     readonly property string barEdge: {
@@ -86,6 +116,7 @@ LazyLoader {
 
         // Bring contentItem reference into this scope
         property Item innerContent: root.contentItem
+        readonly property bool popupHovered: popupHoverHandler.hovered
 
         color: "transparent"
         anchors.left: root.barEdge !== "right"
@@ -307,6 +338,9 @@ LazyLoader {
 
         Item {
             id: body
+            HoverHandler {
+                id: popupHoverHandler
+            }
             anchors {
                 fill: parent
                 leftMargin: Appearance.sizes.elevationMargin + root.popupBackgroundMargin * (!popupWindow.anchors.left) + (root.barEdge === "right" ? root.bounceRoom : 0)
