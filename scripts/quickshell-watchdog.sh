@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Supervised auto-recovery watchdog for Quickshell (qscrow).
 # - Runs `qs -c <config>` in foreground under a single-instance flock.
+# - Waits briefly on cold boot for the Wayland display socket to appear.
 # - Logs crashes with exit code, uptime, and recent Quickshell log lines to
 #   ~/.cache/quickshell/qscrow-watchdog.log (auto-rotated at ~512 KB).
-# - Loop-guard: if >5 crashes occur within 60 seconds, cools down for 30s and
+# - Loop-guard: if >=5 crashes occur within 60 seconds, cools down for 30s and
 #   notifies the user instead of thrashing CPU/RAM.
 # - Exits cleanly on SIGTERM/SIGINT (e.g. session logout).
 set -uo pipefail
@@ -36,6 +37,66 @@ log_msg() {
     printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG_FILE"
 }
 
+# Check whether an actual Quickshell shell instance (not `qs ipc`, `qs log`,
+# `wl-paste ... qs -c ...`, etc.) is currently alive for $QS_CONFIG.
+is_qs_running() {
+    local pid cmdline arg prev=""
+    local -a args=()
+    for pid in $(pgrep -x "quickshell|qs" 2>/dev/null); do
+        [[ "$pid" == "$$" ]] && continue
+        [[ -r "/proc/$pid/cmdline" ]] || continue
+        mapfile -d '' -t args < "/proc/$pid/cmdline" 2>/dev/null || continue
+        (( ${#args[@]} == 0 )) && continue
+
+        local matched_cfg=0 is_subcmd=0
+        prev=""
+        for arg in "${args[@]:1}"; do
+            case "$arg" in
+                ipc|log|kill|list|msg|pid)
+                    is_subcmd=1
+                    break
+                    ;;
+            esac
+            if [[ "$prev" == "-c" || "$prev" == "--config" ]]; then
+                if [[ "$arg" == "$QS_CONFIG" ]]; then
+                    matched_cfg=1
+                fi
+            elif [[ "$arg" == "--config=$QS_CONFIG" || "$arg" == "-c$QS_CONFIG" ]]; then
+                matched_cfg=1
+            fi
+            prev="$arg"
+        done
+
+        if (( matched_cfg == 1 && is_subcmd == 0 )); then
+            return 0
+        fi
+    done
+    return 1
+}
+
+wait_for_wayland() {
+    local runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    local tries=0
+    while (( tries < 50 )); do
+        if [[ -n "${WAYLAND_DISPLAY:-}" && -S "$runtime_dir/$WAYLAND_DISPLAY" ]]; then
+            return 0
+        fi
+        # Fallback: detect first wayland-* socket if WAYLAND_DISPLAY wasn't exported yet
+        if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
+            local sock
+            for sock in "$runtime_dir"/wayland-[0-9]*; do
+                if [[ -S "$sock" && "$sock" != *.lock ]]; then
+                    export WAYLAND_DISPLAY="${sock##*/}"
+                    return 0
+                fi
+            done
+        fi
+        sleep 0.1
+        ((tries++))
+    done
+    return 0
+}
+
 CHILD_PID=""
 STOPPING=0
 cleanup() {
@@ -50,11 +111,12 @@ cleanup() {
 trap cleanup SIGTERM SIGINT SIGHUP
 
 CRASH_TIMESTAMPS=()
-log_msg "Watchdog started for config=$QS_CONFIG (pid=$$)"
+log_msg "Watchdog started for config=$QS_CONFIG (pid=$$, WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-unset})"
+wait_for_wayland
 
 while [[ "$STOPPING" -eq 0 ]]; do
     # Avoid spawning a duplicate if another qs instance is already alive
-    if pgrep -f "quickshell.*-c ${QS_CONFIG}" >/dev/null 2>&1 || pgrep -f "qs.*-c ${QS_CONFIG}" >/dev/null 2>&1; then
+    if is_qs_running; then
         sleep 2
         continue
     fi
@@ -68,6 +130,12 @@ while [[ "$STOPPING" -eq 0 ]]; do
     CHILD_PID=""
 
     [[ "$STOPPING" -eq 1 ]] && break
+
+    # Stop supervising if the Wayland compositor itself exited (logout/shutdown)
+    if [[ -n "${WAYLAND_DISPLAY:-}" && ! -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/$WAYLAND_DISPLAY" ]]; then
+        log_msg "Wayland display socket gone ($WAYLAND_DISPLAY); exiting watchdog."
+        break
+    fi
 
     NOW_TS=$(date +%s)
     UPTIME=$((NOW_TS - START_TS))

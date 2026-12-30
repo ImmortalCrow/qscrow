@@ -204,6 +204,12 @@ def make_marker(key):
 
 
 def write_atomic(path, content):
+    try:
+        with open(path, "r") as existing:
+            if existing.read() == content:
+                return False
+    except FileNotFoundError:
+        pass
     dir_name = os.path.dirname(os.path.abspath(path))
     os.makedirs(dir_name, exist_ok=True)
     tmp_path = None
@@ -214,6 +220,7 @@ def write_atomic(path, content):
         if os.path.exists(path):
             os.chmod(tmp_path, os.stat(path).st_mode)
         os.replace(tmp_path, path)
+        return True
     except Exception as e:
         if tmp_path and os.path.exists(tmp_path):
             os.remove(tmp_path)
