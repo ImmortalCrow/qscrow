@@ -18,8 +18,8 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 [English](README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
 <sub>
-  <a href="#-showcase">Showcase</a> ·
-  <a href="#-whats-new-in-qscrow-vs-pctradeend4-pc">21 Extra Features</a> ·
+  <a href="#-screenshots">Screenshots</a> ·
+  <a href="#-whats-new-in-qscrow-vs-pctradeend4-pc">40+ Extra Features</a> ·
   <a href="#%EF%B8%8F-shortcuts-at-a-glance">Shortcuts</a> ·
   <a href="#-dependencies-beyond-end-4dots-hyprland">Dependencies</a> ·
   <a href="#-installation">Install</a> ·
@@ -31,25 +31,36 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 
 ---
 
-## 🎬 Showcase
+## 🐈‍⬛ Wait… Why Does `qscrow` Exist?
+
+I always wanted to try out **every** cool Hyprland dotfile and Quickshell fork out there — one had an awesome Stage Manager, another had live GPU shaders, another had die-cut screen stickers, another had a slick Performance HUD… you get the idea.
+
+The problem? Switching between dotfiles every week is **massively time-consuming** (and usually ends with broken configs at 3 AM).
+
+So I had a completely reasonable idea:  
+**Why not take the best features from tons of forks and dotfiles and merge them all into ONE place** — engineered cleanly so they **don't break**, **don't eat your RAM/CPU**, and give you **tons of GUI toggles, menus, and live controls** so you can customize your entire desktop with clicks instead of hunting through code?
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=o0Vsh7eVchs">
-    <img src="https://github.com/user-attachments/assets/0c4345d7-42b5-47f2-b1af-e6f22ef7938a" alt="Material 3 Expressive x Linux" width="85%" style="border-radius: 12px; box-shadow: 0px 10px 30px rgba(0,0,0,0.5);" />
-  </a>
+  <img src="screenshots/our_code.jpg" alt="I don't steal ur code, I share our code" width="320" style="border-radius: 14px;" />
+  <br />
+  <sub><em>Open source is about sharing, comrade — every upstream author & repo is credited with love in <a href="#-credits">Credits</a> below 🫡</em></sub>
 </p>
+
+---
 
 ## 📸 Screenshots
 
 <div align="center">
 
-| 🎵 Lyrics | 🖼️ Online Wallpapers |
+| ☀️ Light Theme, Greeter Quotes & Visualizer | 🌑 Dark Theme, Stage Manager & Live Stocks |
 |:---:|:---:|
-| ![Screenshot 1](screenshots/1.png) | ![Screenshot 2](screenshots/2.png) |
-| 🪟 Desktop Widgets | 🔧 Hyprland Configs |
-| ![Screenshot 5](screenshots/5.png) | ![Screenshot 6](screenshots/6.png) |
-| ⚙️ Configurable Bar | ✨ And More |
-| ![Screenshot 3](screenshots/3.png) | ![Screenshot 4](screenshots/4.png) |
+| ![Light Theme & Greeter](screenshots/1.png) | ![Dark Theme & Stage Manager](screenshots/2.png) |
+| ✂️ Interactive Peel Mode (`Super + Alt + P`) | 📊 Overlay Hub (`Super + G`): Multi-GPU HUD, MPV & Captions |
+| ![Peel Mode](screenshots/7.png) | ![Overlay Hub](screenshots/8.png) |
+| 🖼️ Wallpaper Selector (Slice View & Live Walls) | 📅 Cheatsheet (`Super + /`): Timetable, Keybinds & Pokémon |
+| ![Wallpaper Selector](screenshots/6.png) | ![Cheatsheet Overlay](screenshots/5.png) |
+| 🎛️ Desktop Menu, Lyrics, Sticker & Widgets | 🧭 Left Sidebar Hub & Modular Quick Toggles |
+| ![Desktop Menu & Widgets](screenshots/9.png) | <img src="screenshots/3.png" width="46%" alt="Left Sidebar Hub" /> <img src="screenshots/4.png" width="49%" alt="Right Sidebar Quick Toggles" /> |
 
 </div>
 
