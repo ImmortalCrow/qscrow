@@ -108,10 +108,13 @@ Item {
                 Image {
                     anchors.fill: parent
                     visible: !sliceItem.fileIsDir
-                    source: sliceItem.fileIsDir ? "" : Wallpapers.displayPathFor(sliceItem.filePath)
+                    source: {
+                        void Wallpapers.videoThumbsRevision;
+                        return sliceItem.fileIsDir ? "" : Wallpapers.displayPathFor(sliceItem.filePath);
+                    }
                     fillMode: Image.PreserveAspectCrop
-                    sourceSize.width: 420
-                    sourceSize.height: 480
+                    sourceSize.width: 540
+                    sourceSize.height: 760
                     asynchronous: true
                     cache: false
                 }

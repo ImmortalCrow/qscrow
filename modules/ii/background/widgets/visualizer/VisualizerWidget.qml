@@ -25,7 +25,7 @@ AbstractBackgroundWidget {
     readonly property string style: configEntry.style ?? "bars"
     readonly property bool isBlurred: style === "blurred"
     readonly property bool isUneri: style === "uneri"
-    readonly property bool shaderStyle: ["aurora", "ring", "dots", "mirror"].includes(style)
+    readonly property bool shaderStyle: ["aurora", "ring", "dots", "mirror", "fluid", "ryoku"].includes(style)
     readonly property bool isRing: style === "ring" || style === "uneri"
     readonly property bool useCoverColors: (shaderStyle || isUneri) && (configEntry.colorSource ?? "theme") === "cover"
     readonly property bool autoHide: configEntry.autoHide ?? false
@@ -73,6 +73,8 @@ AbstractBackgroundWidget {
         const c = Appearance.m3colors;
         switch (root.style) {
             case "aurora": return [c.m3primary, c.m3tertiary, c.m3secondary];
+            case "fluid":  return [c.m3primary, c.m3secondary, c.m3tertiary];
+            case "ryoku":  return [c.m3primary, c.m3tertiary, c.m3secondary];
             case "ring": return [c.m3primary, c.m3tertiary, c.m3primaryContainer];
             case "dots": return [c.m3onBackground, c.m3primary, c.m3error];
             default: return [c.m3primary, c.m3primaryContainer, c.m3tertiary];

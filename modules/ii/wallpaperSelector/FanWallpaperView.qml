@@ -187,6 +187,7 @@ Item {
                         property bool failed: false
                         property string lastPath: ""
                         source: {
+                            void Wallpapers.videoThumbsRevision;
                             if (wedgeItem.fileIsDir || !wedgeItem.filePath) return "";
                             if (failed && lastPath === wedgeItem.filePath) return "";
                             return Wallpapers.displayPathFor(wedgeItem.filePath);
@@ -417,7 +418,6 @@ Item {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
             onClicked: root.activateCurrent()
-            StyledToolTip { text: Translation.tr("Click to apply · Hover to expand · Drag/scroll to spin 360°") }
         }
     }
 }

@@ -334,6 +334,7 @@ ContentPage {
                         { displayName: Translation.tr("Fade"), icon: "gradient", value: "transition" },
                         { displayName: Translation.tr("Pixelate"), icon: "grain", value: "pixelate" },
                         { displayName: Translation.tr("Pixel Colony"), icon: "apps", value: "pixelColony" },
+                        { displayName: Translation.tr("Ryoku Wave"), icon: "waves", value: "ryokuWave" },
                         { displayName: Translation.tr("Stripes"), icon: "texture_minus", value: "stripes" },
                         { displayName: Translation.tr("CRT"), icon: "tv", value: "crt" },
                         { displayName: Translation.tr("Dissolve"), icon: "blur_on", value: "dissolve" },
@@ -1279,7 +1280,7 @@ ContentPage {
             title: Translation.tr("Visualizer")
 
             readonly property var entry: Config.options.background.widgets.visualizer
-            readonly property bool bandStyle: ["mirror", "aurora", "dots", "blurred"].includes(entry.style)
+            readonly property bool bandStyle: ["mirror", "aurora", "dots", "blurred", "fluid", "ryoku"].includes(entry.style)
 
             GroupedList {
                 ConfigSwitch {
@@ -1315,6 +1316,16 @@ ContentPage {
                             displayName: Translation.tr("Aurora"),
                             icon: "waves",
                             value: "aurora"
+                        },
+                        {
+                            displayName: Translation.tr("Fluid Silk"),
+                            icon: "water",
+                            value: "fluid"
+                        },
+                        {
+                            displayName: Translation.tr("Ryoku Wave"),
+                            icon: "air",
+                            value: "ryoku"
                         },
                         {
                             displayName: Translation.tr("Ring"),

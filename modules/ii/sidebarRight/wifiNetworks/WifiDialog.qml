@@ -78,9 +78,153 @@ WindowDialog {
             color: Appearance.colors.colSubtext
             text: Translation.tr("No networks match your search")
         }
+
+        // Inline Wi-Fi QR Code Share overlay card
+        Rectangle {
+            id: qrOverlay
+            visible: Network.qrLoading || Network.qrImagePath.length > 0 || Network.qrError.length > 0
+            anchors.fill: parent
+            anchors.margins: 12
+            radius: Appearance.rounding.normal
+            color: Appearance.m3colors.m3surfaceContainerHigh
+            border.width: 1
+            border.color: Appearance.colors.colOutlineVariant
+            property bool showPass: false
+
+            ColumnLayout {
+                anchors.centerIn: parent
+                width: parent.width - 32
+                spacing: 10
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    MaterialSymbol {
+                        text: "qr_code_2"
+                        iconSize: 20
+                        color: Appearance.colors.colPrimary
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: Network.qrSsid || Translation.tr("Share Wi-Fi")
+                        font.pixelSize: Appearance.font.pixelSize.normal
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                        color: Appearance.colors.colOnSurface
+                    }
+                    RippleButton {
+                        implicitWidth: 28
+                        implicitHeight: 28
+                        buttonRadius: 14
+                        colBackground: "transparent"
+                        colBackgroundHover: Appearance.colors.colLayer2Hover
+                        downAction: () => { qrOverlay.showPass = false; Network.clearWifiQr(); }
+                        contentItem: MaterialSymbol {
+                            anchors.centerIn: parent
+                            text: "close"
+                            iconSize: 16
+                            color: Appearance.colors.colSubtext
+                        }
+                    }
+                }
+
+                // Crisp high-contrast white quiet-zone card so phone cameras scan instantly
+                Rectangle {
+                    visible: Network.qrImagePath.length > 0
+                    Layout.alignment: Qt.AlignHCenter
+                    implicitWidth: 210
+                    implicitHeight: 210
+                    radius: Appearance.rounding.small
+                    color: "#ffffff"
+
+                    Image {
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        source: Network.qrImagePath.length > 0 ? `${Network.qrImagePath}?v=${Network.qrRevision}` : ""
+                        fillMode: Image.PreserveAspectFit
+                        smooth: false
+                        cache: false
+                    }
+                }
+
+                StyledText {
+                    visible: Network.qrError.length > 0
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    text: Network.qrError
+                    color: Appearance.m3colors.m3error
+                }
+
+                StyledText {
+                    visible: Network.qrImagePath.length > 0
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: Appearance.colors.colSubtext
+                    text: Translation.tr("Scan with your phone camera to join automatically")
+                }
+
+                RowLayout {
+                    visible: Network.qrPassword.length > 0
+                    Layout.alignment: Qt.AlignHCenter
+                    spacing: 6
+
+                    StyledText {
+                        font.family: Appearance.font.family.monospace
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: Appearance.colors.colOnSurface
+                        text: qrOverlay.showPass ? Network.qrPassword : "••••••••••••"
+                    }
+                    RippleButton {
+                        implicitWidth: 26
+                        implicitHeight: 26
+                        buttonRadius: 13
+                        colBackground: Appearance.colors.colLayer2
+                        downAction: () => { qrOverlay.showPass = !qrOverlay.showPass; }
+                        contentItem: MaterialSymbol {
+                            anchors.centerIn: parent
+                            text: qrOverlay.showPass ? "visibility_off" : "visibility"
+                            iconSize: 15
+                            color: Appearance.colors.colOnLayer2
+                        }
+                        StyledToolTip { text: qrOverlay.showPass ? Translation.tr("Hide password") : Translation.tr("Show password") }
+                    }
+                    RippleButton {
+                        implicitWidth: 26
+                        implicitHeight: 26
+                        buttonRadius: 13
+                        colBackground: Appearance.colors.colLayer2
+                        downAction: () => {
+                            Quickshell.clipboardText = Network.qrPassword;
+                            ToastService.show(Translation.tr("Password Copied"), Network.qrSsid, "content_copy", "success", 1800);
+                        }
+                        contentItem: MaterialSymbol {
+                            anchors.centerIn: parent
+                            text: "content_copy"
+                            iconSize: 15
+                            color: Appearance.colors.colOnLayer2
+                        }
+                        StyledToolTip { text: Translation.tr("Copy Wi-Fi password") }
+                    }
+                }
+            }
+        }
     }
     WindowDialogSeparator {}
     WindowDialogButtonRow {
+        DialogButton {
+            visible: Network.active !== null
+            buttonText: Translation.tr("Share QR")
+            onClicked: Network.generateWifiQr(Network.active?.ssid ?? "")
+        }
+
+        DialogButton {
+            buttonText: Network.hotspotActive ? Translation.tr("Stop Hotspot") : Translation.tr("Hotspot")
+            colBackground: Network.hotspotActive ? Appearance.colors.colPrimary : "transparent"
+            colText: Network.hotspotActive ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
+            onClicked: Network.toggleHotspot()
+        }
+
         DialogButton {
             buttonText: Translation.tr("Details")
             onClicked: {
@@ -95,7 +239,10 @@ WindowDialog {
 
         DialogButton {
             buttonText: Translation.tr("Done")
-            onClicked: root.dismiss()
+            onClicked: {
+                Network.clearWifiQr();
+                root.dismiss();
+            }
         }
     }
 }

@@ -129,7 +129,10 @@ Item {
                     Image {
                         anchors.fill: parent
                         visible: !bubbleWrap.fileIsDir
-                        source: bubbleWrap.fileIsDir ? "" : Wallpapers.displayPathFor(bubbleWrap.filePath)
+                        source: {
+                            void Wallpapers.videoThumbsRevision;
+                            return bubbleWrap.fileIsDir ? "" : Wallpapers.displayPathFor(bubbleWrap.filePath);
+                        }
                         fillMode: Image.PreserveAspectCrop
                         sourceSize.width: 640
                         sourceSize.height: 640

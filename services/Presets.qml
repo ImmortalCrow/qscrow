@@ -39,15 +39,22 @@ Singleton {
         nameFilters: ["*.json"]
     }
 
+    function expandHomePath(p) {
+        const s = String(p ?? "");
+        if (!s) return "";
+        const home = Quickshell.env("HOME") || "";
+        return s.replace(/^\$\{HOME\}/, home).replace(/^\$HOME/, home).replace(/^~(?=\/|$)/, home);
+    }
+
     function previewImage(data) {
         const background = data?.background
-        const raw = background?.wallpaperPath ?? ""
-        if (/\.(mp4|webm|mkv|avi|mov)$/i.test(raw)) return background?.thumbnailPath ?? ""
+        const raw = root.expandHomePath(background?.wallpaperPath ?? "")
+        if (/\.(mp4|webm|mkv|avi|mov)$/i.test(raw)) return root.expandHomePath(background?.thumbnailPath ?? "")
         if (background?.collage?.enable) {
             try {
                 let node = JSON.parse(background.collage.tree)
                 while (node.t !== "leaf") node = node.a
-                if (node.img) return node.img
+                if (node.img) return root.expandHomePath(node.img)
             } catch (e) {}
         }
         return raw

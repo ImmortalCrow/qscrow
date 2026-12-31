@@ -33,6 +33,8 @@ Singleton {
     property bool oskOpen: false
     property bool overlayOpen: false
     property bool overviewOpen: false
+    property bool appDrawerOpen: false
+    property var activeHoverPopup: null
     property bool windowSwitcherOpen: false
     property bool windowInfoOpen: false
     property string windowInfoAddress: ""

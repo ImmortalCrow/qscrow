@@ -135,7 +135,10 @@ Item {
                     Image {
                         anchors.fill: parent
                         visible: !hexTile.fileIsDir
-                        source: hexTile.fileIsDir ? "" : Wallpapers.displayPathFor(hexTile.filePath)
+                        source: {
+                            void Wallpapers.videoThumbsRevision;
+                            return hexTile.fileIsDir ? "" : Wallpapers.displayPathFor(hexTile.filePath);
+                        }
                         fillMode: Image.PreserveAspectCrop
                         sourceSize.width: 520
                         sourceSize.height: 460

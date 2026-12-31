@@ -23,7 +23,11 @@ Item {
     readonly property real mediaCollapsedWidth: 140
     readonly property real mediaExpandedWidthCap: 220
     property real mediaTextContentWidth: 0
-    property bool mediaTrackInfoVisible: mediaHoverHandler.hovered || mediaTrackChangeTimer.running
+    // Show track title on hover, track change, OR when paused so paused tracks stay identifiable on the pill
+    property bool mediaTrackInfoVisible: mediaHoverHandler.hovered
+        || mediaTrackChangeTimer.running
+        || (root.hasMedia && !(root.activePlayer?.isPlaying ?? false))
+    property bool hubDrawerOpen: false
     readonly property real mediaExpandedWidth: Math.min(root.mediaExpandedWidthCap, root.mediaTextContentWidth)
     readonly property real mediaWidth: root.mediaTrackInfoVisible ? root.mediaExpandedWidth : root.mediaCollapsedWidth
     readonly property real timerWidth: 130
@@ -335,6 +339,12 @@ Item {
             enabled: root.activeContentId === "media"
         }
 
+        // Right-click anywhere on the Dynamic Island pill to toggle the Calendar / Tasks / Timer / Drawer hub
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: root.hubDrawerOpen = !root.hubDrawerOpen
+        }
+
         WheelHandler {
             id: idleToggleWheelHandler
             target: pill
@@ -515,5 +525,10 @@ Item {
                 }
             }
         }
+    }
+
+    DiHubDrawer {
+        open: root.hubDrawerOpen
+        onCloseRequested: root.hubDrawerOpen = false
     }
 }

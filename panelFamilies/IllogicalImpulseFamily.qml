@@ -5,6 +5,7 @@ import qs
 import qs.modules.common
 import qs.modules.ii.accentPicker
 import qs.modules.ii.advancedPaste
+import qs.modules.ii.appDrawer
 import qs.modules.ii.background
 import qs.modules.ii.bar
 import qs.modules.ii.cheatsheet
@@ -51,6 +52,7 @@ Scope {
     PanelLoader { component: OnScreenKeyboard {} }
     PanelLoader { component: Overlay {} }
     PanelLoader { component: Overview {} }
+    PanelLoader { extraCondition: GlobalStates.appDrawerOpen; component: AppDrawer {} }
     PanelLoader { component: WindowSwitcher {} }
     PanelLoader { component: Polkit {} }
     PanelLoader { component: RegionSelector {} }

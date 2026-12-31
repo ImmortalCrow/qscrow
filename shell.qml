@@ -27,6 +27,13 @@ ShellRoot {
         function ping(): string { return "ok"; }
     }
 
+    IpcHandler {
+        target: "appDrawer"
+        function toggle(): void { GlobalStates.appDrawerOpen = !GlobalStates.appDrawerOpen; }
+        function open(): void { GlobalStates.appDrawerOpen = true; }
+        function close(): void { GlobalStates.appDrawerOpen = false; }
+    }
+
     Process {
         id: autostartProc
         command: ["python3", `${Directories.scriptPath}/hyprland/autostart.py`]

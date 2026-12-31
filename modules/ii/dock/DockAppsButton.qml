@@ -13,7 +13,7 @@ DockButton {
     outerInset: DockStyle.appsButtonOuterInset
 
     DockTooltip {
-        text: Translation.tr("Overview")
+        text: Translation.tr("App Drawer (Right-click: Overview)")
         show: root.hovered
     }
 

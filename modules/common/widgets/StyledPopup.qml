@@ -28,12 +28,27 @@ LazyLoader {
     property bool latchedHover: false
 
     onRawHoveredChanged: {
+        if (root.rawHovered) {
+            GlobalStates.activeHoverPopup = root;
+        }
         if (!root.keepOpenOnHover) return
         if (root.rawHovered) {
             root.hoverGraceTimer.stop()
             root.latchedHover = true
         } else {
             root.hoverGraceTimer.restart()
+        }
+    }
+
+    // Prevent multiple hover popups from stacking when sweeping across the bar
+    Connections {
+        target: GlobalStates
+        function onActiveHoverPopupChanged() {
+            if (GlobalStates.activeHoverPopup && GlobalStates.activeHoverPopup !== root) {
+                root.hoverGraceTimer.stop();
+                root.latchedHover = false;
+                root.closing = false;
+            }
         }
     }
 
@@ -49,6 +64,7 @@ LazyLoader {
         root.hoverTarget
         && !root.suppressed
         && (root.keepOpenOnHover ? root.latchedHover : root.targetHovered)
+        && (GlobalStates.activeHoverPopup === null || GlobalStates.activeHoverPopup === root || root.keepOpen)
         && Config.options.bar.tooltips.enable
         && !GlobalStates.barStyleEditorOpen
     )

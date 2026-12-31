@@ -24,6 +24,8 @@ Singleton {
         return FileUtils.trimFileProtocol(path.toString()).replace(/\/+$/, "");
     }
 
+    property int videoThumbsRevision: 0
+
     // A plain Image cannot decode a video, so every surface that shows the
     // wallpaper as an image resolves the path first.
     function displayPathFor(path: string): string {
@@ -36,7 +38,14 @@ Singleton {
             const thumb = FileUtils.trimFileProtocol(Config.options?.background?.thumbnailPath ?? "");
             if (thumb) return thumb;
         }
-        return freedesktopThumbnailPath(trimmed);
+        return hdVideoThumbnailPath(trimmed);
+    }
+
+    function hdVideoThumbnailPath(path: string): string {
+        const resolved = FileUtils.trimFileProtocol(`${Qt.resolvedUrl(path)}`);
+        const encoded = resolved.split("/").map(part => encodeURIComponent(part)).join("/");
+        const hash = Qt.md5(`file://${encoded}`);
+        return `${Directories.genericCache}/quickshell/video_thumbs/${hash}.jpg`;
     }
 
     function freedesktopThumbnailPath(path: string): string {
@@ -44,6 +53,24 @@ Singleton {
         const encoded = resolved.split("/").map(part => encodeURIComponent(part)).join("/");
         const hash = Qt.md5(`file://${encoded}`);
         return `${Directories.genericCache}/thumbnails/large/${hash}.png`;
+    }
+
+    function ensureHdVideoThumbs(dirPath) {
+        const clean = getCleanDirPath(dirPath);
+        if (!clean || hdVideoThumbProc.running) return;
+        const script = `${FileUtils.trimFileProtocol(Directories.scriptPath)}/thumbnails/video-hd-thumbs.py`;
+        hdVideoThumbProc.command = ["python3", script, clean];
+        hdVideoThumbProc.running = true;
+    }
+
+    Process {
+        id: hdVideoThumbProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const count = parseInt((text ?? "").trim(), 10) || 0;
+                if (count > 0) root.videoThumbsRevision++;
+            }
+        }
     }
 
     property alias directory: folderModelObj.folder
@@ -278,7 +305,10 @@ Singleton {
         }
     }
 
-    onEffectiveDirectoryChanged: debounceRebuildTimer.restart()
+    onEffectiveDirectoryChanged: {
+        debounceRebuildTimer.restart();
+        root.ensureHdVideoThumbs(root.effectiveDirectory);
+    }
     onSearchQueryChanged: debounceFilterTimer.restart()
 
     ListModel {

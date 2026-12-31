@@ -321,7 +321,8 @@ Scope {
                             }
 
                             DockAppsButton {
-                                onClicked: GlobalStates.overviewOpen = !GlobalStates.overviewOpen
+                                onClicked: GlobalStates.appDrawerOpen = !GlobalStates.appDrawerOpen
+                                altAction: () => { GlobalStates.overviewOpen = !GlobalStates.overviewOpen; }
                             }
                         }
                     }

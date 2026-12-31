@@ -44,6 +44,95 @@ Singleton {
     property string publicIpAddress: ""
     property string gateway: ""
     property string macAddress: ""
+
+    // Wi-Fi QR Code Share & One-Click Hotspot
+    property bool qrLoading: qrProc.running
+    property string qrSsid: ""
+    property string qrPassword: ""
+    property string qrSecurity: ""
+    property string qrImagePath: ""
+    property string qrError: ""
+    property int qrRevision: 0
+    property bool hotspotActive: false
+    property bool hotspotBusy: hotspotProc.running
+
+    function generateWifiQr(ssid = ""): void {
+        root.qrError = "";
+        const script = `${Quickshell.shellPath("scripts/network/wifi-qr.sh")}`.replace(/^file:\/\//, "");
+        qrProc.command = ssid ? ["bash", script, ssid] : ["bash", script];
+        qrProc.running = false;
+        qrProc.running = true;
+    }
+
+    function clearWifiQr(): void {
+        root.qrImagePath = "";
+        root.qrSsid = "";
+        root.qrPassword = "";
+        root.qrSecurity = "";
+        root.qrError = "";
+    }
+
+    function checkHotspotStatus(): void {
+        hotspotStatusProc.running = false;
+        hotspotStatusProc.running = true;
+    }
+
+    function toggleHotspot(): void {
+        if (root.hotspotBusy) return;
+        if (root.hotspotActive) {
+            hotspotProc.command = ["nmcli", "connection", "down", "Hotspot"];
+        } else {
+            hotspotProc.command = ["nmcli", "device", "wifi", "hotspot", "ifname", root.networkInterface || "wlan0"];
+        }
+        hotspotProc.running = true;
+    }
+
+    Process {
+        id: qrProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const data = JSON.parse((text ?? "").trim() || "{}");
+                    if (data.ok) {
+                        root.qrSsid = data.ssid ?? "";
+                        root.qrPassword = data.password ?? "";
+                        root.qrSecurity = data.security ?? "";
+                        root.qrImagePath = data.qrPath ? `file://${data.qrPath}` : "";
+                        root.qrError = "";
+                        root.qrRevision++;
+                    } else {
+                        root.qrImagePath = "";
+                        root.qrError = data.error || Translation.tr("Could not generate Wi-Fi QR");
+                    }
+                } catch (e) {
+                    root.qrImagePath = "";
+                    root.qrError = Translation.tr("Could not read Wi-Fi credentials");
+                }
+            }
+        }
+    }
+
+    Process {
+        id: hotspotStatusProc
+        running: true
+        command: ["bash", "-c", "nmcli -t -f NAME connection show --active 2>/dev/null | grep -qx 'Hotspot' && echo 1 || echo 0"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.hotspotActive = (text ?? "").trim() === "1";
+            }
+        }
+    }
+
+    Process {
+        id: hotspotProc
+        onExited: (exitCode, _) => {
+            root.checkHotspotStatus();
+            if (exitCode === 0 && !root.hotspotActive) {
+                // Hotspot just turned on — auto-generate its QR code for easy phone scan!
+                Qt.callLater(() => root.generateWifiQr("Hotspot"));
+            }
+        }
+    }
     property string materialSymbol: root.ethernet
         ? "lan"
         : (root.wifiEnabled && root.wifiStatus === "connected")

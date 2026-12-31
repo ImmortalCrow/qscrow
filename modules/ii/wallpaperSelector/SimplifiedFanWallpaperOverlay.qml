@@ -845,6 +845,7 @@ Item {
                             property bool failedOnce: false
                             property string lastPath: ""
                             source: {
+                                void Wallpapers.videoThumbsRevision;
                                 if (!cardSlot.filePath) return "";
                                 if (failedOnce && lastPath === cardSlot.filePath) return "";
                                 return Wallpapers.displayPathFor(cardSlot.filePath);
@@ -1027,12 +1028,6 @@ Item {
                     color: Appearance.colors.colPrimary
                 }
                 StyledToolTip { text: root.useDarkMode ? Translation.tr("Apply with Dark scheme") : Translation.tr("Apply with Light scheme") }
-            }
-
-            StyledText {
-                text: Translation.tr("Drag / Scroll / ← → · Click center or Enter to apply · Esc")
-                font.pixelSize: 11
-                color: Appearance.colors.colSubtext
             }
         }
     }

@@ -82,6 +82,18 @@ DialogListItem {
                 Layout.fillWidth: true
             }
             DialogButton {
+                visible: (root.wifiNetwork?.active ?? false) || Network.isWifiSaved(root.wifiNetwork?.ssid ?? "")
+                colBackground: Appearance.colors.colSecondaryContainer
+                colBackgroundHover: Appearance.colors.colSecondaryContainerHover
+                colRipple: Appearance.colors.colSecondaryContainerActive
+                colText: Appearance.colors.colOnSecondaryContainer
+                buttonText: Translation.tr("Share QR")
+                onClicked: {
+                    const ssid = root.wifiNetwork?.ssid ?? "";
+                    if (ssid) Network.generateWifiQr(ssid);
+                }
+            }
+            DialogButton {
                 visible: Network.isWifiSaved(root.wifiNetwork?.ssid ?? "")
                 colBackground: Appearance.colors.colError
                 colBackgroundHover: Appearance.colors.colErrorHover

@@ -267,7 +267,11 @@ Scope {
             if (GlobalStates.sidebarLeftOpen || GlobalStates.sidebarRightOpen
                     || GlobalStates.overlayOpen || GlobalStates.settingsOpen
                     || GlobalStates.wallpaperSelectorOpen || GlobalStates.sessionOpen
-                    || GlobalStates.screenLocked) {
+                    || GlobalStates.screenLocked || GlobalStates.appDrawerOpen
+                    || GlobalStates.peelHideWidgets || GlobalStates.regionSelectorOpen
+                    || GlobalStates.screenshotEditorOpen || GlobalStates.windowSwitcherOpen
+                    || GlobalStates.advancedPasteOpen || GlobalStates.remindersOpen
+                    || GlobalStates.screenTranslatorOpen) {
                 GlobalStates.superReleaseMightTrigger = false;
                 return;
             }
