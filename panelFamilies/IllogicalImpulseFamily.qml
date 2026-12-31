@@ -26,6 +26,7 @@ import qs.modules.ii.screenTranslator
 import qs.modules.ii.sessionScreen
 import qs.modules.ii.sidebarLeft
 import qs.modules.ii.sidebarRight
+import qs.modules.ii.stageManager
 import qs.modules.ii.utilities
 import qs.modules.ii.overlay
 import qs.modules.ii.verticalBar
@@ -65,6 +66,8 @@ Scope {
     PanelLoader { component: ScreensaverOverlay {} }
     PanelLoader { component: AccentSplashOverlay {} }
     PanelLoader { component: StatusToasts {} }
+    PanelLoader { component: BluetoothPairingDialog {} }
+    PanelLoader { component: StageManager {} }
     PanelLoader { component: ScreenRuler {} }
     PanelLoader { component: SessionScreen {} }
     PanelLoader { component: SidebarLeft {} }

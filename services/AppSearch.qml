@@ -59,22 +59,43 @@ Singleton {
     }))
 
     function fuzzyQuery(search: string): var { // Idk why list<DesktopEntry> doesn't work
+        const _rev = LauncherUsage.revision;
+        void _rev;
+        const trimmed = String(search ?? "").trim();
+
+        if (trimmed.length === 0) {
+            return list.slice().sort((a, b) => {
+                const sa = LauncherUsage.score(a.id);
+                const sb = LauncherUsage.score(b.id);
+                if (Math.abs(sb - sa) > 0.001) return sb - sa;
+                return String(a.name ?? "").localeCompare(String(b.name ?? ""));
+            });
+        }
+
         if (root.sloppySearch) {
             const results = list.map(obj => ({
                 entry: obj,
-                score: Levendist.computeScore(obj.name.toLowerCase(), search.toLowerCase())
+                score: Levendist.computeScore(obj.name.toLowerCase(), trimmed.toLowerCase())
+                    + Math.min(0.25, Math.log1p(LauncherUsage.score(obj.id)) * 0.08)
             })).filter(item => item.score > root.scoreThreshold)
                 .sort((a, b) => b.score - a.score)
             return results
                 .map(item => item.entry)
         }
 
-        return Fuzzy.go(search, preppedNames, {
+        const lowerQ = trimmed.toLowerCase();
+        const matches = Fuzzy.go(trimmed, preppedNames, {
             all: true,
             key: "name"
-        }).map(r => {
-            return r.obj.entry
         });
+        return matches.map(r => {
+            const entry = r.obj.entry;
+            const nameLower = String(entry.name ?? "").toLowerCase();
+            const exactBoost = nameLower === lowerQ ? 10000 : (nameLower.startsWith(lowerQ) ? 200 : 0);
+            const frecencyBoost = Math.min(400, Math.log1p(LauncherUsage.score(entry.id)) * 120);
+            return { entry: entry, totalScore: (r.score ?? 0) + exactBoost + frecencyBoost };
+        }).sort((a, b) => b.totalScore - a.totalScore)
+          .map(item => item.entry);
     }
 
     function iconExists(iconName) {

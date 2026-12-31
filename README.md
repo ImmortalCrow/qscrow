@@ -101,6 +101,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | 🛠️ **Utilities & QoL** | **DropShelf, Wallpaper Slideshow, Dock Hotkeys & Health Check** | Floating drag-and-drop **DropShelf** staging tray (`Super + Shift + F`), smart **Wallpaper Slideshow** (`Super + Alt + W`), instant **Dock** toggle/pin (`Super + Ctrl/Alt + D`), and **Maintenance & Shell Health** diagnostics |
 | 🫧 **Kazahana Aesthetics** | **Bubble Walls, Accent Splash, Uneri Visualizer & Living Scenes** | Shabon floating **Soap Bubble** wallpaper view, **Shibuki** wallpaper accent splash burst, **Uneri** liquid oil-ring visualizer, translucent **Living Wall** atmospheric overlays (`Garyu / Nagisa / Yoake / Susuki`), **Ukiyo** color scheme & **Suikin** water-drop UI audio |
 | 🧮 **Kazahana Productivity** | **Calc Pad, Screenshot Pro Tools, Timed DND, Particles & Privacy** | Live **Calc Pad** math/unit scratchpad inside `Super + G` Notes, Screenshot **Step Numbers / Spotlight / Loupe / Pretty Backdrop**, **Timed DND** (`30m / 1h / 2h / 07:00`), **Clipboard Privacy Guard + Shrink to WebP**, and single-button **Ambient Particles** (`Snow / Sakura / Bubbles / Fireflies / Leaves`) |
+| 🎒 **Pocket-Dots QoL** | **Stage Manager, BlueZ Agent, Frecency, Remote Mode & Power Report** | macOS-style edge **Stage Manager** (`Super + Shift + Tab` + Right Sidebar toggle), native **BlueZ D-Bus Bluetooth pairing agent** (PIN/passkey dialogs), **30-day frecency** app ranking, **Pixel Colony** wallpaper shader, **Remote-Access Mode** (lock-on, no screen-off/sleep), and rootless **Battery Discharge & CPU Power Report** |
 
 ---
 
@@ -309,6 +310,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | `Super + Ctrl + D` / `Super + Alt + D` | Toggle Dock visibility / Toggle Dock pin vs auto-hide |
 | `Super + Alt + W` | Switch to next wallpaper (Wallpaper Slideshow) |
 | `Super + H` / `Super + Alt + H` | Peek hidden desktop workspace (`special:qscrow_desktop`) / Show & restore desktop windows |
+| `Super + Shift + Tab` | Toggle macOS-style Stage Manager edge workspace stacks |
 | `Super + Escape` | Toggle Settings overlay |
 
 ---
@@ -501,6 +503,7 @@ Huge thanks to the people whose work made `qscrow` possible:
 - **[@HyDE-Project](https://github.com/HyDE-Project/HyDE)** — for inspiring Live Hyprland GPU Screen Shaders (`decoration:screen_shader`), Unified Desktop Workflow modes (*Power Saver, Focus, Game Mode, Presentation*), Unicode & Nerd Font Glyph Picker, Clipboard Favorites, Smart Low-Battery Auto Power Saver, and the opt-in Safe Close Guard (`dontkillsteam`) 🎨⚡🛡️
 - **[@mylinuxforwork](https://github.com/mylinuxforwork) / [ML4W](https://github.com/mylinuxforwork/dotfiles)** — for inspiring Automated Wallpaper Slideshow, System Maintenance & Shell Health Check, and Quick Dock visibility/pin shortcuts 🖼️🗂️🛠️
 - **[@NeshHari](https://github.com/NeshHari) / [Kazahana](https://github.com/NeshHari/Kazahana)** — for inspiring the Shabon Soap Bubble wallpaper view, Shibuki accent splash burst, Uneri liquid oil-ring visualizer, translucent Living Reactive Wallpaper overlays, Utakata live math/unit scratchpad, Screenshot Editor Step Numbers / Spotlight / Loupe / Pretty Backdrop, Clipboard Privacy Guard & WebP shrink, Timed Do Not Disturb, Ukiyo color scheme, seasonal ambient particles (Sakura / Bubbles / Fireflies / Leaves), and Suikin procedural water-drop micro UI audio 🫧🌸💧
+- **[@diegoMalagrida](https://github.com/diegoMalagrida) / [pocket-dots](https://github.com/diegoMalagrida/pocket-dots)** — for inspiring macOS-style Stage Manager workspace stacks, the BlueZ D-Bus pairing agent (`bt-agent`), 30-day frecency app ranking (with [Impasto](https://github.com/andreumassanet/impasto)), the Pixel Colony cellular wallpaper transition shader, Remote-Access Mode (`remote-mode`), and the rootless Battery Discharge & CPU Power Report 🎒🔋📡
 - **[@P3DROVFX](https://github.com/P3DROVFX)** — for [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx), used as the reference for the phone integration feature 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — for providing the weather API integration that made the weather widget possible 🙌
 - **[@StarS2112](https://github.com/StarS2112)** — for showcasing `end4-pC` 🙌

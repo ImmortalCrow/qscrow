@@ -95,6 +95,10 @@ ShellRoot {
         void ShowDesktopService.hasStashed
         void KeyboardLayouts.currentLayoutCode
         void DropShelf.items
+        void LauncherUsage.ready
+        void BluetoothAgent.ready
+        void RemoteModeService.active
+        void BatteryReportService.running
     }
     
     PanelFamilyLoader {

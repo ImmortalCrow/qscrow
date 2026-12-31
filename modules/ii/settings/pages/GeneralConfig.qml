@@ -417,6 +417,43 @@ ContentPage {
                     }
                 }
             }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                RippleButtonWithIcon {
+                    materialIcon: BatteryReportService.running ? "hourglass_top" : "bolt"
+                    mainText: BatteryReportService.running
+                        ? Translation.tr("Sampling battery & CPU power (2s)...")
+                        : Translation.tr("Run Battery Power Report")
+                    enabled: !BatteryReportService.running
+                    onClicked: BatteryReportService.runReport(2)
+                }
+
+                Rectangle {
+                    visible: BatteryReportService.hasReport
+                    Layout.fillWidth: true
+                    implicitHeight: reportText.implicitHeight + 16
+                    radius: Appearance.rounding.normal
+                    color: Appearance.colors.colLayer2
+
+                    StyledText {
+                        id: reportText
+                        anchors {
+                            left: parent.left
+                            right: parent.right
+                            verticalCenter: parent.verticalCenter
+                            margins: 10
+                        }
+                        wrapMode: Text.WordWrap
+                        font.family: Appearance.font.family.monospace
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: Appearance.colors.colOnLayer2
+                        text: BatteryReportService.summaryText
+                    }
+                }
+            }
         }
 
         ContentSection {

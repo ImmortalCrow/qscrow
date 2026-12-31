@@ -2060,5 +2060,32 @@ ContentPage {
                 }
             }
         }
+
+        ContentSection {
+            icon: "view_carousel"
+            title: Translation.tr("Stage Manager")
+            shape: MaterialShape.Shape.Puffy
+
+            GroupedList {
+                ConfigSwitch {
+                    buttonIcon: "view_carousel"
+                    text: Translation.tr("Enable macOS-style Stage Manager (Super + Shift + Tab)")
+                    checked: Config.options.stageManager.enable
+                    onCheckedChanged: { Config.options.stageManager.enable = checked }
+                }
+                ConfigComboBox {
+                    Layout.fillWidth: true
+                    buttonIcon: "dock_to_right"
+                    text: Translation.tr("Trigger edge")
+                    fieldWidth: 140
+                    currentValue: Config.options.stageManager.edge
+                    model: [
+                        { displayName: Translation.tr("Left"),  icon: "dock_to_right", value: "left"  },
+                        { displayName: Translation.tr("Right"), icon: "dock_to_left",  value: "right" }
+                    ]
+                    onSelected: newValue => { Config.options.stageManager.edge = newValue }
+                }
+            }
+        }
     }
 }

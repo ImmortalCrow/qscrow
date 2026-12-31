@@ -330,7 +330,7 @@ Singleton {
             root.ready = true
             root._migrateLegacyMultiWidgets()
             // Strip removed/ghost toggle types (e.g. findMouse, dropShelf) that have no delegate and eat empty slots.
-            const validToggles = new Set(["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "winterSnow", "livingScene", "mouseClickRipple", "badApple", "shimejiCat", "airplaneMode", "touchpad", "kbdBacklight", "dropdownTerm", "tilingLayout", "rainbowBorders", "screensaver", "screenShader"]);
+            const validToggles = new Set(["network", "bluetooth", "idleInhibitor", "remoteMode", "stageManager", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "winterSnow", "livingScene", "mouseClickRipple", "badApple", "shimejiCat", "airplaneMode", "touchpad", "kbdBacklight", "dropdownTerm", "tilingLayout", "rainbowBorders", "screensaver", "screenShader"]);
             const curToggles = Array.from(configOptionsJsonAdapter.sidebar.quickToggles.android.toggles ?? []);
             const cleanedToggles = curToggles.filter(t => t && validToggles.has(t.type));
             if (cleanedToggles.length !== curToggles.length) {
@@ -1278,6 +1278,11 @@ Singleton {
 
             property JsonObject winter: JsonObject {
                 property string style: "snow" // snow | sakura | bubbles | fireflies | leaves
+            }
+
+            property JsonObject stageManager: JsonObject {
+                property bool enable: false
+                property string edge: "left" // left | right
             }
 
             property JsonObject toasts: JsonObject {

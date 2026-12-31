@@ -333,6 +333,7 @@ ContentPage {
                         { displayName: Translation.tr("Peel"), icon: "layers", value: "Peel" },
                         { displayName: Translation.tr("Fade"), icon: "gradient", value: "transition" },
                         { displayName: Translation.tr("Pixelate"), icon: "grain", value: "pixelate" },
+                        { displayName: Translation.tr("Pixel Colony"), icon: "apps", value: "pixelColony" },
                         { displayName: Translation.tr("Stripes"), icon: "texture_minus", value: "stripes" },
                         { displayName: Translation.tr("CRT"), icon: "tv", value: "crt" },
                         { displayName: Translation.tr("Dissolve"), icon: "blur_on", value: "dissolve" },

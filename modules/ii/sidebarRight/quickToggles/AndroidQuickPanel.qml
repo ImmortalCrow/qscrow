@@ -29,8 +29,8 @@ AbstractQuickPanel {
     readonly property real baseCellHeight: 56
 
     readonly property list<string> availableToggleTypes: {
-        const base = ["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "winterSnow", "livingScene", "mouseClickRipple", "badApple", "shimejiCat", "airplaneMode", "touchpad", "kbdBacklight", "dropdownTerm", "tilingLayout", "rainbowBorders", "screensaver", "screenShader"]
-        return WM.compositor === "hyprland" ? base : base.filter(t => t !== "gameMode" && t !== "tilingLayout" && t !== "rainbowBorders" && t !== "screenShader" && t !== "antiFlashbang" && t !== "dropdownTerm")
+        const base = ["network", "bluetooth", "idleInhibitor", "remoteMode", "stageManager", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "winterSnow", "livingScene", "mouseClickRipple", "badApple", "shimejiCat", "airplaneMode", "touchpad", "kbdBacklight", "dropdownTerm", "tilingLayout", "rainbowBorders", "screensaver", "screenShader"]
+        return WM.compositor === "hyprland" ? base : base.filter(t => t !== "gameMode" && t !== "tilingLayout" && t !== "rainbowBorders" && t !== "screenShader" && t !== "antiFlashbang" && t !== "dropdownTerm" && t !== "stageManager")
     }
     readonly property int columns: Math.max(3, Math.min(4, Config.options.sidebar.quickToggles.android.columns))
     readonly property bool networkConnected: Network.ethernet

@@ -218,6 +218,7 @@ Item {
                         { displayName: Translation.tr("Magic"),         icon: "auto_awesome",   value: "magic" },
                         { displayName: Translation.tr("Ink Splash"),    icon: "ink_highlighter", value: "inkSplash" },
                         { displayName: Translation.tr("Voronoi"),       icon: "grid_on",        value: "voronoiShatter" },
+                        { displayName: Translation.tr("Pixel Colony"),  icon: "apps",           value: "pixelColony" },
                         { displayName: Translation.tr("Chromatic"),     icon: "flare",          value: "chromaticBloom" },
                         { displayName: Translation.tr("Plasma"),        icon: "waves",          value: "plasmaFlow" },
                         { displayName: Translation.tr("Random"),        icon: "shuffle",        value: "random" },

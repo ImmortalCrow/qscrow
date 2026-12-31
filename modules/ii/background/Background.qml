@@ -37,7 +37,7 @@ Variants {
         readonly property bool userBlurActive: Config.options.background.showBlur && !bgRoot.wallpaperIsVideo
         readonly property bool blurFullScreen: bgRoot.overviewBlurActive || bgRoot.splitFraction >= 1.0
 
-        property var shaderList: ["circlePit", "circleSelect", "magic", "Doom", "Peel", "transition", "pixelate", "stripes", "crt", "dissolve", "glitch", "ripple", "shatter", "inkSplash", "inkwellDrop", "voronoiShatter", "chromaticBloom", "heatMelt", "plasmaFlow", "zoomBlurPull", "smoke", "perlin", "polkaDots", "iris"]
+        property var shaderList: ["circlePit", "circleSelect", "magic", "Doom", "Peel", "transition", "pixelate", "pixelColony", "stripes", "crt", "dissolve", "glitch", "ripple", "shatter", "inkSplash", "inkwellDrop", "voronoiShatter", "chromaticBloom", "heatMelt", "plasmaFlow", "zoomBlurPull", "smoke", "perlin", "polkaDots", "iris"]
         property string currentShader: "pixelate"
         property string wallpaperAnimation: Config.options.background.wallpaperAnimation ?? "random"
 
