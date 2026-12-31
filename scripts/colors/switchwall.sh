@@ -165,34 +165,39 @@ check_and_prompt_upscale() {
             img_height=$(identify -format "%h" "$img" 2>/dev/null)
         fi
         if [[ "$img_width" -lt "$min_width_desired" || "$img_height" -lt "$min_height_desired" ]]; then
-            action=$(notify-send "Upscale?" \
-                "Image resolution (${img_width}x${img_height}) is lower than screen resolution (${min_width_desired}x${min_height_desired})" \
-                -A "open_upscayl=Open Upscayl"\
-                -a "Wallpaper switcher")
-            if [[ "$action" == "open_upscayl" ]]; then
-                if command -v upscayl &>/dev/null; then
-                    nohup upscayl > /dev/null 2>&1 &
-                else
-                    action2=$(notify-send \
-                        -a "Wallpaper switcher" \
-                        -c "im.error" \
-                        -A "install_upscayl=Install Upscayl (Arch)" \
-                        "Install Upscayl?" \
-                        "yay -S upscayl-bin")
-                    if [[ "$action2" == "install_upscayl" ]]; then
-                        if command -v yay &>/dev/null; then
-                            kitty -1 yay -S upscayl-bin
-                        elif command -v paru &>/dev/null; then
-                            kitty -1 paru -S upscayl-bin
-                        else
-                            kitty -1 sudo pacman -S upscayl-bin
-                        fi
-                        if command -v upscayl &>/dev/null; then
-                            nohup upscayl > /dev/null 2>&1 &
+            # Run action notification in a bounded background subshell so switchwall.sh never hangs
+            (
+                action=$(timeout 20 notify-send "Upscale?" \
+                    "Image resolution (${img_width}x${img_height}) is lower than screen resolution (${min_width_desired}x${min_height_desired})" \
+                    -t 15000 \
+                    -A "open_upscayl=Open Upscayl" \
+                    -a "Wallpaper switcher" 2>/dev/null || true)
+                if [[ "$action" == "open_upscayl" ]]; then
+                    if command -v upscayl &>/dev/null; then
+                        nohup upscayl > /dev/null 2>&1 &
+                    else
+                        action2=$(timeout 20 notify-send \
+                            -a "Wallpaper switcher" \
+                            -c "im.error" \
+                            -t 15000 \
+                            -A "install_upscayl=Install Upscayl (Arch)" \
+                            "Install Upscayl?" \
+                            "yay -S upscayl-bin" 2>/dev/null || true)
+                        if [[ "$action2" == "install_upscayl" ]]; then
+                            if command -v yay &>/dev/null; then
+                                kitty -1 yay -S upscayl-bin
+                            elif command -v paru &>/dev/null; then
+                                kitty -1 paru -S upscayl-bin
+                            else
+                                kitty -1 sudo pacman -S upscayl-bin
+                            fi
+                            if command -v upscayl &>/dev/null; then
+                                nohup upscayl > /dev/null 2>&1 &
+                            fi
                         fi
                     fi
                 fi
-            fi
+            ) </dev/null >/dev/null 2>&1 &
         fi
     fi
 }

@@ -220,7 +220,7 @@ Singleton {
             }
             if (addr) {
                 Hyprland.dispatch(`hl.dsp.focus({ window = "address:${addr}" })`);
-                Hyprland.dispatch(`hl.dsp.window.bring_to_top({})`);
+                Hyprland.dispatch(`hl.dsp.window.bring_to_top()`);
             }
             return true;
         }

@@ -172,7 +172,7 @@ Item {
                     sourceSize.height: Math.max(1, Math.round(poster.height))
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
-                    cache: true
+                    cache: false
                 }
 
                 Rectangle {

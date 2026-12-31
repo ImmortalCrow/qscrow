@@ -303,7 +303,7 @@ Item {
                     source: delegateItem.thumbnailUrl
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
-                    cache: true
+                    cache: false
                     sourceSize.width: wallhavenGrid.cellWidth
                     sourceSize.height: wallhavenGrid.cellHeight
 

@@ -131,7 +131,7 @@ Item {
                         sourceSize.width: 440
                         sourceSize.height: 440
                         asynchronous: true
-                        cache: true
+                        cache: false
                     }
 
                     MaterialSymbol {

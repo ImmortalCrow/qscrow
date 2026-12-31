@@ -320,12 +320,13 @@ ContentSubsection {
                         buttonText: modelData.name
                         buttonIcon: modelData.icon ?? ""  
                         onClicked: {
+                            const dd = dropdown
+                            const widgetId = modelData.id
                             let list = root.layout.slice()
-                            list.push(modelData.id)
+                            list.push(widgetId)
                             root.onUpdate(list)
                             const keepOpen = ["visualizer", "divisor"]
-                            if (!keepOpen.includes(modelData.id)) {
-                                const dd = dropdown
+                            if (!keepOpen.includes(widgetId)) {
                                 Qt.callLater(() => { if (dd) dd.dropdownOpen = false })
                             }
                         }

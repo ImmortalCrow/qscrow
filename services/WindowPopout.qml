@@ -64,7 +64,7 @@ Singleton {
                     parts.push(`hl.dispatch(hl.dsp.window.resize({ x = ${targetW}, y = ${targetH}, relative = false }))`);
                     parts.push(`hl.dispatch(hl.dsp.window.center({}))`);
                     parts.push(`hl.dispatch(hl.dsp.window.pin({ window = "address:${addr}" }))`);
-                    parts.push(`hl.dispatch(hl.dsp.window.bring_to_top({}))`);
+                    parts.push(`hl.dispatch(hl.dsp.window.bring_to_top())`);
                     Quickshell.execDetached(["hyprctl", "eval", parts.join("; ")]);
                     ToastService.show(Translation.tr("Window Popped Out (Sticky)"), label, "picture_in_picture_alt", "info", 1800);
                 }

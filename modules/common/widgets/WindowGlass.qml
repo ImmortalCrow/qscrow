@@ -125,13 +125,18 @@ Item {
 
     function refresh() {
         const p = mapToItem(null, 0, 0)
-        if (p.x !== origin.x || p.y !== origin.y) origin = p
+        if (Math.abs(p.x - origin.x) >= 1 || Math.abs(p.y - origin.y) >= 1) {
+            origin = p
+            return true
+        }
+        return false
     }
 
     function kick(refreshLayers) {
         if (!tracking) return
-        refresh()
+        const moved = refresh()
         if (refreshLayers && win && !floating && !fullscreenSurface) GlassLayers.refresh()
+        if (!moved && !refreshLayers) return
         settleTimer.restart()
         ticker.running = true
     }
@@ -166,14 +171,14 @@ Item {
 
     Timer {
         id: ticker
-        interval: 33
+        interval: 66
         repeat: true
         onTriggered: root.refresh()
     }
 
     Timer {
         id: settleTimer
-        interval: 350
+        interval: 180
         onTriggered: ticker.running = false
     }
 
@@ -197,7 +202,7 @@ Item {
                 y: -(root.winY + root.origin.y)
                 source: "file://" + root.wallpaper
                 fillMode: Image.PreserveAspectCrop
-                sourceSize: Qt.size(Math.ceil(root.scr.width * root.scr.devicePixelRatio), Math.ceil(root.scr.height * root.scr.devicePixelRatio))
+                sourceSize: Qt.size(Math.min(1280, Math.ceil(root.scr.width * root.scr.devicePixelRatio)), Math.min(720, Math.ceil(root.scr.height * root.scr.devicePixelRatio)))
                 asynchronous: true
                 cache: true
             }

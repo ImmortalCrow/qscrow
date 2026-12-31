@@ -30,7 +30,6 @@ AbstractBackgroundWidget {
     readonly property bool useCoverColors: (shaderStyle || isUneri) && (configEntry.colorSource ?? "theme") === "cover"
     readonly property bool autoHide: configEntry.autoHide ?? false
     readonly property bool hasTiledWindow: {
-        if (!root.autoHide) return false;
         const mon = Hyprland.monitors.values.find(m => m.name === root.screenName) ?? Hyprland.focusedMonitor;
         const wsId = mon?.activeWorkspace?.id;
         if (wsId === undefined) return false;
@@ -38,12 +37,13 @@ AbstractBackgroundWidget {
         for (let i = 0; i < wins.length; i++) {
             const w = wins[i];
             if (!w || w.hidden || w.mapped === false) continue;
-            if (w.workspace?.id === wsId && !w.floating)
+            if (w.workspace?.id === wsId && (!w.floating || w.maximized || w.fullscreen))
                 return true;
         }
         return false;
     }
     readonly property bool hiddenByTiled: root.autoHide && root.hasTiledWindow
+    readonly property bool desktopCovered: root.hasTiledWindow || GlobalStates.screenLocked
 
     // Live size while the ring is being resized, written to the config on release
     property real ringSizeOverride: -1
@@ -120,7 +120,7 @@ AbstractBackgroundWidget {
 
     VisualizerEngine {
         id: levelEngine
-        active: root.shaderStyle
+        active: root.shaderStyle && !root.desktopCovered
         sensitivity: root.configEntry.sensitivity ?? 1
     }
 
@@ -132,7 +132,7 @@ AbstractBackgroundWidget {
 
     Loader {
         anchors.fill: parent
-        active: root.isBlurred && root.opacity > 0.01
+        active: root.isBlurred && root.opacity > 0.01 && !root.desktopCovered
         sourceComponent: BlurredBarsVisualizer {}
     }
 
@@ -523,6 +523,10 @@ AbstractBackgroundWidget {
         }
 
         onPointsChanged: {
+            if (root.desktopCovered) {
+                barsAnimTimer.running = false;
+                return;
+            }
             const raw = points;
             const count = bars.barCount;
             if (!raw || raw.length === 0) {
@@ -568,6 +572,10 @@ AbstractBackgroundWidget {
             repeat: true
             running: false
             onTriggered: {
+                if (root.desktopCovered) {
+                    barsAnimTimer.running = false;
+                    return;
+                }
                 const count = bars.barCount;
                 let cur = bars.displayHeights;
                 if (!cur || cur.length !== count) {
@@ -617,24 +625,24 @@ AbstractBackgroundWidget {
                 const c1 = Appearance.colors.colPrimary;
                 const c0 = Appearance.colors.colPrimaryContainer;
 
+                // Single shared gradient + single batched path fill (~15x faster than 160 separate fills)
+                const grad = ctx.createLinearGradient(0, height, 0, Math.max(0, height - maxH));
+                grad.addColorStop(0.0, c0);
+                grad.addColorStop(1.0, c1);
+                ctx.fillStyle = grad;
+
+                ctx.beginPath();
                 for (let i = 0; i < count; i++) {
                     const h = Math.min(height, Math.max(bw, cur[i] ?? bw));
                     const x = startX + i * step;
                     const y = height - h;
-                    const t = Math.min(1, h / maxH);
-                    const cr = Math.round((c1.r * t + c0.r * (1 - t)) * 255);
-                    const cg = Math.round((c1.g * t + c0.g * (1 - t)) * 255);
-                    const cb = Math.round((c1.b * t + c0.b * (1 - t)) * 255);
-                    ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
-
-                    ctx.beginPath();
                     ctx.moveTo(x, height);
                     ctx.lineTo(x, y + r);
                     ctx.arc(x + r, y + r, r, Math.PI, 0, false);
                     ctx.lineTo(x + bw, height);
                     ctx.closePath();
-                    ctx.fill();
                 }
+                ctx.fill();
             }
         }
     }

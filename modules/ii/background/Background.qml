@@ -221,7 +221,7 @@ Variants {
             duration: 1000
             easing.type: Easing.InOutQuad
             onFinished: {
-                previousWallpaper.source = bgRoot.currentWallpaperSource
+                previousWallpaper.source = ""
                 bgRoot.previousWallpaperSource = ""
                 bgRoot.transitionProgress = 1.0
                 bgRoot.videoRevealed = bgRoot.wallpaperIsVideo
@@ -265,11 +265,11 @@ Variants {
                 fillMode: Image.PreserveAspectCrop
                 // Same size as `wallpaper` so this synchronous Image reuses its cached pixmap
                 sourceSize: bgRoot.wallpaperSourceSize
-                cache: true
+                cache: false
                 mipmap: true
                 smooth: true
                 layer.enabled: true
-                visible: !bgRoot.videoRevealed
+                visible: !bgRoot.videoRevealed && bgRoot.transitionProgress < 1.0
                 opacity: bgRoot.videoRevealed ? 0 : 1
             }
 

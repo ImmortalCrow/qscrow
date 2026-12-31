@@ -107,9 +107,10 @@ Item {
                     color: Appearance.colors.colSubtext
                     elide: Text.ElideRight
                     text: {
+                        if (!root.node) return "";
                         // application.name -> description -> name
                         const app = Audio.appNodeDisplayName(root.node);
-                        const media = root.node.properties["media.name"];
+                        const media = root.node?.properties?.["media.name"];
                         return media != undefined ? `${app} • ${media}` : app;
                     }
                 }

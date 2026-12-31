@@ -230,7 +230,9 @@ Item {
                     source: delegateItem.model.thumb
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
-                    cache: true
+                    cache: false
+                    sourceSize.width: Math.max(1, Math.round(grid.cellWidth))
+                    sourceSize.height: Math.max(1, Math.round(grid.cellHeight))
 
                     layer.enabled: true
                     layer.effect: OpacityMask {
