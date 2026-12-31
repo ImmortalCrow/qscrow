@@ -301,6 +301,7 @@ hl.bind("SUPER + ALT + W", hl.dsp.global("quickshell:wallpaperNext"), {{ descrip
 hl.bind("SUPER + H", hl.dsp.global("quickshell:showDesktopPeek"), {{ description = "Window: Peek hidden desktop windows" }})
 hl.bind("SUPER + ALT + H", hl.dsp.global("quickshell:showDesktopToggle"), {{ description = "Window: Show / restore desktop" }})
 hl.bind("SUPER + SHIFT + Tab", hl.dsp.global("quickshell:stageManagerToggle"), {{ description = "Workspace: Toggle Stage Manager" }})
+hl.bind("SUPER + ALT + P", hl.dsp.global("quickshell:peelOpen"), {{ description = "Utilities: Lite Peel (wallpaper / sticker)" }})
 hl.bind("mouse:272", hl.dsp.global("quickshell:mouseClickRipple:left"), {{ non_consuming = true }}) -- [hidden]
 hl.bind("mouse:273", hl.dsp.global("quickshell:mouseClickRipple:right"), {{ non_consuming = true }}) -- [hidden]
 --##! Media
@@ -346,6 +347,7 @@ hl.layer_rule({{ match = {{ namespace = "quickshell:screensaver" }}, blur = fals
 hl.layer_rule({{ match = {{ namespace = "quickshell:accentSplash" }}, blur = false, no_anim = true }})
 hl.layer_rule({{ match = {{ namespace = "quickshell:reminders" }}, blur = false }})
 hl.layer_rule({{ match = {{ namespace = "quickshell:stageManager" }}, blur = false, no_anim = true }})
+hl.layer_rule({{ match = {{ namespace = "quickshell:peel" }}, blur = false, no_anim = true }})
 hl.layer_rule({{ match = {{ namespace = "quickshell:btPairing" }}, blur = false }})
 hl.window_rule({{ match = {{ class = "^qscrow-dropdown-term$" }}, float = true }})
 hl.window_rule({{ match = {{ class = "^qscrow-dropdown-term$" }}, center = true }})

@@ -74,7 +74,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | ⚡ **Launcher & Capture** | **Overview Tabs, Completions & Emoji Grid** | 8 category pills, compact icon-only Emoji grid, Clipboard previews, working Links & Settings tabs |
 | ⚡ **Launcher & Capture** | **Screenshot Annotation Editor & Recording** | Split instant Copy vs Edit canvas (pen, arrows, shapes, text, blur/pixelate) + HiDPI rec fixes |
 | ⚡ **Launcher & Capture** | **Searchable Window Switcher** | Instant `Alt`-release `Alt + Tab` switcher (`Alt + Q` MRU swap), scrollable zoomed grid, `P` pin & `[`/`]` order, `/` filter |
-| ⚡ **Launcher & Capture** | **Standalone Cheatsheet Overlay** | `Super + /` keybinds (clean `Vol +`/`Play` labels + Left Sidebar Super icon), interactive Timetable (weekly repeat + `.ics` import) & Periodic Table |
+| ⚡ **Launcher & Capture** | **Standalone Cheatsheet Overlay** | `Super + /` keybinds (clean `Vol +`/`Play` labels + Left Sidebar Super icon), interactive Timetable (weekly repeat + `.ics` import), Periodic Table & playable **Pokémon Mini-Game** |
 | ⚡ **Launcher & Capture** | **Compact Floating Advanced Paste** | `Super + Shift + V` neat glass menu with `1–9` text/JSON/code/case/AI transforms + MIME guard |
 | 🛠️ **Utilities & QoL** | **Desktop Utilities Overlays** | Pixel-snapping Screen Ruler (`Super+Shift+U`), Find My Mouse (`Super+Alt+U`), Click Ripples & Winter Snow (Right Sidebar toggles) |
 | 🛠️ **Utilities & QoL** | **GPU, ZRAM & Deduplicated Disk Monitor** | Multi-GPU (NVIDIA + AMD/Intel) utilization/VRAM/temp, ZRAM & Btrfs-deduplicated disks |
@@ -85,7 +85,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | 🎵 **Desktop & Bar** | **Floating Desktop Lyrics & Blurred Clock** | Synced desktop karaoke/line lyrics widget & wallpaper-blurred glass clock glyphs |
 | 🎵 **Desktop & Bar** | **Lockscreen Media, Layout & Widget Controls** | Expandable `LockMediaWidget`, always-visible XKB layout indicator & per-widget lockscreen visibility exclusions |
 | 🎵 **Desktop & Bar** | **Interactive Bar Pomodoro & Record Pill** | Bar Pomodoro pill with hover preview & interactive popup controls/steppers + live `MM:SS` recorder pill |
-| 🎵 **Desktop & Bar** | **Multi-Instance Images, Cards & Stickers** | Up to 5 instances each of Custom Images, Image Cards & Stickers via `− N/5 +` desktop menu & Settings steppers |
+| 🎵 **Desktop & Bar** | **Multi-Instance Images, Cards & Stickers** | Up to 5 Custom Images & Image Cards and up to **10 Stickers** (true aspect ratio + Copy-to-Clipboard button) via desktop menu & Settings steppers |
 | 🐱 **Mascots & Fun** | **Shimeji Cat, Bongo Cat, Bad Apple & Dino Runner** | Liftable pizza-thinking Shimeji Cat (`1–5`), BPM Bongo Cat, Kuru Kuru session mascot, Bad Apple wallpaper cutout & playable Dino/Kuru Runner |
 | 🌊 **Visuals & HUD** | **Blurred Visualizer, 25 Shaders, Hex/Slice & Tank** | Wallpaper-blurred auto-hiding Visualizer, Rotating M3 radial cover, 11 extra GPU transitions, Hex/Slice wallpaper views & animated liquid Battery Tank |
 | 🎵 **Desktop & Bar** | **GitHub Heatmap, Greeter, Desktop Icons & Show Desktop** | Synced keyless GitHub Activity bar + resizable (`1x2`/`2x2`/`2x3`) desktop widget with inline `@user` edit, Time-of-Day animated Greeter with inline edit & 1,278 non-repeating hover quotes, opt-in `~/Desktop` icons & `Super + Alt + H` / `Super + H` Show Desktop keybinds |
@@ -102,6 +102,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | 🫧 **Kazahana Aesthetics** | **Bubble Walls, Accent Splash, Uneri Visualizer & Living Scenes** | Shabon floating **Soap Bubble** wallpaper view, **Shibuki** wallpaper accent splash burst, **Uneri** liquid oil-ring visualizer, translucent **Living Wall** atmospheric overlays (`Garyu / Nagisa / Yoake / Susuki`), **Ukiyo** color scheme & **Suikin** water-drop UI audio |
 | 🧮 **Kazahana Productivity** | **Calc Pad, Screenshot Pro Tools, Timed DND, Particles & Privacy** | Live **Calc Pad** math/unit scratchpad inside `Super + G` Notes, Screenshot **Step Numbers / Spotlight / Loupe / Pretty Backdrop**, **Timed DND** (`30m / 1h / 2h / 07:00`), **Clipboard Privacy Guard + Shrink to WebP**, and single-button **Ambient Particles** (`Snow / Sakura / Bubbles / Fireflies / Leaves`) |
 | 🎒 **Pocket-Dots QoL** | **Stage Manager, BlueZ Agent, Frecency, Remote Mode & Power Report** | macOS-style edge **Stage Manager** (`Super + Shift + Tab` + Right Sidebar toggle), native **BlueZ D-Bus Bluetooth pairing agent** (PIN/passkey dialogs), **30-day frecency** app ranking, **Pixel Colony** wallpaper shader, **Remote-Access Mode** (lock-on, no screen-off/sleep), and rootless **Battery Discharge & CPU Power Report** |
+| ✂️ **Peel & Mini-Game** | **Interactive Peel Mode & Pocket Pokémon Game** | Persistent `Super + Alt + P` **Peel Mode** (hides bar/dock/widgets, RMBG-1.4 + MobileSAM click-to-peel die-cut vinyl stickers, `Ctrl` multi-select combine, instant draggable/copyable preview & 3D corner wallpaper curl) + standalone **Pocket Pokémon Mini-Game** inside `Super + /` (starters, Tall Grass battles, catching, evolutions & 8 Gym Badges) |
 
 ---
 
@@ -224,7 +225,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 <summary><strong>🪟 Searchable Window Switcher & Standalone Cheatsheet</strong></summary>
 
 - **Window Switcher (`Alt + Tab` / `Alt + Shift + Tab` / `Alt + Q` / `Ctrl + Alt + Tab`):** Visual list & scrollable zoomed-grid switcher (`G` view, `+`/`-` zoom with scrollbar & arrow auto-scroll, `M` monitor scope, `P` pin app, `[`/`]` reorder tabs, `/` pin-open search filter, `Alt + Q` instant 2-window MRU swap) that switches immediately on `Alt` release.
-- **Standalone Cheatsheet (`Super + /`):** Fast, lazy-loaded live Hyprland keybind reference (clean readable `Vol +` / `Mute` / `Play` / `Bright +` labels instead of raw `XF86*` names, plus your chosen **Left Sidebar button icon** inside Super keycaps!), interactive **Timetable** (click any slot/event to add, edit, or delete, weekly recurring schedules, and `.ics` calendar import), and interactive Periodic Table.
+- **Standalone Cheatsheet (`Super + /`):** Fast, lazy-loaded live Hyprland keybind reference (clean readable `Vol +` / `Mute` / `Play` / `Bright +` labels instead of raw `XF86*` names, plus your chosen **Left Sidebar button icon** inside Super keycaps!), interactive **Timetable** (click any slot/event to add, edit, or delete, weekly recurring schedules, and `.ics` calendar import), interactive Periodic Table, and a standalone **Pocket Pokémon Mini-Game** (starter selection, Tall Grass wild encounters, turn-based battles, catching, auto-evolutions, 8 Gym Leaders & local auto-save).
 
 </details>
 
@@ -294,7 +295,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | Shortcut | Action |
 |---|---|
 | `Super` | Overview & Tabbed Search (`All`, `Apps`, `Links`, `Commands`, `Settings`, `Emojis`, `Clipboard`, `Media`) |
-| `Super + /` | Standalone Cheatsheet (Keybinds, Timetable, Periodic Table) |
+| `Super + /` | Standalone Cheatsheet (Keybinds, Timetable, Periodic Table, Pokémon Mini-Game) |
 | `Alt + Tab` / `Alt + Q` | Instant-release Window Switcher (`Alt + Q` swaps 2 recent windows; `Ctrl + Alt + Tab` pins open) |
 | `Super + Shift + S` | Region Screenshot (Direct Copy or Edit in Annotation Canvas) |
 | `Super + Shift + V` | Compact Floating Advanced Paste (`1–9` transforms) |
@@ -311,6 +312,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | `Super + Alt + W` | Switch to next wallpaper (Wallpaper Slideshow) |
 | `Super + H` / `Super + Alt + H` | Peek hidden desktop workspace (`special:qscrow_desktop`) / Show & restore desktop windows |
 | `Super + Shift + Tab` | Toggle macOS-style Stage Manager edge workspace stacks |
+| `Super + Alt + P` | Toggle persistent **Peel Mode** (click-to-peel vinyl stickers, `Ctrl` multi-select combine, corner wallpaper curl) |
 | `Super + Escape` | Toggle Settings overlay |
 
 ---
@@ -353,6 +355,7 @@ Every extra feature degrades gracefully if its tool is missing — pick only the
 | **GPU, ZRAM, Disk & Performance HUD** | `pciutils` `util-linux` `nvidia-utils` *(NVIDIA only)* `mangohud` *(optional FPS)* | — | `nvidia-smi`/NVML for NVIDIA GPUs; AMD/Intel read sysfs automatically |
 | **Connected Devices & Screen Time Widgets** | `upower` `python` *(or `rust` for `qscrow-core`)* | — | `upower` for wireless peripheral batteries; accelerated natively by `qscrow-core` when built |
 | **PipeWire Audio & Bluetooth** | `pipewire-pulse` `wireplumber` `bluez` `bluez-utils` | — | `pactl` powers the Devices tab & peak meter; `bluez` powers fallback |
+| **Peel Mode (`Super + Alt + P`)** | `grim` `wl-clipboard` `uv` *(optional for AI cutouts)* | — | Run `~/.config/quickshell/qscrow/scripts/peel/install-models.sh` once to install `onnxruntime` + MobileSAM & RMBG-1.4 (~74 MB) |
 
 <details>
 <summary><strong>⚡ Copy-paste Arch install blocks (All Recommended Extras)</strong></summary>
@@ -503,7 +506,7 @@ Huge thanks to the people whose work made `qscrow` possible:
 - **[@HyDE-Project](https://github.com/HyDE-Project/HyDE)** — for inspiring Live Hyprland GPU Screen Shaders (`decoration:screen_shader`), Unified Desktop Workflow modes (*Power Saver, Focus, Game Mode, Presentation*), Unicode & Nerd Font Glyph Picker, Clipboard Favorites, Smart Low-Battery Auto Power Saver, and the opt-in Safe Close Guard (`dontkillsteam`) 🎨⚡🛡️
 - **[@mylinuxforwork](https://github.com/mylinuxforwork) / [ML4W](https://github.com/mylinuxforwork/dotfiles)** — for inspiring Automated Wallpaper Slideshow, System Maintenance & Shell Health Check, and Quick Dock visibility/pin shortcuts 🖼️🗂️🛠️
 - **[@NeshHari](https://github.com/NeshHari) / [Kazahana](https://github.com/NeshHari/Kazahana)** — for inspiring the Shabon Soap Bubble wallpaper view, Shibuki accent splash burst, Uneri liquid oil-ring visualizer, translucent Living Reactive Wallpaper overlays, Utakata live math/unit scratchpad, Screenshot Editor Step Numbers / Spotlight / Loupe / Pretty Backdrop, Clipboard Privacy Guard & WebP shrink, Timed Do Not Disturb, Ukiyo color scheme, seasonal ambient particles (Sakura / Bubbles / Fireflies / Leaves), and Suikin procedural water-drop micro UI audio 🫧🌸💧
-- **[@diegoMalagrida](https://github.com/diegoMalagrida) / [pocket-dots](https://github.com/diegoMalagrida/pocket-dots)** — for inspiring macOS-style Stage Manager workspace stacks, the BlueZ D-Bus pairing agent (`bt-agent`), 30-day frecency app ranking (with [Impasto](https://github.com/andreumassanet/impasto)), the Pixel Colony cellular wallpaper transition shader, Remote-Access Mode (`remote-mode`), and the rootless Battery Discharge & CPU Power Report 🎒🔋📡
+- **[@diegoMalagrida](https://github.com/diegoMalagrida) / [pocket-dots](https://github.com/diegoMalagrida/pocket-dots)** — for inspiring macOS-style Stage Manager workspace stacks, the BlueZ D-Bus pairing agent (`bt-agent`), 30-day frecency app ranking (with [Impasto](https://github.com/andreumassanet/impasto)), the Pixel Colony cellular wallpaper transition shader, Remote-Access Mode (`remote-mode`), the rootless Battery Discharge & CPU Power Report, interactive Peel Mode (MobileSAM + RMBG-1.4 die-cut stickers & 3D corner wallpaper curl), and the Pokémon trainer concept 🎒🔋✂️
 - **[@P3DROVFX](https://github.com/P3DROVFX)** — for [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx), used as the reference for the phone integration feature 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — for providing the weather API integration that made the weather widget possible 🙌
 - **[@StarS2112](https://github.com/StarS2112)** — for showcasing `end4-pC` 🙌

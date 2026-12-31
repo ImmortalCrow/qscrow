@@ -28,7 +28,7 @@ Scope {
             && (Config.options.appearance.fakeScreenRounding === 1 || (Config.options.appearance.fakeScreenRounding === 2 && !fullscreen))
         readonly property real frameInset: Config.options.bar.frameThickness
         readonly property bool showFrameCorner: Config.options.bar.showFrame && !fullscreen
-        visible: showFakeRounding || Config.options.sidebar.cornerOpen.enable || showFrameCorner
+        visible: !GlobalStates.peelHideWidgets && (showFakeRounding || Config.options.sidebar.cornerOpen.enable || showFrameCorner)
         property var corner
 
         exclusionMode: ExclusionMode.Ignore

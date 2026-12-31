@@ -17,6 +17,7 @@ Singleton {
 
     // customImages — persisted in its own file to avoid JsonObject re-read crashes
     readonly property int maxMultiWidgetCount: 5
+    readonly property int maxStickerCount: 10
     property var customImages: []
     property var imageCards: []
     property var stickers: []
@@ -218,9 +219,37 @@ Singleton {
     }
     function addSticker() {
         const current = Array.isArray(root.stickers) ? root.stickers : [];
-        if (current.length >= root.maxMultiWidgetCount) return false;
+        if (current.length >= root.maxStickerCount) return false;
         const offset = current.length * 36;
         root.stickers = [...current, { enable: true, placementStrategy: "free", x: 380 + offset, y: 140 + offset, path: "", size: 200, rotation: 0, outlineColor: "#ffffff", outlineWidth: 8 }];
+        _saveStickers();
+        return true;
+    }
+    function addStickerWithPath(imagePath, xPos, yPos, widthPx, heightPx, outlineWidthPx, liveAddr, liveClass, liveCrop, liveKind, liveAccent) {
+        const current = Array.isArray(root.stickers) ? root.stickers : [];
+        if (current.length >= root.maxStickerCount) return false;
+        const w = Math.max(48, Math.min(960, Number(widthPx) || 200));
+        const h = Math.max(48, Math.min(960, Number(heightPx) || w));
+        const sz = Math.max(w, h);
+        const aspect = w / h;
+        const ow = outlineWidthPx === undefined ? 0 : Math.max(0, Number(outlineWidthPx) || 0);
+        root.stickers = [...current, {
+            enable: true,
+            placementStrategy: "free",
+            x: Number.isFinite(Number(xPos)) ? Number(xPos) : 320,
+            y: Number.isFinite(Number(yPos)) ? Number(yPos) : 160,
+            path: String(imagePath ?? ""),
+            size: sz,
+            aspectRatio: aspect,
+            rotation: 0,
+            outlineColor: "#ffffff",
+            outlineWidth: ow,
+            liveWindowAddr: String(liveAddr ?? ""),
+            liveWindowClass: String(liveClass ?? ""),
+            liveCrop: Array.isArray(liveCrop) ? liveCrop : null,
+            liveKind: String(liveKind ?? ""),
+            liveAccent: String(liveAccent ?? "")
+        }];
         _saveStickers();
         return true;
     }

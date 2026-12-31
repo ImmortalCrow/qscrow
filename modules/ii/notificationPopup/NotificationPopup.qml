@@ -15,7 +15,7 @@ Scope {
 
     PanelWindow {
         id: root
-        visible: (Config.options.notifications.style !== "bubble" || Config.options.bar.vertical) && (Notifications.popupList.length > 0) && !GlobalStates.screenLocked && !GlobalStates.dynamicIslandEnabled
+        visible: (Config.options.notifications.style !== "bubble" || Config.options.bar.vertical) && (Notifications.popupList.length > 0) && !GlobalStates.screenLocked && !GlobalStates.dynamicIslandEnabled && !GlobalStates.peelHideWidgets
         screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? null
 
         property string position: {

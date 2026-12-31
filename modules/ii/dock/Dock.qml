@@ -57,7 +57,8 @@ Scope {
             id: dockRoot
             required property var modelData
             screen: modelData.screen
-            visible: !GlobalStates.screenLocked
+            visible: !GlobalStates.screenLocked && !GlobalStates.peelHideWidgets
+            contentItem.opacity: GlobalStates.peelHideWidgets ? 0 : 1
 
             readonly property bool macos: DockStyle.magnifying
             readonly property bool hug: Config.options.dock.style === "hug"

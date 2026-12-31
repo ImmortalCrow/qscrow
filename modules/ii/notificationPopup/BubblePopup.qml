@@ -12,7 +12,7 @@ PanelWindow {
     readonly property string position: Notifications.popupPosition
     readonly property bool isTop: position.startsWith("top")
     readonly property alias stack: bubbles
-    visible: bubbles.allowed && bubbles.active
+    visible: bubbles.allowed && bubbles.active && !GlobalStates.peelHideWidgets
     screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
     anchors {
         top: root.isTop

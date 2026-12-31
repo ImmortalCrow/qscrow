@@ -89,6 +89,13 @@ Variants {
 
         property real transitionProgress: 1.0
         property bool transitionPending: false
+        onTransitionProgressChanged: {
+            if (bgRoot.screen === Quickshell.screens[0] || bgRoot.transitionPending || bgRoot.transitionProgress < 1.0)
+                GlobalStates.wallpaperTransitioning = bgRoot.transitionPending || bgRoot.transitionProgress < 1.0
+        }
+        onTransitionPendingChanged: {
+            GlobalStates.wallpaperTransitioning = bgRoot.transitionPending || bgRoot.transitionProgress < 1.0
+        }
 
         readonly property bool overlayTakesKeyboard: GlobalStates.screenLocked
             || GlobalStates.overviewOpen
@@ -478,6 +485,7 @@ Variants {
                 }
 
                 WidgetsLoader {
+                    visible: !GlobalStates.peelHideWidgets
                     screen: bgRoot.screen
                     wallpaperItem: Collage.enabled && collageLoader.item ? collageLoader.item : wallpaper
                     wallpaperSafetyTriggered: bgRoot.wallpaperSafetyTriggered

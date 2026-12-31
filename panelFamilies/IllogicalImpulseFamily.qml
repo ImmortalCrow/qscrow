@@ -16,6 +16,7 @@ import qs.modules.ii.notificationPopup
 import qs.modules.ii.onScreenDisplay
 import qs.modules.ii.onScreenKeyboard
 import qs.modules.ii.overview
+import qs.modules.ii.peel
 import qs.modules.ii.windowSwitcher
 import qs.modules.ii.polkit
 import qs.modules.ii.settings
@@ -68,6 +69,7 @@ Scope {
     PanelLoader { component: StatusToasts {} }
     PanelLoader { component: BluetoothPairingDialog {} }
     PanelLoader { component: StageManager {} }
+    PanelLoader { component: PeelOverlay {} }
     PanelLoader { component: ScreenRuler {} }
     PanelLoader { component: SessionScreen {} }
     PanelLoader { component: SidebarLeft {} }

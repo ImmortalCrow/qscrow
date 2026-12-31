@@ -30,6 +30,8 @@ Scope {
             component: PanelWindow {
                 id: barRoot
                 screen: barLoader.modelData
+                visible: !GlobalStates.peelHideWidgets
+                contentItem.opacity: GlobalStates.peelHideWidgets ? 0 : 1
 
                 property var brightnessMonitor: Brightness.getMonitorForScreen(barLoader.modelData)
                 

@@ -20,7 +20,7 @@ Scope {
 
     Loader {
         id: toastLoader
-        active: ToastService.toasts.length > 0
+        active: ToastService.toasts.length > 0 && !GlobalStates.peelHideWidgets
 
         sourceComponent: PanelWindow {
             id: win

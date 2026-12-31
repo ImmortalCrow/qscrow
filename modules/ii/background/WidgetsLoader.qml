@@ -218,9 +218,15 @@ Item {
                         stickerIndex: index
                         imagePath: modelData.path ?? ""
                         stickerSize: modelData.size ?? 200
+                        stickerAspect: modelData.aspectRatio ?? 0
                         stickerRotation: modelData.rotation ?? 0
                         outlineColor: modelData.outlineColor ?? "#ffffff"
                         outlineWidth: modelData.outlineWidth ?? 8
+                        liveWindowAddr: modelData.liveWindowAddr ?? ""
+                        liveWindowClass: modelData.liveWindowClass ?? ""
+                        liveCrop: modelData.liveCrop ?? null
+                        liveKind: modelData.liveKind ?? ""
+                        liveAccent: modelData.liveAccent ?? ""
                         screenWidth: root.screen.width
                         screenHeight: root.screen.height
                         scaledScreenWidth: root.screen.width

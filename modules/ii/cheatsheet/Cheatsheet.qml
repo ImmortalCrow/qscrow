@@ -29,6 +29,10 @@ Scope { // Scope
             "icon": "experiment",
             "name": Translation.tr("Elements")
         },
+        {
+            "icon": "pets",
+            "name": Translation.tr("Pokémon")
+        },
         ...root.extensionCheatsheetTabs.map(p => ({icon: p.icon, name: p.title}))
     ]
 
@@ -165,7 +169,7 @@ Scope { // Scope
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         spacing: 10
-                        currentIndex: Math.max(0, Math.min(2, Persistent.states.cheatsheet.tabIndex))
+                        currentIndex: Math.max(0, Math.min(3, Persistent.states.cheatsheet.tabIndex))
                         onCurrentIndexChanged: {
                             Persistent.states.cheatsheet.tabIndex = currentIndex;
                         }
@@ -174,6 +178,7 @@ Scope { // Scope
                             if (currentIndex === 0) return timetableLoader.item;
                             if (currentIndex === 1) return keybindsLoader.item;
                             if (currentIndex === 2) return periodicLoader.item;
+                            if (currentIndex === 3) return pokemonLoader.item;
                             return null;
                         }
                         implicitWidth: Math.max(640, activePage?.implicitWidth ?? 900)
@@ -197,6 +202,12 @@ Scope { // Scope
                             active: swipeView.currentIndex === 2
                             asynchronous: true
                             sourceComponent: CheatsheetPeriodicTable {}
+                        }
+                        Loader {
+                            id: pokemonLoader
+                            active: swipeView.currentIndex === 3
+                            asynchronous: false
+                            sourceComponent: CheatsheetPokemonGame {}
                         }
                     }
                 }

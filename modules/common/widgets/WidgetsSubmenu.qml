@@ -140,7 +140,7 @@ Item {
                         StyledText {
                             Layout.preferredWidth: 28
                             horizontalAlignment: Text.AlignHCenter
-                            text: `${menuRow.count}/${DesktopWidgets.maxMultiInstances}`
+                            text: `${menuRow.count}/${DesktopWidgets.maxInstances(menuRow.modelData.key)}`
                             font.pixelSize: Appearance.font.pixelSize.smaller
                             font.weight: Font.DemiBold
                             color: menuRow.count > 0 ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
@@ -150,7 +150,7 @@ Item {
                             implicitHeight: 24
                             buttonRadius: 12
                             colBackground: Appearance.colors.colPrimaryContainer
-                            enabled: menuRow.count < DesktopWidgets.maxMultiInstances
+                            enabled: menuRow.count < DesktopWidgets.maxInstances(menuRow.modelData.key)
                             opacity: enabled ? 1 : 0.35
                             onClicked: DesktopWidgets.addInstance(menuRow.modelData.key)
                             contentItem: MaterialSymbol {

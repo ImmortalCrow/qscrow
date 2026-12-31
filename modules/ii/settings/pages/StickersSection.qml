@@ -93,12 +93,12 @@ ContentSection {
     GroupedList {
         RippleButtonWithIcon {
             Layout.fillWidth: true
-            enabled: Config.stickers.length < Config.maxMultiWidgetCount
+            enabled: Config.stickers.length < Config.maxStickerCount
             opacity: enabled ? 1 : 0.5
             materialIcon: "add"
-            mainText: Config.stickers.length < Config.maxMultiWidgetCount
-                ? Translation.tr("Add Sticker (%1/%2)").arg(Config.stickers.length).arg(Config.maxMultiWidgetCount)
-                : Translation.tr("Maximum reached (%1/%2)").arg(Config.stickers.length).arg(Config.maxMultiWidgetCount)
+            mainText: Config.stickers.length < Config.maxStickerCount
+                ? Translation.tr("Add Sticker (%1/%2)").arg(Config.stickers.length).arg(Config.maxStickerCount)
+                : Translation.tr("Maximum reached (%1/%2)").arg(Config.stickers.length).arg(Config.maxStickerCount)
             onClicked: Config.addSticker()
         }
     }

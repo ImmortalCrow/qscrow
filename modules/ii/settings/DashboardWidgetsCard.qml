@@ -165,8 +165,8 @@ DashboardCard {
                                     Layout.fillWidth: true
                                     text: tile.isMulti
                                         ? (tile.count > 0
-                                            ? Translation.tr("%1 / %2 active").arg(tile.count).arg(DesktopWidgets.maxMultiInstances)
-                                            : Translation.tr("Off (max %1)").arg(DesktopWidgets.maxMultiInstances))
+                                            ? Translation.tr("%1 / %2 active").arg(tile.count).arg(DesktopWidgets.maxInstances(tile.modelData.key))
+                                            : Translation.tr("Off (max %1)").arg(DesktopWidgets.maxInstances(tile.modelData.key)))
                                         : (tile.on ? Translation.tr("On desktop") : Translation.tr("Off"))
                                     elide: Text.ElideRight
                                     font.pixelSize: Appearance.font.pixelSize.smaller
@@ -205,7 +205,7 @@ DashboardCard {
                             implicitWidth: 24
                             implicitHeight: 24
                             buttonRadius: 12
-                            enabled: tile.count < DesktopWidgets.maxMultiInstances
+                            enabled: tile.count < DesktopWidgets.maxInstances(tile.modelData.key)
                             opacity: enabled ? 1 : 0.35
                             colBackground: Appearance.colors.colPrimary
                             onClicked: DesktopWidgets.addInstance(tile.modelData.key)

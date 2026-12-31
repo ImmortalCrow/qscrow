@@ -83,9 +83,12 @@ Scope {
         return filtered;
     }
 
+    readonly property bool hasCavaSticker: Array.isArray(Config.stickers)
+        && Config.stickers.some(s => s && s.enable !== false && s.liveKind === "cava")
+
     Process {
         id: cavaProc
-        running: (GlobalStates.mediaControlsOpen ||
+        running: ((GlobalStates.mediaControlsOpen ||
             GlobalStates.sidebarRightOpen ||
             GlobalStates.sidebarLeftOpen ||
             GlobalStates.equalizerOpen ||
@@ -96,7 +99,8 @@ Scope {
                 (Config.options.bar.dynamicIsland.visualizerStyle === "dots" && !Config.options.bar.dynamicIsland.showMediaControls))) ||
             Config.options.bar.layouts.rightLayout.includes("visualizer") ||
             Config.options.background.widgets.visualizer.enable)
-            && (MprisController.activePlayer?.isPlaying ?? false)
+            && (MprisController.activePlayer?.isPlaying ?? false))
+            || (root.hasCavaSticker && !GlobalStates.screenLocked)
         onRunningChanged: {
             if (!cavaProc.running) {
                 GlobalStates.visualizerPoints = [];

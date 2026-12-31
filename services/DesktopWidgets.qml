@@ -36,6 +36,9 @@ Singleton {
     readonly property int enabledCount: catalog.filter(w => isEnabled(w.key)).length
 
     readonly property int maxMultiInstances: Config.maxMultiWidgetCount
+    function maxInstances(key) {
+        return key === "sticker" ? Config.maxStickerCount : Config.maxMultiWidgetCount;
+    }
 
     function isMulti(key) {
         return key === "customImage" || key === "imageCard" || key === "sticker";

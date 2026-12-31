@@ -30,6 +30,8 @@ Scope {
             component: PanelWindow { // Bar window
                 id: barRoot
                 screen: barLoader.modelData
+                visible: !GlobalStates.peelHideWidgets
+                contentItem.opacity: GlobalStates.peelHideWidgets ? 0 : 1
 
                 Timer {
                     id: showBarTimer
