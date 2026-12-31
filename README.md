@@ -38,7 +38,7 @@ I always wanted to try out **every** cool Hyprland dotfile and Quickshell fork o
 The problem? Switching between dotfiles every week is **massively time-consuming** (and usually ends with broken configs at 3 AM).
 
 So I had a completely reasonable idea:  
-**Why not take the best features from tons of forks and dotfiles and merge them all into ONE place** — engineered cleanly so they **don't break**, **don't eat your RAM/CPU**, and give you **tons of GUI toggles, menus, and live controls** so you can customize your entire desktop with clicks instead of hunting through code?
+**Why not take the best features from tons of forks and dotfiles and merge them all into ONE place** — engineered cleanly (supposed to be), but they **don't break** (at least for me), **don't eat your RAM/CPU**, and give you **tons of GUI toggles, menus, and live controls** so you can customize your entire desktop with clicks instead of hunting through code?
 
 <p align="center">
   <img src="screenshots/our_code.jpg" alt="I don't steal ur code, I share our code" width="320" style="border-radius: 14px;" />
