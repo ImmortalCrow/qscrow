@@ -2,11 +2,76 @@ pragma Singleton
 
 import qs
 import qs.modules.common
+import qs.modules.common.functions
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 Singleton {
     id: root
+
+    property bool checkingDots: false
+    property bool dotsUpdateAvailable: false
+    property string localCommit: ""
+    property string remoteCommit: ""
+    property string remoteSummary: ""
+    property double _lastCheckedMs: 0
+
+    readonly property string _versionFilePath: FileUtils.trimFileProtocol(Quickshell.shellPath(".qscrow-version"))
+
+    function checkForUpdates(force) {
+        const now = Date.now()
+        // Throttle automatic checks to at most once every 6 hours unless forced
+        if (!force && root._lastCheckedMs > 0 && (now - root._lastCheckedMs) < 6 * 60 * 60 * 1000) {
+            return
+        }
+        if (dotsCheckProc.running) return
+        root._lastCheckedMs = now
+        root.checkingDots = true
+        dotsCheckProc.running = true
+    }
+
+    Process {
+        id: dotsCheckProc
+        running: false
+        command: [
+            "bash", "-c",
+            'LOCAL=""; [ -f "$1" ] && LOCAL="$(head -n 1 "$1" | tr -d "[:space:]")"; ' +
+            'REMOTE="$(curl -fsSL --max-time 4 -H "Accept: application/vnd.github+json" "https://api.github.com/repos/ImmortalCrow/qscrow/commits/main" 2>/dev/null || true)"; ' +
+            'printf "%s\\n---SPLIT---\\n%s" "$LOCAL" "$REMOTE"',
+            "dots-check",
+            root._versionFilePath
+        ]
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.checkingDots = false
+                const raw = this.text ?? ""
+                const sepIdx = raw.indexOf("\n---SPLIT---\n")
+                if (sepIdx < 0) return
+                const localFull = raw.substring(0, sepIdx).trim()
+                const jsonText = raw.substring(sepIdx + 12).trim()
+                if (localFull.length >= 7) {
+                    root.localCommit = localFull.substring(0, 7)
+                }
+                if (jsonText.length === 0) return
+                try {
+                    const parsed = JSON.parse(jsonText)
+                    const remoteFull = String(parsed?.sha ?? "").trim()
+                    const msg = String(parsed?.commit?.message ?? "").split("\n")[0].trim()
+                    if (remoteFull.length >= 7) {
+                        root.remoteCommit = remoteFull.substring(0, 7)
+                        root.remoteSummary = msg
+                        root.dotsUpdateAvailable = (localFull.length >= 7)
+                            ? !remoteFull.startsWith(localFull) && !localFull.startsWith(remoteFull)
+                            : false
+                    }
+                } catch (_) {
+                    // Offline or rate-limited: fail silently
+                }
+            }
+        }
+    }
 
     function _execInTerminal(commandArgs) {
         const configured = (Config.options?.apps?.terminal ?? "").trim()
@@ -100,6 +165,7 @@ Singleton {
                 echo "Error: downloaded archive is missing shell.qml; aborting without modifying \$TARGET." >&2
                 exit 1
             fi
+            git -C "\$TMP_DIR/qscrow" rev-parse HEAD > "\$TMP_DIR/qscrow/.qscrow-version" 2>/dev/null || true
             rm -rf -- "\$TMP_DIR/qscrow/.git"
 
             HAD_RUST_CORE=0

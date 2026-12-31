@@ -728,7 +728,7 @@ Item {
                                 buttonRadius: 20
                                 colBackground: Qt.rgba(1, 1, 1, 0.1)
                                 colBackgroundHover: Qt.rgba(1, 1, 1, 0.2)
-                                downAction: () => Updates.refresh()
+                                downAction: () => { Updates.refresh(); DotsUpdater.checkForUpdates(true) }
                                 contentItem: Item {
                                     MaterialSymbol {
                                         anchors.centerIn: parent
@@ -770,26 +770,47 @@ Item {
                             }
 
                             RippleButton {
+                                id: updateDotsBtn
                                 Layout.fillWidth: true
                                 implicitHeight: 38
                                 buttonRadius: 19
-                                colBackground: Qt.rgba(1, 1, 1, 0.12)
-                                colBackgroundHover: Qt.rgba(1, 1, 1, 0.22)
+                                colBackground: DotsUpdater.dotsUpdateAvailable
+                                    ? Appearance.colors.colPrimary
+                                    : Qt.rgba(1, 1, 1, 0.12)
+                                colBackgroundHover: DotsUpdater.dotsUpdateAvailable
+                                    ? Appearance.colors.colPrimary
+                                    : Qt.rgba(1, 1, 1, 0.22)
                                 downAction: () => DotsUpdater.runUpdateDots()
+                                Component.onCompleted: DotsUpdater.checkForUpdates(false)
                                 contentItem: RowLayout {
                                     spacing: 6
                                     Item { Layout.fillWidth: true }
                                     MaterialSymbol {
                                         text: "deployed_code_update"
                                         iconSize: 18
-                                        color: Appearance.colors.colOnTertiaryContainer
+                                        color: DotsUpdater.dotsUpdateAvailable
+                                            ? Appearance.colors.colOnPrimary
+                                            : Appearance.colors.colOnTertiaryContainer
                                     }
                                     StyledText {
-                                        text: Translation.tr("Update Dots")
+                                        text: DotsUpdater.dotsUpdateAvailable
+                                            ? Translation.tr("Update Dots · New")
+                                            : Translation.tr("Update Dots")
                                         font.weight: Font.Medium
-                                        color: Appearance.colors.colOnTertiaryContainer
+                                        color: DotsUpdater.dotsUpdateAvailable
+                                            ? Appearance.colors.colOnPrimary
+                                            : Appearance.colors.colOnTertiaryContainer
                                     }
                                     Item { Layout.fillWidth: true }
+                                }
+                                StyledToolTip {
+                                    extraVisibleCondition: updateDotsBtn.hovered && (DotsUpdater.dotsUpdateAvailable || DotsUpdater.localCommit.length > 0)
+                                    text: DotsUpdater.dotsUpdateAvailable
+                                        ? Translation.tr("Update available (%1 → %2)\n%3")
+                                            .arg(DotsUpdater.localCommit)
+                                            .arg(DotsUpdater.remoteCommit)
+                                            .arg(DotsUpdater.remoteSummary)
+                                        : Translation.tr("qscrow is up to date (%1)").arg(DotsUpdater.localCommit)
                                 }
                             }
                         }

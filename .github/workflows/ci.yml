@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  rust:
+    name: Rust (qscrow-core)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run cargo test
+        run: cargo test --manifest-path rust/qscrow-core/Cargo.toml
+      - name: Verify release build
+        run: cargo build --release --manifest-path rust/qscrow-core/Cargo.toml
+
+  python-and-shell:
+    name: Python tests & Script syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: python3 -m pip install --upgrade pytest
+      - name: Run Python unit tests
+        run: pytest -q tests
+      - name: Check Python script syntax
+        run: |
+          find scripts -type f -name '*.py' -print0 | xargs -0 python3 -m py_compile
+      - name: Check Bash script syntax
+        run: |
+          bash -n install.sh
+          while IFS= read -r -d '' f; do
+            bash -n "$f"
+          done < <(find scripts -type f -name '*.sh' -print0)

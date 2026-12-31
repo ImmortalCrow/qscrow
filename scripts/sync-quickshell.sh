@@ -86,6 +86,8 @@ RSYNC_EXCLUDES=(
     --exclude='*.local'
     --exclude='.cache/'
     --exclude='rust/qscrow-core/target/'
+    --filter='P .qscrow-version'
+    --exclude='.qscrow-version'
 )
 
 RSYNC_EXTRA=()
@@ -110,4 +112,7 @@ else
         exit 0
     fi
     rsync -a --delete --delete-excluded "${RSYNC_EXCLUDES[@]}" "${RSYNC_EXTRA[@]}" "$REPO_DIR/" "$TARGET_DIR/"
+    if [[ "$DRY_RUN" -eq 0 ]] && command -v git >/dev/null 2>&1 && [[ -d "$REPO_DIR/.git" ]]; then
+        git -C "$REPO_DIR" rev-parse HEAD > "$TARGET_DIR/.qscrow-version" 2>/dev/null || true
+    fi
 fi

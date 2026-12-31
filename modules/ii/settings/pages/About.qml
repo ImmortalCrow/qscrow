@@ -103,17 +103,37 @@ ContentPage {
                 Layout.alignment: Qt.AlignBottom | Qt.AlignRight
                 spacing: 8
                 RippleButton {
-                    buttonText: Translation.tr("Update Dots")
+                    id: aboutUpdateDotsBtn
+                    buttonText: DotsUpdater.dotsUpdateAvailable
+                        ? Translation.tr("Update Dots · New")
+                        : Translation.tr("Update Dots")
                     buttonRadius: Appearance.rounding.full
-                    colBackground: Appearance.colors.colPrimaryContainer
-                    colBackgroundHover: Appearance.colors.colPrimaryContainerHover
+                    colBackground: DotsUpdater.dotsUpdateAvailable
+                        ? Appearance.colors.colPrimary
+                        : Appearance.colors.colPrimaryContainer
+                    colBackgroundHover: DotsUpdater.dotsUpdateAvailable
+                        ? Appearance.colors.colPrimary
+                        : Appearance.colors.colPrimaryContainerHover
                     Layout.preferredHeight: 44
                     downAction: () => runUpdateDots()
+                    Component.onCompleted: DotsUpdater.checkForUpdates(false)
                     contentItem: StyledText {
                         text: parent.buttonText
+                        color: DotsUpdater.dotsUpdateAvailable
+                            ? Appearance.colors.colOnPrimary
+                            : Appearance.colors.colOnPrimaryContainer
                         horizontalAlignment: Text.AlignHCenter
                         leftPadding: 10
                         rightPadding: 10
+                    }
+                    StyledToolTip {
+                        extraVisibleCondition: aboutUpdateDotsBtn.hovered && (DotsUpdater.dotsUpdateAvailable || DotsUpdater.localCommit.length > 0)
+                        text: DotsUpdater.dotsUpdateAvailable
+                            ? Translation.tr("Update available (%1 → %2)\n%3")
+                                .arg(DotsUpdater.localCommit)
+                                .arg(DotsUpdater.remoteCommit)
+                                .arg(DotsUpdater.remoteSummary)
+                            : Translation.tr("qscrow is up to date (%1)").arg(DotsUpdater.localCommit)
                     }
                 }
             }
