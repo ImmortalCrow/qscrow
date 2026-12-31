@@ -88,7 +88,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | 🎵 **Desktop & Bar** | **Multi-Instance Images, Cards & Stickers** | Up to 5 instances each of Custom Images, Image Cards & Stickers via `− N/5 +` desktop menu & Settings steppers |
 | 🐱 **Mascots & Fun** | **Shimeji Cat, Bongo Cat, Bad Apple & Dino Runner** | Liftable pizza-thinking Shimeji Cat (`1–5`), BPM Bongo Cat, Kuru Kuru session mascot, Bad Apple wallpaper cutout & playable Dino/Kuru Runner |
 | 🌊 **Visuals & HUD** | **Blurred Visualizer, 25 Shaders, Hex/Slice & Tank** | Wallpaper-blurred auto-hiding Visualizer, Rotating M3 radial cover, 11 extra GPU transitions, Hex/Slice wallpaper views & animated liquid Battery Tank |
-| 🎵 **Desktop & Bar** | **GitHub Heatmap, Greeter, Desktop Icons & Show Desktop** | Keyless GitHub Activity bar + desktop widget, Time-of-Day animated Greeter, opt-in `~/Desktop` icons & `Super + Alt + H` / `Super + H` Show Desktop keybinds |
+| 🎵 **Desktop & Bar** | **GitHub Heatmap, Greeter, Desktop Icons & Show Desktop** | Synced keyless GitHub Activity bar + resizable (`1x2`/`2x2`/`2x3`) desktop widget with inline `@user` edit, Time-of-Day animated Greeter with inline edit & 1,278 non-repeating hover quotes, opt-in `~/Desktop` icons & `Super + Alt + H` / `Super + H` Show Desktop keybinds |
 | 🛠️ **Utilities & QoL** | **Window Inspector, Recordings, Sounds, GameMode & Solar** | Hyprland Window Inspector (with `SIGKILL` Force Kill), Recordings Browser, 24 Notification chimes + per-app muting, Auto-GameMode targets, BT Auto-Reconnect, Solar Light/Dark, Idle Auto-Inhibit & Status Toasts |
 | 🛠️ **Utilities & QoL** | **Quick Accent Picker & Zerochan Booru** | PowerToys-style `Super + Ctrl + A` accent strip with instant armed indicator + fixed Zerochan RSS feed & tag autocomplete |
 | 🎬 **Media & Walls** | **ImageMagick Wallpaper Effects & Lo-Fi Radio** | 12 non-destructive ImageMagick filters + Reset (desktop menu & Wallpaper Selector) + Right Sidebar Lo-Fi / Online Radio & `~/Music` shuffle player (`mpv`) |
@@ -96,9 +96,9 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | 🛠️ **Utilities & QoL** | **Laptop Hardware, Monitor Profiles, 4-Way Tiling & Rainbow Borders** | Airplane Mode (`rfkill`), Touchpad & Keyboard Backlight quick toggles, Multi-Monitor Profiles, live 4-way `Dwindle / Master / Scrolling / Monocle` switcher, Animated Rainbow Borders & 4 extra animation presets |
 | ⏱️ **Productivity & Shell** | **Quick Reminders, Sticky PiP, CWD Terminal & Firefox PWAs** | `Super + Alt + T` countdown reminders + bar pill, `Super + Shift + O` sticky floating PiP, `Super + Shift + Enter` terminal in active CWD & Firefox/Zen frameless Webapps |
 | 🌌 **Visuals & Styling** | **Retro/Matrix Screensaver & Live Font Switcher** | 4-style Material You fullscreen screensaver (*Matrix Rain, ASCII Clock, Warp Starfield, Bouncing Logo*) + live UI/Monospace font switcher with Kitty sync |
-| 🌌 **Visuals & Styling** | **Live Hyprland Screen Shaders & Unified Workflows** | 7 bundled GLSL GPU screen shaders (*Vibrance, Reading/Paper, Blue Light, Grayscale, CRT, Night Dimmer, Invert*) + unified **Power & Mode** workflows (*Balanced, Power Saver, Focus, Game Mode, Presentation*) & Auto Power Saver on low battery |
+| 🌌 **Visuals & Styling** | **Live Hyprland Screen Shaders & Unified Workflows** | 7 bundled GLSL GPU screen shaders (*Vibrance, Reading/Paper, Blue Light, Grayscale, CRT, Night Dimmer, Invert* — left-click toggle, right-click cycle) + unified **Power & Mode** workflows & opt-in Auto Power Saver on low battery or AC unplug |
 | ⚡ **Launcher & Capture** | **Glyph Picker, Clipboard Favorites & Safe Close Guard** | Searchable Unicode & Nerd Font **Glyphs & Symbols** tab inside Overview, permanent **Clipboard Favorites / Snippets**, and opt-in **Safe Close Guard** hiding protected background apps on `Super + Q` |
-| 🛠️ **Utilities & QoL** | **Sidepad Drawer, Wallpaper Slideshow, Dock Hotkeys & Health Check** | Any-app slide-in edge **Sidepad** (`Super + Shift + D`), smart **Wallpaper Slideshow** (`Super + Alt + W`), instant **Dock** toggle/pin (`Super + Ctrl/Alt + D`), and **Maintenance & Shell Health** diagnostics |
+| 🛠️ **Utilities & QoL** | **DropShelf, Wallpaper Slideshow, Dock Hotkeys & Health Check** | Floating drag-and-drop **DropShelf** staging tray (`Super + Shift + F`), smart **Wallpaper Slideshow** (`Super + Alt + W`), instant **Dock** toggle/pin (`Super + Ctrl/Alt + D`), and **Maintenance & Shell Health** diagnostics |
 | 🫧 **Kazahana Aesthetics** | **Bubble Walls, Accent Splash, Uneri Visualizer & Living Scenes** | Shabon floating **Soap Bubble** wallpaper view, **Shibuki** wallpaper accent splash burst, **Uneri** liquid oil-ring visualizer, translucent **Living Wall** atmospheric overlays (`Garyu / Nagisa / Yoake / Susuki`), **Ukiyo** color scheme & **Suikin** water-drop UI audio |
 | 🧮 **Kazahana Productivity** | **Calc Pad, Screenshot Pro Tools, Timed DND, Particles & Privacy** | Live **Calc Pad** math/unit scratchpad inside `Super + G` Notes, Screenshot **Step Numbers / Spotlight / Loupe / Pretty Backdrop**, **Timed DND** (`30m / 1h / 2h / 07:00`), **Clipboard Privacy Guard + Shrink to WebP**, and single-button **Ambient Particles** (`Snow / Sakura / Bubbles / Fireflies / Leaves`) |
 
@@ -282,7 +282,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 
 - **Wi-Fi & Bluetooth:** Search filter, password reveal, **Disconnect** / **Forget** actions, `scripts/bluetooth/bluez-state.py` D-Bus recovery, and Right Sidebar quick toggles with drag-to-reorder in Edit Mode, bounded 3–4 column scrolling, and auto-expanding Wi-Fi/Bluetooth tiles when connected.
 - **XKB Keyboard Layout Switcher:** Click the bar's XKB layout indicator to actively switch Hyprland keyboard layouts (`HyprlandXkbMenu.qml`), synced with shortcuts and always visible on the lock screen even during media playback.
-- **Smart Top Bar Tray & Media Keys:** Left-clicking background/pinned tray icons focuses an existing window across workspaces or restores/launches it cleanly; keyboard `Play/Pause`/`Stop` keys pause active players without accidentally resuming paused background browser videos.
+- **Smart Top Bar Tray, Media Controls & Media Keys:** Left-clicking background/pinned tray icons focuses an existing window across workspaces or restores/launches it cleanly; bar media pill features `[Prev / Play-Pause / Next]`, automatic cover art fallback (`TrackArt.qml` via Deezer/iTunes for local players like `rox` that omit `mpris:artUrl`), Spotify-style 3-second Previous restart/skip timing, and smart media keys (`Play/Pause`, `Stop`, `Next`, `Previous` across both laptop & USB keyboards) that always target the currently playing player without hijacking paused browser tabs.
 
 </details>
 
@@ -297,6 +297,7 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | `Alt + Tab` / `Alt + Q` | Instant-release Window Switcher (`Alt + Q` swaps 2 recent windows; `Ctrl + Alt + Tab` pins open) |
 | `Super + Shift + S` | Region Screenshot (Direct Copy or Edit in Annotation Canvas) |
 | `Super + Shift + V` | Compact Floating Advanced Paste (`1–9` transforms) |
+| `Super + Shift + F` | Toggle floating DropShelf file/image staging tray |
 | `Super + G` | Overlay Widgets (**Performance HUD**, **Live Captions**, **MPV Video Player**, etc.) |
 | `Super + Ctrl + T` | Wallpaper Selector (Local, **Live walls**, **MoeWalls**, Wallhaven, Unsplash, Pexels) |
 | `Super + Shift + U` | Screen Ruler overlay |
@@ -305,7 +306,6 @@ Maintained by **[@ImmortalCrow](https://github.com/ImmortalCrow)**
 | `Super + Alt + T` | Quick Countdown Reminders (`15m Check oven`, `14:30 Call`, `+5m` snooze) |
 | `Super + Shift + O` | Pop-out / dock active window as sticky floating PiP across workspaces |
 | `Super + Shift + Enter` | Open new terminal in the active terminal's working directory (CWD) |
-| `Super + Shift + D` | Toggle any-app slide-in Sidepad edge drawer |
 | `Super + Ctrl + D` / `Super + Alt + D` | Toggle Dock visibility / Toggle Dock pin vs auto-hide |
 | `Super + Alt + W` | Switch to next wallpaper (Wallpaper Slideshow) |
 | `Super + H` / `Super + Alt + H` | Peek hidden desktop workspace (`special:qscrow_desktop`) / Show & restore desktop windows |
@@ -499,7 +499,7 @@ Huge thanks to the people whose work made `qscrow` possible:
 - **[@JaKooLit](https://github.com/JaKooLit)** — for [Hyprland-Dots](https://github.com/JaKooLit/Hyprland-Dots), which inspired the Quake Dropdown Terminal, ImageMagick Wallpaper Effects, Lo-Fi Radio & Local Beats player, Per-Window Keyboard Layout memory, Laptop Hardware quick toggles (Airplane Mode, Touchpad, Keyboard Backlight), Multi-Monitor Profiles, Live Tiling Layout switcher (`Dwindle ↔ Master`), Force-Kill action, Animated Rainbow Borders, and extra Hyprland animation presets 🌈📻💻
 - **[@omacom](https://github.com/omacom) / [Omarchy](https://github.com/omacom/omarchy)** — for inspiring Quick Countdown Reminders, Pop-Out Sticky PiP windows, Retro / Matrix Quickshell Screensaver, Terminal-in-CWD spawning, Live System Font Switcher, and standalone Firefox/Zen frameless Web App support ⏱️🖥️✨
 - **[@HyDE-Project](https://github.com/HyDE-Project/HyDE)** — for inspiring Live Hyprland GPU Screen Shaders (`decoration:screen_shader`), Unified Desktop Workflow modes (*Power Saver, Focus, Game Mode, Presentation*), Unicode & Nerd Font Glyph Picker, Clipboard Favorites, Smart Low-Battery Auto Power Saver, and the opt-in Safe Close Guard (`dontkillsteam`) 🎨⚡🛡️
-- **[@mylinuxforwork](https://github.com/mylinuxforwork) / [ML4W](https://github.com/mylinuxforwork/dotfiles)** — for inspiring Automated Wallpaper Slideshow, the Any-App Slide-In Sidepad drawer, System Maintenance & Shell Health Check, and Quick Dock visibility/pin shortcuts 🖼️🗂️🛠️
+- **[@mylinuxforwork](https://github.com/mylinuxforwork) / [ML4W](https://github.com/mylinuxforwork/dotfiles)** — for inspiring Automated Wallpaper Slideshow, System Maintenance & Shell Health Check, and Quick Dock visibility/pin shortcuts 🖼️🗂️🛠️
 - **[@NeshHari](https://github.com/NeshHari) / [Kazahana](https://github.com/NeshHari/Kazahana)** — for inspiring the Shabon Soap Bubble wallpaper view, Shibuki accent splash burst, Uneri liquid oil-ring visualizer, translucent Living Reactive Wallpaper overlays, Utakata live math/unit scratchpad, Screenshot Editor Step Numbers / Spotlight / Loupe / Pretty Backdrop, Clipboard Privacy Guard & WebP shrink, Timed Do Not Disturb, Ukiyo color scheme, seasonal ambient particles (Sakura / Bubbles / Fireflies / Leaves), and Suikin procedural water-drop micro UI audio 🫧🌸💧
 - **[@P3DROVFX](https://github.com/P3DROVFX)** — for [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx), used as the reference for the phone integration feature 📱
 - **[@gh0stzk](https://github.com/gh0stzk)** — for providing the weather API integration that made the weather widget possible 🙌

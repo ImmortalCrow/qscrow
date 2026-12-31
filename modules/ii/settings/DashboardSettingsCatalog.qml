@@ -274,9 +274,6 @@ QtObject {
         "desktop:DesktopIcons/Size": { type: "spin", get: () => Config.options.background.desktopIcons.iconSize, set: v => { Config.options.background.desktopIcons.iconSize = v; }, from: 36, to: 84, stepSize: 4 },
         "desktop:LiveWall/PauseBattery": { type: "toggle", get: () => Config.options.background.liveWallpaper.pauseOnBattery, set: v => { Config.options.background.liveWallpaper.pauseOnBattery = v; } },
 
-        "bar:GitHub/Username": { type: "text", get: () => Config.options.bar.github.username, set: v => { Config.options.bar.github.username = v.trim(); } },
-        "bar:Greeter/CustomText": { type: "text", get: () => Config.options.bar.greeter.customText, set: v => { Config.options.bar.greeter.customText = v.trim(); } },
-
         "interface:SolarTheme/Enable": { type: "toggle", get: () => Config.options.appearance.solarTheme.enable, set: v => { Config.options.appearance.solarTheme.enable = v; } },
         "interface:SolarTheme/Mode": { type: "select", get: () => Config.options.appearance.solarTheme.mode, set: v => { Config.options.appearance.solarTheme.mode = v; }, options: [
             { displayName: Translation.tr("Sunrise / Sunset"), icon: "wb_twilight", value: "solar" },
@@ -296,7 +293,7 @@ QtObject {
         "interface:AccentSplash": { type: "toggle", get: () => Config.options.appearance.accentSplash, set: v => { Config.options.appearance.accentSplash = v; } },
         "interface:Particles/Style": { type: "select", get: () => Config.options.winter.style, set: v => { Config.options.winter.style = v; }, options: [
             { displayName: Translation.tr("Winter Snow"), icon: "ac_unit", value: "snow" },
-            { displayName: Translation.tr("Sakura"), icon: "filter_vintage", value: "sakura" },
+            { displayName: Translation.tr("Sakura"), icon: "local_florist", value: "sakura" },
             { displayName: Translation.tr("Soap Bubbles"), icon: "bubble_chart", value: "bubbles" },
             { displayName: Translation.tr("Fireflies"), icon: "flare", value: "fireflies" },
             { displayName: Translation.tr("Autumn Leaves"), icon: "eco", value: "leaves" }
@@ -312,12 +309,6 @@ QtObject {
         "hyprland:AutoGameMode": { type: "toggle", get: () => Config.options.gameMode.autoEnable, set: v => { Config.options.gameMode.autoEnable = v; } },
         "hyprland:PerWindowLayout": { type: "toggle", get: () => Config.options.keyboard.perWindowLayout, set: v => { Config.options.keyboard.perWindowLayout = v; } },
         "hyprland:DropdownCmd": { type: "text", get: () => Config.options.dropdownTerminal.command, set: v => { Config.options.dropdownTerminal.command = v.trim(); } },
-        "hyprland:SidepadCmd": { type: "text", get: () => Config.options.sidepad.command, set: v => { Config.options.sidepad.command = v.trim(); } },
-        "hyprland:SidepadSide": { type: "select", get: () => Config.options.sidepad.side, set: v => { Config.options.sidepad.side = v; }, options: [
-            { displayName: Translation.tr("Right"), icon: "dock_to_left", value: "right" },
-            { displayName: Translation.tr("Left"), icon: "dock_to_right", value: "left" }
-        ] },
-        "hyprland:SidepadWidth": { type: "spin", get: () => Config.options.sidepad.widthPercent, set: v => { Config.options.sidepad.widthPercent = v; }, from: 25, to: 75, stepSize: 2 },
         "hyprland:RainbowSpeed": { type: "spin", get: () => Config.options.rainbowBorders.speed, set: v => { Config.options.rainbowBorders.speed = v; }, from: 50, to: 500, stepSize: 10 },
 
         "services:Idle/Audio": { type: "toggle", get: () => Config.options.idle.inhibitWhenAudio, set: v => { Config.options.idle.inhibitWhenAudio = v; } },
@@ -328,6 +319,7 @@ QtObject {
         "services:BtAutoReconnect": { type: "toggle", get: () => Config.options.bluetooth.autoReconnect, set: v => { Config.options.bluetooth.autoReconnect = v; } },
         "services:ClipPrivacyGuard": { type: "toggle", get: () => Config.options.search.clipboardPrivacyGuard, set: v => { Config.options.search.clipboardPrivacyGuard = v; } },
         "general:AutoPowerSaverLow": { type: "toggle", get: () => Config.options.battery.autoPowerSaverOnLow, set: v => { Config.options.battery.autoPowerSaverOnLow = v; } },
+        "general:AutoPowerSaverBattery": { type: "toggle", get: () => Config.options.battery.autoPowerSaverOnBattery, set: v => { Config.options.battery.autoPowerSaverOnBattery = v; } },
 
         // Niri compositor controls (evaluated lazily only when WM.compositor === "niri")
         "niri:Gaps": { type: "spin", get: () => NiriConfig.options.layout.gaps, set: v => { NiriConfig.options.layout.gaps = v; }, from: 0, to: 48, stepSize: 1 },
@@ -1057,12 +1049,6 @@ QtObject {
             ]
         },
         {
-            page: Translation.tr("Bar"), title: Translation.tr("GitHub Activity & Greeter"), icon: "waving_hand", cards: [
-                { type: "text", w: 2, key: "bar:GitHub/Username", title: Translation.tr("GitHub username"), icon: "code", kw: "github heatmap contributions activity" },
-                { type: "text", w: 2, key: "bar:Greeter/CustomText", title: Translation.tr("Custom Greeter text"), icon: "waving_hand", kw: "greeter good morning evening" }
-            ]
-        },
-        {
             page: Translation.tr("Interface"), title: Translation.tr("Solar Theme, Screensaver & Mascots"), icon: "pets", cards: [
                 { type: "toggle", key: "interface:SolarTheme/Enable", title: Translation.tr("Auto Light/Dark schedule"), icon: "brightness_auto", kw: "solar theme sunrise sunset dark light" },
                 { type: "select", key: "interface:SolarTheme/Mode", title: Translation.tr("Schedule mode"), icon: "wb_twilight" },
@@ -1082,15 +1068,12 @@ QtObject {
             ]
         },
         {
-            page: Translation.tr("Hyprland"), title: Translation.tr("Shaders, Workflows & Sidepad"), icon: "auto_fix_high", when: "hyprland", cards: [
+            page: Translation.tr("Hyprland"), title: Translation.tr("Shaders & Workflows"), icon: "auto_fix_high", when: "hyprland", cards: [
                 { type: "combo", key: "hyprland:ScreenShader", title: Translation.tr("GPU screen shader"), icon: "tune", kw: "vibrance reading grayscale crt dimmer invert screen shader hyde" },
                 { type: "toggle", key: "hyprland:SafeClose", title: Translation.tr("Safe Close Guard"), icon: "shield", kw: "dontkillsteam safe close protect" },
                 { type: "toggle", key: "hyprland:AutoGameMode", title: Translation.tr("Auto Game Mode"), icon: "sports_esports", kw: "game mode steam lutris" },
                 { type: "toggle", key: "hyprland:PerWindowLayout", title: Translation.tr("Per-window keyboard layout"), icon: "keyboard", kw: "xkb language per window" },
                 { type: "text", w: 2, key: "hyprland:DropdownCmd", title: Translation.tr("Dropdown terminal cmd"), icon: "terminal", kw: "quake scratchpad terminal" },
-                { type: "text", w: 2, key: "hyprland:SidepadCmd", title: Translation.tr("Sidepad app command"), icon: "view_sidebar", kw: "sidepad drawer ml4w" },
-                { type: "select", key: "hyprland:SidepadSide", title: Translation.tr("Sidepad edge"), icon: "dock_to_right" },
-                { type: "spin", key: "hyprland:SidepadWidth", title: Translation.tr("Sidepad width (%)"), icon: "width" },
                 { type: "spin", key: "hyprland:RainbowSpeed", title: Translation.tr("Rainbow border ms"), icon: "gradient" }
             ]
         },
@@ -1103,7 +1086,8 @@ QtObject {
                 { type: "toggle", key: "services:UiMicroSounds", title: Translation.tr("Suikin UI water audio"), icon: "water_drop", kw: "suikin micro sound click audio" },
                 { type: "toggle", key: "services:BtAutoReconnect", title: Translation.tr("Bluetooth auto-reconnect"), icon: "bluetooth_connected" },
                 { type: "toggle", key: "services:ClipPrivacyGuard", title: Translation.tr("Clipboard privacy guard"), icon: "shield", kw: "password manager cliphist privacy" },
-                { type: "toggle", key: "general:AutoPowerSaverLow", title: Translation.tr("Auto Power Saver on low battery"), icon: "battery_saver" }
+                { type: "toggle", key: "general:AutoPowerSaverLow", title: Translation.tr("Auto Power Saver on low battery"), icon: "battery_saver" },
+                { type: "toggle", key: "general:AutoPowerSaverBattery", title: Translation.tr("Auto Power Saver on battery (unplug)"), icon: "energy_savings_leaf", kw: "battery unplug ac power saver profile" }
             ]
         },
         {

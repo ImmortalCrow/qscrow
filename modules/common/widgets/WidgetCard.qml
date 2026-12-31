@@ -12,7 +12,9 @@ Rectangle {
     property bool glass: true
 
     radius: Appearance.rounding?.verylarge ?? 30
-    color: glass && Config.options.background.widgets.glass.enable ? "transparent" : Appearance.colors.colPrimaryContainer
+    color: (root.blurred || (root.glass && Config.options.background.widgets.glass.enable))
+        ? "transparent"
+        : Appearance.colors.colPrimaryContainer
 
     StyledRectangularShadow {
         target: root
@@ -20,26 +22,30 @@ Rectangle {
         visible: root.shadowed
     }
 
-    FrostedGlass {
+    Loader {
         anchors.fill: parent
-        blurSource: root.widget.wallpaperItem
-        cardRadius: root.radius
-        tint: Appearance.colors.colPrimaryContainer
-        trackX: root.widget.x + root.x
-        trackY: root.widget.y + root.y
-        visible: root.glass && Config.options.background.widgets.glass.enable
+        active: root.glass && Config.options.background.widgets.glass.enable && !root.blurred
+        sourceComponent: FrostedGlass {
+            blurSource: root.widget.wallpaperItem
+            cardRadius: root.radius
+            tint: Appearance.colors.colPrimaryContainer
+            trackX: root.widget.x + root.x
+            trackY: root.widget.y + root.y
+        }
     }
 
-    FastBlurred {
+    Loader {
         anchors.fill: parent
         anchors.margins: root.blurred ? -1 : 0
-        blurSource: root.widget.wallpaperItem
-        cardRadius: root.radius + (root.blurred ? 1 : 0)
-        tint: root.tint
-        tintOpacity: root.tintOpacity
-        tintEnabled: root.tintEnabled
-        trackX: root.widget.x + root.x
-        trackY: root.widget.y + root.y
-        visible: root.blurred && !(root.glass && Config.options.background.widgets.glass.enable)
+        active: root.blurred
+        sourceComponent: FastBlurred {
+            blurSource: root.widget.wallpaperItem
+            cardRadius: root.radius + (root.blurred ? 1 : 0)
+            tint: root.tint
+            tintOpacity: root.tintOpacity
+            tintEnabled: root.tintEnabled
+            trackX: root.widget.x + root.x
+            trackY: root.widget.y + root.y
+        }
     }
 }

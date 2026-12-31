@@ -187,7 +187,6 @@ Scope {
                             model: [
                                 { icon: "format_paint", label: "Wallpaper & style", kind: "wallpaper" },
                                 { icon: "widgets", label: "Widgets", kind: "widgets" },
-                                { icon: "stacks", label: "DropShelf", kind: "dropshelf" },
                                 { icon: "video_template", label: "Live Wallpaper", kind: "live" },
                                 { icon: "settings", label: "Settings", kind: "settings" }
                             ]
@@ -197,7 +196,7 @@ Scope {
                                 required property var modelData
                                 required property int index
                                 readonly property bool isFirst: index === 0
-                                readonly property bool isLast: index === 4
+                                readonly property bool isLast: index === 3
 
                                 Layout.fillWidth: true
                                 implicitHeight: 56
@@ -226,15 +225,7 @@ Scope {
                                         spacing: 12
                                         MaterialSymbol { text: menuRow.modelData.icon; iconSize: Appearance.font.pixelSize.larger; color: Appearance.colors.colOnLayer1 }
                                         StyledText { Layout.fillWidth: true; text: menuRow.modelData.label; font.pixelSize: Appearance.font.pixelSize.normal; color: Appearance.colors.colOnLayer1 }
-                                        StyledText {
-                                            visible: menuRow.modelData.kind === "dropshelf" && DropShelf.items.length > 0
-                                            text: DropShelf.items.length
-                                            font.pixelSize: Appearance.font.pixelSize.small
-                                            color: Appearance.colors.colOnLayer1
-                                            opacity: 0.6
-                                        }
                                         MaterialSymbol {
-                                            visible: !(menuRow.modelData.kind === "dropshelf" && DropShelf.items.length > 0)
                                             text: "chevron_right"
                                             iconSize: Appearance.font.pixelSize.normal
                                             color: Appearance.colors.colOnLayer1
@@ -259,12 +250,6 @@ Scope {
                                         switch (menuRow.modelData.kind) {
                                         case "wallpaper":
                                             GlobalStates.desktopMenuOpen = false
-                                            break
-                                        case "dropshelf":
-                                            GlobalStates.desktopMenuOpen = false
-                                            GlobalStates.dropShelfX = GlobalStates.desktopMenuX
-                                            GlobalStates.dropShelfY = GlobalStates.desktopMenuY
-                                            GlobalStates.dropShelfOpen = true
                                             break
                                         case "live":
                                             GlobalStates.desktopMenuOpen = false

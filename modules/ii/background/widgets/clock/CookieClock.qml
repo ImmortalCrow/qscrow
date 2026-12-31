@@ -132,25 +132,31 @@ Item {
             }
         }
 
-        // Blurred wallpaper, masked by the cookie shape
-        FastBlurred {
-            id: cookieBlur
+        // Blurred wallpaper, masked by the cookie shape (only loaded when blurWidgets is enabled)
+        Loader {
             anchors.fill: parent
-            blurSource: root.wallpaperItem
-            cardRadius: 0
-            tint: Appearance.colors.colLayer1
-            tintOpacity: 0.55
-            tintEnabled: GlobalStates.clockTintBlur
-            trackX: root.originX + root.x
-            trackY: root.originY + root.y
-            visible: false
-        }
-        OpacityMask {
-            anchors.fill: parent
-            source: cookieBlur
-            maskSource: root.useSineCookie ? sineCookieLoader.item : roundedPolygonCookieLoader.item
             z: 0
-            visible: root.blurWidgets
+            active: root.blurWidgets
+            sourceComponent: Item {
+                anchors.fill: parent
+                FastBlurred {
+                    id: cookieBlur
+                    anchors.fill: parent
+                    blurSource: root.wallpaperItem
+                    cardRadius: 0
+                    tint: Appearance.colors.colLayer1
+                    tintOpacity: 0.55
+                    tintEnabled: GlobalStates.clockTintBlur
+                    trackX: root.originX + root.x
+                    trackY: root.originY + root.y
+                    visible: false
+                }
+                OpacityMask {
+                    anchors.fill: parent
+                    source: cookieBlur
+                    maskSource: root.useSineCookie ? sineCookieLoader.item : roundedPolygonCookieLoader.item
+                }
+            }
         }
     }
 

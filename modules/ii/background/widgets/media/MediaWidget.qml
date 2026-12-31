@@ -85,14 +85,12 @@ AbstractBackgroundWidget {
     property bool downloaded: false
     property bool showLyrics: false
 
-    property string displayedArtFilePath: {
-        if (!root.artUrl || root.artUrl.length === 0) return ""
-        if (root.artUrl.startsWith("data:")) return root.artUrl
-        if (root.artUrl.startsWith("file:/")) return root.artUrl
-        if (root.artUrl.startsWith("/")) return "file://" + root.artUrl
-        if (!root.downloaded) return ""
-        return Qt.resolvedUrl(artFilePath)
-    }
+    property string displayedArtFilePath: TrackArt.resolve(
+        root.currentPlayer?.trackArtUrl,
+        root.currentPlayer?.trackTitle,
+        root.currentPlayer?.trackArtist,
+        root.currentPlayer?.trackAlbum
+    )
 
     implicitHeight: card.implicitHeight
     implicitWidth: card.implicitWidth
@@ -217,7 +215,7 @@ AbstractBackgroundWidget {
                         colBackground: "transparent"
                         colBackgroundHover: ColorUtils.transparentize("#ffffff", 0.8)
                         colRipple: ColorUtils.transparentize("#ffffff", 0.7)
-                        downAction: () => root.currentPlayer?.previous()
+                        downAction: () => MprisController.previousFor(root.currentPlayer)
 
                         MaterialSymbol {
                             anchors.centerIn: parent
@@ -250,7 +248,7 @@ AbstractBackgroundWidget {
                         colBackground: "transparent"
                         colBackgroundHover: ColorUtils.transparentize("#ffffff", 0.8)
                         colRipple: ColorUtils.transparentize("#ffffff", 0.7)
-                        downAction: () => root.currentPlayer?.next()
+                        downAction: () => MprisController.nextFor(root.currentPlayer)
 
                         MaterialSymbol {
                             anchors.centerIn: parent
@@ -359,7 +357,7 @@ AbstractBackgroundWidget {
                             colBackground: "transparent"
                             colBackgroundHover: Appearance.colors.colPrimaryContainerHover
                             colRipple: Appearance.colors.colPrimaryContainerActive
-                            downAction: () => root.currentPlayer?.previous()
+                            downAction: () => MprisController.previousFor(root.currentPlayer)
 
                             MaterialSymbol {
                                 anchors.centerIn: parent
@@ -392,7 +390,7 @@ AbstractBackgroundWidget {
                             colBackground: "transparent"
                             colBackgroundHover: Appearance.colors.colPrimaryContainerHover
                             colRipple: Appearance.colors.colPrimaryContainerActive
-                            downAction: () => root.currentPlayer?.next()
+                            downAction: () => MprisController.nextFor(root.currentPlayer)
 
                             MaterialSymbol {
                                 anchors.centerIn: parent
@@ -499,7 +497,7 @@ AbstractBackgroundWidget {
                         colBackground: "transparent"
                         colBackgroundHover: Appearance.colors.colPrimaryContainerHover
                         colRipple: Appearance.colors.colPrimaryContainerActive
-                        downAction: () => root.currentPlayer?.previous()
+                        downAction: () => MprisController.previousFor(root.currentPlayer)
 
                         MaterialSymbol {
                             anchors.centerIn: parent
@@ -532,7 +530,7 @@ AbstractBackgroundWidget {
                         colBackground: "transparent"
                         colBackgroundHover: Appearance.colors.colPrimaryContainerHover
                         colRipple: Appearance.colors.colPrimaryContainerActive
-                        downAction: () => root.currentPlayer?.next()
+                        downAction: () => MprisController.nextFor(root.currentPlayer)
 
                         MaterialSymbol {
                             anchors.centerIn: parent
@@ -697,8 +695,8 @@ AbstractBackgroundWidget {
                                     colBackground: "transparent"
                                     colBackgroundHover: Appearance.colors.colPrimaryContainerHover
                                     colRipple: Appearance.colors.colPrimaryContainerActive
-                                    downAction: () => root.currentPlayer?.next()
-                                    altAction: () => root.currentPlayer?.previous()
+                                    downAction: () => MprisController.nextFor(root.currentPlayer)
+                                    altAction: () => MprisController.previousFor(root.currentPlayer)
 
                                     MaterialSymbol {
                                         anchors.centerIn: parent
@@ -863,7 +861,7 @@ AbstractBackgroundWidget {
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                                     onClicked: (mouse) => {
                                         if (mouse.button === Qt.RightButton) {
-                                            root.currentPlayer?.next()
+                                            MprisController.nextFor(root.currentPlayer)
                                         } else {
                                             root.currentPlayer?.togglePlaying()
                                         }

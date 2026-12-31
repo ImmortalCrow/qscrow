@@ -29,49 +29,11 @@ Item {
     property var    artUrl:      activePlayer?.trackArtUrl ?? ""
     property string trackTitle:  activePlayer?.trackTitle  ?? ""
     property string trackArtist: activePlayer?.trackArtist ?? ""
+    property string trackAlbum:  activePlayer?.trackAlbum  ?? ""
     property bool   isPlaying:   activePlayer?.isPlaying   ?? false
     property bool   hasTrack:    trackTitle.length > 0
 
-    property string artDownloadLocation: Directories.coverArt
-    property string artFileName:         Qt.md5(artUrl)
-    property string artFilePath:         `${artDownloadLocation}/${artFileName}`
-    property bool   artDownloaded:       Boolean(root.artUrl && (root.artUrl.startsWith("data:") || root.artUrl.startsWith("file:/") || root.artUrl.startsWith("/")))
-
-    property string displayedArtFilePath: {
-        if (!root.artUrl || root.artUrl.length === 0) return ""
-        if (root.artUrl.startsWith("data:")) return root.artUrl
-        if (root.artUrl.startsWith("file:/")) return root.artUrl
-        if (root.artUrl.startsWith("/")) return "file://" + root.artUrl
-        if (!root.artDownloaded) return ""
-        return Qt.resolvedUrl(artFilePath)
-    }
-
-    onArtFilePathChanged: {
-        if (!root.artUrl || root.artUrl.length === 0) {
-            root.artDownloaded = false
-            return
-        }
-        if (root.artUrl.startsWith("data:") || root.artUrl.startsWith("file:/") || root.artUrl.startsWith("/")) {
-            root.artDownloaded = true
-            return
-        }
-        if (root.artUrl.startsWith("http://") || root.artUrl.startsWith("https://")) {
-            artDownloader.targetFile  = root.artUrl
-            artDownloader.artFilePath = root.artFilePath
-            root.artDownloaded = false
-            artDownloader.running = true
-        } else {
-            root.artDownloaded = true
-        }
-    }
-
-    Process {
-        id: artDownloader
-        property string targetFile:  root.artUrl
-        property string artFilePath: root.artFilePath
-        command: ["bash", "-c", '[ -f "$1" ] || curl -sSL -o "$1" -- "$2"', "_", artDownloader.artFilePath, artDownloader.targetFile]
-        onExited: { root.artDownloaded = true }
-    }
+    property string displayedArtFilePath: TrackArt.resolve(root.artUrl, root.trackTitle, root.trackArtist, root.trackAlbum)
 
     Layout.fillHeight: true
     implicitWidth: vertical 
@@ -97,12 +59,12 @@ Item {
         hoverEnabled: !Config.options.bar.tooltips.clickToShow
         onPressed: (event) => {
             if (event.button === Qt.MiddleButton)      activePlayer?.togglePlaying()
-            else if (event.button === Qt.BackButton)   activePlayer?.previous()
-            else if (event.button === Qt.ForwardButton) activePlayer?.next()
+            else if (event.button === Qt.BackButton)   MprisController.previousFor(root.activePlayer)
+            else if (event.button === Qt.ForwardButton) MprisController.nextFor(root.activePlayer)
             else if (event.button === Qt.LeftButton)   GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen
         }
         onClicked: (event) => {
-            if (event.button === Qt.RightButton) activePlayer?.next()
+            if (event.button === Qt.RightButton) MprisController.nextFor(root.activePlayer)
         }
         onPressAndHold: (event) => {
             if (event.button === Qt.RightButton) root.styleEditorRequested()
@@ -339,9 +301,34 @@ Item {
                         }
                     }
 
+                    // Previous
+                    RippleButton {
+                        id: barPrevBtn
+                        implicitWidth: 24
+                        implicitHeight: 24
+                        Layout.rightMargin: -4
+                        buttonRadius: 12
+                        colBackground: "transparent"
+                        colBackgroundHover: Appearance.colors.colPrimaryContainerHover
+                        colRipple: Appearance.colors.colPrimaryContainerActive
+                        downAction: () => MprisController.previousFor(root.activePlayer)
+                        contentItem: MaterialSymbol {
+                            anchors.centerIn: parent
+                            horizontalAlignment: Text.AlignHCenter
+                            text: "skip_previous"
+                            iconSize: Appearance.font.pixelSize.large
+                            fill: 1
+                            color: root.contentColor
+                        }
+                        StyledToolTip {
+                            extraVisibleCondition: barPrevBtn.hovered
+                            text: Translation.tr("Previous track")
+                        }
+                    }
+
                     // Play/Pause
                     RippleButton {
-                        implicitWidth: 40
+                        implicitWidth: 36
                         implicitHeight: 23
                         buttonRadius: root.isPlaying ? Appearance.rounding.normal : 13
                         colBackground: root.isPlaying ? Appearance.colors.colPrimary : Appearance.colors.colSurfaceContainerLow
@@ -360,16 +347,17 @@ Item {
 
                     // Next
                     RippleButton {
-                        implicitWidth: 26
-                        implicitHeight: 26
+                        id: barNextBtn
+                        implicitWidth: 24
+                        implicitHeight: 24
                         Layout.leftMargin: -4
                         Layout.rightMargin: -2
-                        buttonRadius: 13
+                        buttonRadius: 12
                         colBackground: "transparent"
                         colBackgroundHover: Appearance.colors.colPrimaryContainerHover
                         colRipple: Appearance.colors.colPrimaryContainerActive
-                        downAction: () => root.activePlayer?.next()
-                        altAction: () => root.activePlayer?.previous()
+                        downAction: () => MprisController.nextFor(root.activePlayer)
+                        altAction: () => MprisController.previousFor(root.activePlayer)
                         contentItem: MaterialSymbol {
                             anchors.centerIn: parent
                             horizontalAlignment: Text.AlignHCenter
@@ -377,6 +365,10 @@ Item {
                             iconSize: Appearance.font.pixelSize.large
                             fill: 1
                             color: root.contentColor
+                        }
+                        StyledToolTip {
+                            extraVisibleCondition: barNextBtn.hovered
+                            text: Translation.tr("Next track")
                         }
                     }
                 }

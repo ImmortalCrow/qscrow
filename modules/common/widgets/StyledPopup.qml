@@ -14,6 +14,8 @@ LazyLoader {
     property Item hoverTarget
     property bool suppressed: false
     property bool keepOpenOnHover: false
+    property bool keepOpen: false
+    property bool needsKeyboardFocus: false
     default property Item contentItem
     property real popupBackgroundMargin: 0
     readonly property bool targetHovered: Boolean(
@@ -22,7 +24,7 @@ LazyLoader {
         && (!Config.options.bar.tooltips.clickToShow || ((root.hoverTarget.pressedButtons ?? Qt.LeftButton) & Qt.LeftButton))
     )
     readonly property bool popupHovered: root.keepOpenOnHover && Boolean(root.item?.popupHovered)
-    readonly property bool rawHovered: root.targetHovered || root.popupHovered
+    readonly property bool rawHovered: root.targetHovered || root.popupHovered || root.keepOpen
     property bool latchedHover: false
 
     onRawHoveredChanged: {
@@ -303,6 +305,7 @@ LazyLoader {
         }
         WlrLayershell.namespace: root.morph ? "quickshell:popupMorph" : "quickshell:popup"
         WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: root.needsKeyboardFocus ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
         Connections {
             target: root

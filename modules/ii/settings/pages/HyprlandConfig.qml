@@ -1503,7 +1503,7 @@ ContentPage {
 
         ContentSection {
             icon: "auto_fix_high"
-            title: Translation.tr("Workflows, Input & Sidepad")
+            title: Translation.tr("Workflows & Input")
             shape: MaterialShape.Shape.Puffy
 
             GroupedList {
@@ -1551,45 +1551,6 @@ ContentPage {
                     value: Config.options.dropdownTerminal.command
                     onValueChanged: { Config.options.dropdownTerminal.command = value.trim() }
                 }
-                ConfigTextArea {
-                    buttonIcon: "view_sidebar"
-                    text: Translation.tr("Sidepad app command (Super + Shift + D)")
-                    description: Translation.tr("Any app to dock in the slide-in edge drawer")
-                    placeholderText: "kitty --class qscrow-sidepad"
-                    fieldWidth: 220
-                    colBackground: Appearance.colors.colLayer2
-                    value: Config.options.sidepad.command
-                    onValueChanged: { Config.options.sidepad.command = value.trim() }
-                }
-                ConfigTextArea {
-                    buttonIcon: "filter_center_focus"
-                    text: Translation.tr("Sidepad window class (optional)")
-                    description: Translation.tr("Blank = auto-match from command name")
-                    placeholderText: "qscrow-sidepad"
-                    fieldWidth: 180
-                    colBackground: Appearance.colors.colLayer2
-                    value: Config.options.sidepad.windowClass
-                    onValueChanged: { Config.options.sidepad.windowClass = value.trim() }
-                }
-                ConfigComboBox {
-                    Layout.fillWidth: true
-                    buttonIcon: "dock_to_right"
-                    text: Translation.tr("Sidepad edge")
-                    fieldWidth: 150
-                    currentValue: Config.options.sidepad.side
-                    model: [
-                        { displayName: Translation.tr("Right"), icon: "dock_to_left", value: "right" },
-                        { displayName: Translation.tr("Left"),  icon: "dock_to_right", value: "left" }
-                    ]
-                    onSelected: newValue => { Config.options.sidepad.side = newValue }
-                }
-                ConfigSpinBox {
-                    icon: "width"
-                    text: Translation.tr("Sidepad width (% of monitor)")
-                    value: Config.options.sidepad.widthPercent
-                    from: 25; to: 75; stepSize: 2
-                    onValueChanged: { Config.options.sidepad.widthPercent = value }
-                }
             }
 
             Flow {
@@ -1604,11 +1565,6 @@ ContentPage {
                     materialIcon: TilingLayout.activeSpec?.icon ?? "dashboard"
                     mainText: Translation.tr("Layout: %1").arg(TilingLayout.activeSpec?.name ?? "Dwindle")
                     onClicked: TilingLayout.cycle()
-                }
-                RippleButtonWithIcon {
-                    materialIcon: "view_sidebar"
-                    mainText: Translation.tr("Toggle Sidepad")
-                    onClicked: SidepadService.toggle()
                 }
             }
         }

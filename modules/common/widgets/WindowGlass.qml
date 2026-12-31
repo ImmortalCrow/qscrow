@@ -22,7 +22,7 @@ Item {
     property real hangLeft: 0
     property real hangRight: 0
     property int edge: 0
-    readonly property bool live: glassEnabled && (Config.options?.background?.widgets?.glass?.enable ?? false)
+    readonly property bool live: root.visible && glassEnabled && (Config.options?.background?.widgets?.glass?.enable ?? false)
     readonly property bool tracking: live && (win?.visible ?? true)
 
     readonly property var win: QsWindow.window
@@ -128,10 +128,10 @@ Item {
         if (p.x !== origin.x || p.y !== origin.y) origin = p
     }
 
-    function kick() {
+    function kick(refreshLayers) {
         if (!tracking) return
         refresh()
-        if (win && !floating && !fullscreenSurface) GlassLayers.refresh()
+        if (refreshLayers && win && !floating && !fullscreenSurface) GlassLayers.refresh()
         settleTimer.restart()
         ticker.running = true
     }
@@ -143,37 +143,37 @@ Item {
         return sig
     }
 
-    onAncestorGeometryChanged: kick()
-    onTrackingChanged: kick()
-    onParentChanged: kick()
-    onXChanged: kick()
-    onYChanged: kick()
-    onWidthChanged: kick()
-    onHeightChanged: kick()
-    onVisibleChanged: kick()
+    onAncestorGeometryChanged: kick(false)
+    onTrackingChanged: kick(true)
+    onParentChanged: kick(false)
+    onXChanged: kick(false)
+    onYChanged: kick(false)
+    onWidthChanged: kick(false)
+    onHeightChanged: kick(false)
+    onVisibleChanged: kick(true)
     Component.onCompleted: {
         syncClaim()
-        kick()
+        kick(true)
     }
 
     Connections {
         target: root.win
         enabled: root.live
-        function onWidthChanged() { root.kick() }
-        function onHeightChanged() { root.kick() }
-        function onVisibleChanged() { root.kick() }
+        function onWidthChanged() { root.kick(true) }
+        function onHeightChanged() { root.kick(true) }
+        function onVisibleChanged() { root.kick(true) }
     }
 
     Timer {
         id: ticker
-        interval: 16
+        interval: 33
         repeat: true
         onTriggered: root.refresh()
     }
 
     Timer {
         id: settleTimer
-        interval: 1000
+        interval: 350
         onTriggered: ticker.running = false
     }
 

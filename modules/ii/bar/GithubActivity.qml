@@ -22,7 +22,8 @@ MouseArea {
 
     property bool pinnedOpen: false
     readonly property bool popupHovered: Boolean(popupLoader.item?.hovered)
-    readonly property bool shouldKeepOpen: root.pinnedOpen || root.containsMouse || root.popupHovered
+    readonly property bool popupEditing: Boolean(popupLoader.item?.editingUsername)
+    readonly property bool shouldKeepOpen: root.pinnedOpen || root.containsMouse || root.popupHovered || root.popupEditing
 
     onShouldKeepOpenChanged: {
         if (root.shouldKeepOpen) {

@@ -1932,7 +1932,7 @@ ContentPage {
                         currentValue: Config.options.winter.style
                         model: [
                             { displayName: Translation.tr("Winter Snow"),        icon: "ac_unit",       value: "snow" },
-                            { displayName: Translation.tr("Kazahana Sakura"),    icon: "filter_vintage",value: "sakura" },
+                            { displayName: Translation.tr("Kazahana Sakura"),    icon: "local_florist", value: "sakura" },
                             { displayName: Translation.tr("Soap Bubbles"),       icon: "bubble_chart",  value: "bubbles" },
                             { displayName: Translation.tr("Fireflies"),          icon: "flare",         value: "fireflies" },
                             { displayName: Translation.tr("Autumn Leaves"),      icon: "eco",           value: "leaves" }

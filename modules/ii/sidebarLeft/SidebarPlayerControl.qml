@@ -21,18 +21,14 @@ Item {
     readonly property MprisPlayer player: MprisController.activePlayer
     readonly property int currentPlayerIndex: Math.max(0, availablePlayers.findIndex(p => p === player))
     property var artUrl: player?.trackArtUrl ?? ""
-    property string artDownloadLocation: Directories.coverArt
     property bool showLyrics: Config.options.sidebar.media.showLyrics ?? true
-    property string artFileName: Qt.md5(artUrl)
-    property string artFilePath: `${artDownloadLocation}/${artFileName}`
-    property color artDominantColor: Config.options.sidebar.media.artColors
+    property color artDominantColor: (Config.options.sidebar.media.artColors && root.displayedArtFilePath !== "" && colorQuantizer?.colors?.length > 0)
         ? ColorUtils.mix(
-            (colorQuantizer?.colors[0] ?? Appearance.colors.colPrimary),
+            colorQuantizer.colors[0],
             Appearance.colors.colPrimaryContainer,
             0.8
           )
         : Appearance.colors.colPrimaryContainer
-    property bool downloaded: Boolean(root.artUrl && (root.artUrl.startsWith("data:") || root.artUrl.startsWith("file:/") || root.artUrl.startsWith("/")))
     property list<real> visualizerPoints: []
     property real maxVisualizerValue: 1000
     property int visualizerSmoothing: 2
@@ -41,48 +37,18 @@ Item {
     property bool shapeArt: Config.options.sidebar.media.shapeArt ?? false
     readonly property var artShapeOptions: ["Circle", "Square", "Pill", "Bun", "Cookie12Sided", "Clover4Leaf", "Heart", "Slanted", "Arch", "Arrow", "SemiCircle", "Oval", "Triangle", "Diamond", "ClamShell", "Pentagon", "Gem", "Sunny", "VerySunny", "Cookie4Sided", "Cookie6Sided", "Cookie7Sided", "Cookie9Sided", "Ghostish", "Clover8Leaf", "Burst", "SoftBurst", "Boom", "SoftBoom", "Flower", "Puffy", "PuffyDiamond"]
 
-    property string displayedArtFilePath: {
-        if (!root.artUrl || root.artUrl.length === 0) return ""
-        if (root.artUrl.startsWith("data:")) return root.artUrl
-        if (root.artUrl.startsWith("file:/")) return root.artUrl
-        if (root.artUrl.startsWith("/")) return "file://" + root.artUrl
-        if (!root.downloaded) return ""
-        return Qt.resolvedUrl(artFilePath)
-    }
+    property string displayedArtFilePath: TrackArt.resolve(
+        root.player?.trackArtUrl,
+        root.player?.trackTitle,
+        root.player?.trackArtist,
+        root.player?.trackAlbum
+    )
 
     Timer {
         running: root.player?.playbackState == MprisPlaybackState.Playing
         interval: Config.options.resources.updateInterval
         repeat: true
         onTriggered: root.player?.positionChanged()  
-    }
-
-    onArtFilePathChanged: {
-        if (!root.artUrl || root.artUrl.length == 0) {
-            root.artDominantColor = Appearance.m3colors.m3secondaryContainer
-            root.downloaded = false
-            return
-        }
-        if (root.artUrl.startsWith("data:") || root.artUrl.startsWith("file:/") || root.artUrl.startsWith("/")) {
-            root.downloaded = true
-            return
-        }
-        if (root.artUrl.startsWith("http://") || root.artUrl.startsWith("https://")) {
-            coverArtDownloader.targetFile = root.artUrl
-            coverArtDownloader.artFilePath = root.artFilePath
-            root.downloaded = false
-            coverArtDownloader.running = true
-        } else {
-            root.downloaded = true
-        }
-    }
-
-    Process {
-        id: coverArtDownloader
-        property string targetFile: root.artUrl
-        property string artFilePath: root.artFilePath
-        command: ["bash", "-c", '[ -f "$1" ] || curl -sSL -o "$1" -- "$2"', "_", coverArtDownloader.artFilePath, coverArtDownloader.targetFile]
-        onExited: (exitCode, exitStatus) => { root.downloaded = true }
     }
 
     ColorQuantizer {
@@ -187,41 +153,84 @@ Item {
                         }
                     }
 
-                    StyledImage {
+                    Image {
                         anchors.fill: parent
                         source: root.displayedArtFilePath
                         fillMode: Image.PreserveAspectCrop
-                        cache: false
+                        asynchronous: true
+                        cache: true
+                        smooth: true
                         antialiasing: true
-                        sourceSize.width: artBackground.width * 2
-                        sourceSize.height: artBackground.height * 2
+                        sourceSize.width: Math.max(256, Math.round(artBackground.width * 2))
+                        sourceSize.height: Math.max(256, Math.round(artBackground.height * 2))
+                        visible: status === Image.Ready
                     }
                 }
 
-                MaterialShape {
-                    id: artShapeItem
+                Item {
+                    id: artShapeWrap
                     anchors.fill: parent
                     visible: artBackground.useShape
-                    shape: artBackground.materialShape
-                    color: Appearance.colors.colPrimaryContainer
 
-                    layer.enabled: artBackground.useShape
-                    layer.effect: OpacityMask {
-                        maskSource: MaterialShape {
-                            width: artShapeItem.width
-                            height: artShapeItem.height
-                            shape: artBackground.materialShape
+                    MaterialShape {
+                        id: artShapeMaskCanvas
+                        anchors.fill: parent
+                        shape: artBackground.materialShape
+                        color: "#ffffff"
+                        visible: artBackground.useShape
+                        onPainted: artShapeMaskTex.scheduleUpdate()
+                    }
+
+                    ShaderEffectSource {
+                        id: artShapeMaskTex
+                        sourceItem: artBackground.useShape && artShapeWrap.width > 0 && artShapeWrap.height > 0 ? artShapeMaskCanvas : null
+                        hideSource: true
+                        live: false
+                        visible: false
+                        onSourceItemChanged: {
+                            if (sourceItem) {
+                                scheduleUpdate();
+                                artShapeMaskRefresh.restart();
+                            }
                         }
                     }
 
-                    StyledImage {
+                    Timer {
+                        id: artShapeMaskRefresh
+                        interval: 40
+                        repeat: false
+                        onTriggered: {
+                            if (artBackground.useShape && artShapeWrap.width > 0 && artShapeWrap.height > 0) {
+                                artShapeMaskCanvas.requestPaint();
+                                artShapeMaskTex.scheduleUpdate();
+                            }
+                        }
+                    }
+
+                    Item {
                         anchors.fill: parent
-                        source: root.displayedArtFilePath
-                        fillMode: Image.PreserveAspectCrop
-                        cache: false
-                        antialiasing: true
-                        sourceSize.width: artBackground.width * 2
-                        sourceSize.height: artBackground.height * 2
+                        layer.enabled: artBackground.useShape && artShapeWrap.width > 0 && artShapeWrap.height > 0
+                        layer.effect: OpacityMask {
+                            maskSource: artShapeMaskTex
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            color: Appearance.colors.colPrimaryContainer
+                        }
+
+                        Image {
+                            anchors.fill: parent
+                            source: root.displayedArtFilePath
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            cache: true
+                            smooth: true
+                            antialiasing: true
+                            sourceSize.width: Math.max(256, Math.round(artBackground.width * 2))
+                            sourceSize.height: Math.max(256, Math.round(artBackground.height * 2))
+                            visible: status === Image.Ready
+                        }
                     }
                 }
 
@@ -356,7 +365,7 @@ Item {
                         colBackgroundHover: "transparent"
                         colRipple: "transparent"
                         padding: -10
-                        downAction: () => root.player?.previous()
+                        downAction: () => MprisController.previousFor(root.player)
                         contentItem: MaterialShapeWrappedMaterialSymbol {
                             wrappedShape: MaterialShape.Shape.Cookie12Sided
                             padding: 0
@@ -398,7 +407,7 @@ Item {
                         colBackgroundHover: "transparent"
                         colRipple: "transparent"
                         padding: -10
-                        downAction: () => root.player?.next()
+                        downAction: () => MprisController.nextFor(root.player)
                         contentItem: MaterialShapeWrappedMaterialSymbol {
                             wrappedShape: MaterialShape.Shape.Cookie12Sided
                             padding: 0

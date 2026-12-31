@@ -16,14 +16,13 @@ Item {
     id: root
     required property MprisPlayer player
     property var artUrl: player?.trackArtUrl ?? ""
-    property string artDownloadLocation: Directories.coverArt
-    property string artFileName: Qt.md5(artUrl)
-    property string artFilePath: `${artDownloadLocation}/${artFileName}`
-    property color artDominantColor: ColorUtils.mix(
-        (colorQuantizer?.colors[0] ?? Appearance.colors.colPrimary),
-        Appearance.colors.colPrimaryContainer,
-        0.8) || Appearance.m3colors.m3secondaryContainer
-    property bool downloaded: Boolean(root.artUrl && (root.artUrl.startsWith("data:") || root.artUrl.startsWith("file:/") || root.artUrl.startsWith("/")))
+    property color artDominantColor: (root.displayedArtFilePath !== "" && colorQuantizer?.colors?.length > 0)
+        ? ColorUtils.mix(
+            colorQuantizer.colors[0],
+            Appearance.colors.colPrimaryContainer,
+            0.8
+          )
+        : Appearance.colors.colPrimaryContainer
     property list<real> visualizerPoints: []
     property real maxVisualizerValue: 1000
     property int visualizerSmoothing: 2
@@ -74,14 +73,12 @@ Item {
         onTriggered: root.resizeReady = true
     }
 
-    property string displayedArtFilePath: {
-        if (!root.artUrl || root.artUrl.length === 0) return ""
-        if (root.artUrl.startsWith("data:")) return root.artUrl
-        if (root.artUrl.startsWith("file:/")) return root.artUrl
-        if (root.artUrl.startsWith("/")) return "file://" + root.artUrl
-        if (!root.downloaded) return ""
-        return Qt.resolvedUrl(artFilePath)
-    }
+    property string displayedArtFilePath: TrackArt.resolve(
+        root.player?.trackArtUrl,
+        root.player?.trackTitle,
+        root.player?.trackArtist,
+        root.player?.trackAlbum
+    )
 
     property QtObject blendedColors: AdaptedMaterialScheme {
         color: artDominantColor
@@ -91,39 +88,7 @@ Item {
         running: root.player?.playbackState == MprisPlaybackState.Playing
         interval: Config.options.resources.updateInterval
         repeat: true
-        onTriggered: root.player.positionChanged()
-    }
-
-    onArtFilePathChanged: {
-        if (!root.artUrl || root.artUrl.length === 0) {
-            root.artDominantColor = Appearance.m3colors.m3secondaryContainer
-            root.downloaded = false
-            return
-        }
-
-        if (root.artUrl.startsWith("data:") || root.artUrl.startsWith("file:/") || root.artUrl.startsWith("/")) {
-            root.downloaded = true
-            return
-        }
-
-        if (root.artUrl.startsWith("http://") || root.artUrl.startsWith("https://")) {
-            coverArtDownloader.targetFile = root.artUrl
-            coverArtDownloader.artFilePath = root.artFilePath
-            root.downloaded = false
-            coverArtDownloader.running = true
-        } else {
-            root.downloaded = true
-        }
-    }
-
-    Process {
-        id: coverArtDownloader
-        property string targetFile: root.artUrl
-        property string artFilePath: root.artFilePath
-        command: ["bash", "-c", '[ -f "$1" ] || curl -4 -sSL -o "$1" -- "$2"', "_", coverArtDownloader.artFilePath, coverArtDownloader.targetFile]
-        onExited: (exitCode, exitStatus) => {
-            root.downloaded = true
-        }
+        onTriggered: root.player?.positionChanged()
     }
 
     ColorQuantizer {

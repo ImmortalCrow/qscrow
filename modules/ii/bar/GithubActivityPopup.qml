@@ -14,6 +14,7 @@ PopupWindow {
 
     signal popupClosed()
     readonly property bool hovered: popupHover.hovered
+    property bool editingUsername: false
 
     color: "transparent"
     implicitWidth: card.implicitWidth + Appearance.sizes.elevationMargin * 2
@@ -29,9 +30,38 @@ PopupWindow {
         }
     }
 
+    function activateBackingWindow() {
+        const bw = root._backingWindow;
+        if (bw && typeof bw.requestActivate === "function") {
+            bw.requestActivate();
+        }
+    }
+
+    function startEditing() {
+        usernameInput.text = GithubActivityService.username;
+        root.editingUsername = true;
+        Qt.callLater(() => {
+            root.activateBackingWindow();
+            usernameInput.forceActiveFocus();
+            usernameInput.selectAll();
+        });
+    }
+
+    function commitEditing() {
+        GithubActivityService.setUsername(usernameInput.text);
+        root.editingUsername = false;
+    }
+
+    function cancelEditing() {
+        root.editingUsername = false;
+    }
+
     Component.onCompleted: {
         GlobalFocusGrab.addDismissable(root);
         root.visible = true;
+        if (GithubActivityService.username.length === 0) {
+            root.startEditing();
+        }
     }
     Component.onDestruction: {
         GlobalFocusGrab.removeDismissable(root);
@@ -39,6 +69,7 @@ PopupWindow {
     Connections {
         target: GlobalFocusGrab
         function onDismissed() {
+            root.editingUsername = false;
             root.popupClosed();
         }
     }
@@ -46,7 +77,7 @@ PopupWindow {
     Rectangle {
         id: card
         anchors.centerIn: parent
-        implicitWidth: Math.max(250, col.implicitWidth + 28)
+        implicitWidth: Math.max(264, col.implicitWidth + 28)
         implicitHeight: col.implicitHeight + 24
         radius: Appearance.rounding.large
         color: Appearance.colors.colUiPopupBackground
@@ -91,12 +122,36 @@ PopupWindow {
                     StyledText {
                         text: GithubActivityService.username
                             ? Translation.tr("%1 contributions · %2d streak").arg(GithubActivityService.totalYear).arg(GithubActivityService.currentStreak)
-                            : Translation.tr("Set username in Settings → Interface")
+                            : Translation.tr("Enter a GitHub username below")
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         color: Appearance.colors.colSubtext
                     }
                 }
                 RippleButton {
+                    id: editBtn
+                    implicitWidth: 28
+                    implicitHeight: 28
+                    buttonRadius: 14
+                    colBackground: root.editingUsername
+                        ? Appearance.colors.colPrimaryContainer
+                        : Appearance.colors.colLayer2
+                    onClicked: root.editingUsername ? root.cancelEditing() : root.startEditing()
+                    contentItem: MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: root.editingUsername ? "close" : "edit"
+                        iconSize: 15
+                        color: root.editingUsername
+                            ? Appearance.colors.colOnPrimaryContainer
+                            : Appearance.colors.colOnLayer2
+                    }
+                    StyledToolTip {
+                        extraVisibleCondition: editBtn.hovered
+                        text: root.editingUsername ? Translation.tr("Cancel") : Translation.tr("Change username")
+                    }
+                }
+                RippleButton {
+                    id: refreshBtn
+                    visible: GithubActivityService.username.length > 0
                     implicitWidth: 28
                     implicitHeight: 28
                     buttonRadius: 14
@@ -107,6 +162,82 @@ PopupWindow {
                         text: "refresh"
                         iconSize: 16
                         color: Appearance.colors.colOnLayer2
+                    }
+                    StyledToolTip {
+                        extraVisibleCondition: refreshBtn.hovered
+                        text: Translation.tr("Refresh")
+                    }
+                }
+            }
+
+            // Inline username editor (syncs both bar & desktop widget via GithubActivityService)
+            Rectangle {
+                visible: root.editingUsername
+                Layout.fillWidth: true
+                implicitHeight: 34
+                radius: Appearance.rounding.full
+                color: Appearance.colors.colLayer1
+                border.width: usernameInput.activeFocus ? 1.5 : 1
+                border.color: usernameInput.activeFocus
+                    ? Appearance.colors.colPrimary
+                    : Appearance.colors.colLayer0Border
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 4
+                    spacing: 4
+
+                    StyledText {
+                        text: "@"
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: Font.DemiBold
+                        color: Appearance.colors.colPrimary
+                    }
+
+                    TextInput {
+                        id: usernameInput
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: Appearance.colors.colOnSurface
+                        selectionColor: Appearance.colors.colPrimary
+                        selectedTextColor: Appearance.colors.colOnPrimary
+                        selectByMouse: true
+                        clip: true
+                        font.family: Appearance.font.family.main
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: usernameInput.text.length === 0
+                            text: Translation.tr("GitHub username...")
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: Appearance.colors.colSubtext
+                            opacity: 0.65
+                        }
+
+                        onActiveFocusChanged: {
+                            if (activeFocus) root.activateBackingWindow();
+                        }
+                        Keys.onReturnPressed: root.commitEditing()
+                        Keys.onEnterPressed: root.commitEditing()
+                        Keys.onEscapePressed: root.cancelEditing()
+                    }
+
+                    RippleButton {
+                        implicitWidth: 26
+                        implicitHeight: 26
+                        buttonRadius: 13
+                        colBackground: Appearance.colors.colPrimary
+                        onClicked: root.commitEditing()
+                        contentItem: MaterialSymbol {
+                            anchors.centerIn: parent
+                            text: "check"
+                            iconSize: 15
+                            color: Appearance.colors.colOnPrimary
+                        }
                     }
                 }
             }

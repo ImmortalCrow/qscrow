@@ -13,7 +13,8 @@ Singleton {
     property bool available: UPower.displayDevice.isLaptopBattery
     property var chargeState: UPower.displayDevice.state
     property bool isCharging: chargeState == UPowerDeviceState.Charging
-    property bool isPluggedIn: isCharging || chargeState == UPowerDeviceState.PendingCharge
+    property bool isPluggedIn: isCharging || chargeState == UPowerDeviceState.PendingCharge || chargeState == UPowerDeviceState.FullyCharged
+    readonly property bool onBattery: root.available && (chargeState == UPowerDeviceState.Discharging || chargeState == UPowerDeviceState.PendingDischarge)
     property real percentage: UPower.displayDevice?.percentage ?? 1
     property real energy: UPower.displayDevice?.energy ?? 0
     readonly property bool allowAutomaticSuspend: Config.options.battery.automaticSuspend
@@ -24,6 +25,7 @@ Singleton {
     property bool isSuspending: available && (percentage <= Config.options.battery.suspend / 100)
     property bool isFull: available && (percentage >= Config.options.battery.full / 100)
     readonly property bool autoPowerSaverOnLow: Config.options?.battery?.autoPowerSaverOnLow ?? false
+    readonly property bool autoPowerSaverOnBattery: Config.options?.battery?.autoPowerSaverOnBattery ?? false
     property bool _autoSwitchedPowerSaver: false
 
     property bool isLowAndNotCharging: isLow && !isCharging
@@ -121,6 +123,30 @@ Singleton {
         ]);
 
         if (root.soundEnabled) Audio.playSystemSound("complete");
+    }
+
+    onOnBatteryChanged: {
+        if (!root.available) return;
+        if (root.onBattery) {
+            if (root.autoPowerSaverOnBattery && WorkflowModes.currentMode === "default") {
+                root._autoSwitchedPowerSaver = true;
+                WorkflowModes.setMode("power_saver", false);
+            }
+        } else if (root._autoSwitchedPowerSaver && WorkflowModes.currentMode === "power_saver") {
+            root._autoSwitchedPowerSaver = false;
+            WorkflowModes.setMode("default", false);
+        }
+    }
+
+    onAutoPowerSaverOnBatteryChanged: {
+        if (!root.available) return;
+        if (root.autoPowerSaverOnBattery && root.onBattery && WorkflowModes.currentMode === "default") {
+            root._autoSwitchedPowerSaver = true;
+            WorkflowModes.setMode("power_saver", false);
+        } else if (!root.autoPowerSaverOnBattery && root._autoSwitchedPowerSaver && WorkflowModes.currentMode === "power_saver" && !root.isLowAndNotCharging) {
+            root._autoSwitchedPowerSaver = false;
+            WorkflowModes.setMode("default", false);
+        }
     }
 
     onIsPluggedInChanged: {

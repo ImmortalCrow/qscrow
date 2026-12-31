@@ -290,7 +290,7 @@ Item {
                     spacing: root.isSplitHug ? root.splitGroupSpacing : 3
 
                     Repeater {
-                        model: root.effectiveLeftLayout
+                        model: root.useTabWrapper ? root.effectiveLeftLayout : []
                         delegate: leftMaterialGroupDelegate
                     }
 
@@ -339,7 +339,7 @@ Item {
                     : root.isPanel ? 4 : 2
 
                 Repeater {
-                    model: root.effectiveLeftLayout
+                    model: !root.useTabWrapper ? root.effectiveLeftLayout : []
                     delegate: leftBarGroupDelegate
                 }
 
@@ -453,7 +453,7 @@ Item {
                     spacing: root.isSplitHug ? root.splitGroupSpacing : 3
 
                     Repeater {
-                        model: root.effectiveMiddleLayout
+                        model: root.useTabWrapper ? root.effectiveMiddleLayout : []
                         delegate: middleMaterialGroupDelegate
                     }
 
@@ -503,7 +503,7 @@ Item {
                     : root.isPanel ? 4 : 2
 
                 Repeater {
-                    model: root.effectiveMiddleLayout
+                    model: !root.useTabWrapper ? root.effectiveMiddleLayout : []
                     delegate: middleBarGroupDelegate
                 }
 
@@ -602,7 +602,7 @@ Item {
                     spacing: root.isSplitHug ? root.splitGroupSpacing : 3
 
                     Repeater {
-                        model: root.effectiveRightLayout
+                        model: root.useTabWrapper ? root.effectiveRightLayout : []
                         delegate: rightMaterialGroupDelegate
                     }
 
@@ -639,7 +639,7 @@ Item {
                     : root.isPanel ? 4 : 2
 
                 Repeater {
-                    model: root.effectiveRightLayout
+                    model: !root.useTabWrapper ? root.effectiveRightLayout : []
                     delegate: rightBarGroupDelegate
                 }
 

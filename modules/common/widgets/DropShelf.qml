@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.services
+import qs.modules.common
 import qs.modules.common.functions
 import qs
 
@@ -43,6 +44,34 @@ Singleton {
 
     function hide() {
         GlobalStates.dropShelfOpen = false
+    }
+
+    function toggle() {
+        if (GlobalStates.dropShelfOpen) {
+            GlobalStates.dropShelfOpen = false
+        } else {
+            GlobalStates.dropShelfX = -1
+            GlobalStates.dropShelfY = -1
+            GlobalStates.dropShelfOpen = true
+        }
+    }
+
+    IpcHandler {
+        target: "dropShelf"
+        function toggle(): void { root.toggle() }
+        function open(): void {
+            GlobalStates.dropShelfX = -1
+            GlobalStates.dropShelfY = -1
+            GlobalStates.dropShelfOpen = true
+        }
+        function close(): void { root.hide() }
+        function clear(): void { root.clear() }
+    }
+
+    CompositorGlobalShortcut {
+        name: "dropShelfToggle"
+        description: "Toggle DropShelf file staging tray"
+        onPressed: root.toggle()
     }
 
     Process {

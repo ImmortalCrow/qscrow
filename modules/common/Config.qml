@@ -10,8 +10,10 @@ Singleton {
     property string filePath: Directories.shellConfigPath
     property alias options: configOptionsJsonAdapter
     property bool ready: false
-    property int readWriteDelay: 50 // milliseconds
+    property int readWriteDelay: 250 // milliseconds
     property bool blockWrites: false
+    property bool _writingConfig: false
+    property bool _reloadingConfig: false
 
     // customImages — persisted in its own file to avoid JsonObject re-read crashes
     readonly property int maxMultiWidgetCount: 5
@@ -90,9 +92,12 @@ Singleton {
     function reloadFromDisk() {
         fileWriteTimer.stop()
         fileReloadTimer.stop()
+        _clearConfigWriteFlag.stop()
         _reloadCustomImagesTimer.stop()
         _reloadImageCardsTimer.stop()
         _reloadStickersTimer.stop()
+        root._writingConfig = false
+        root._reloadingConfig = true
         root._writingCustomImages = false
         root._writingImageCards = false
         root._writingStickers = false
@@ -275,11 +280,19 @@ Singleton {
     }
 
     Timer {
+        id: _clearConfigWriteFlag
+        interval: 600
+        repeat: false
+        onTriggered: root._writingConfig = false
+    }
+
+    Timer {
         id: fileReloadTimer
-        interval: 120
+        interval: 150
         repeat: false
         onTriggered: {
-            if (fileWriteTimer.running) return
+            if (fileWriteTimer.running || root._writingConfig) return
+            root._reloadingConfig = true
             configFileView.reload()
         }
     }
@@ -289,6 +302,8 @@ Singleton {
         interval: root.readWriteDelay
         repeat: false
         onTriggered: {
+            root._writingConfig = true
+            _clearConfigWriteFlag.restart()
             configFileView.writeAdapter()
         }
     }
@@ -299,13 +314,19 @@ Singleton {
         watchChanges: true
         blockWrites: root.blockWrites
         onFileChanged: {
-            if (!fileWriteTimer.running) fileReloadTimer.restart()
+            if (!fileWriteTimer.running && !root._writingConfig) fileReloadTimer.restart()
+        }
+        onSaved: {
+            // Keep suppressing self-write inotify bounce briefly after disk flush completes
+            _clearConfigWriteFlag.restart()
         }
         onAdapterUpdated: {
+            if (root._reloadingConfig) return
             fileReloadTimer.stop()
             fileWriteTimer.restart()
         }
         onLoaded: {
+            root._reloadingConfig = false
             root.ready = true
             root._migrateLegacyMultiWidgets()
             // Strip removed/ghost toggle types (e.g. findMouse, dropShelf) that have no delegate and eat empty slots.
@@ -334,7 +355,10 @@ Singleton {
             else if (lead > 15) configOptionsJsonAdapter.prayerTimes.reminderBufferMinutes = 15;
         }
         onLoadFailed: error => {
+            root._reloadingConfig = false
             if (error == FileViewError.FileNotFound) {
+                root._writingConfig = true
+                _clearConfigWriteFlag.restart()
                 writeAdapter();
             }
         }
@@ -694,6 +718,7 @@ Singleton {
                         property real x: 120
                         property real y: 120
                         property real z: 0
+                        property string sizeMode: "2x2"
                     }
 
                     property JsonObject visualizer: JsonObject {
@@ -1041,6 +1066,7 @@ Singleton {
                 property int peripheralCritical: 5
                 property bool peripheralNotify: true
                 property bool autoPowerSaverOnLow: false
+                property bool autoPowerSaverOnBattery: false
             }
 
             property JsonObject calendar: JsonObject {
@@ -1248,13 +1274,6 @@ Singleton {
             property JsonObject safeClose: JsonObject {
                 property bool enable: false
                 property list<string> protectedApps: ["steam", "vesktop", "discord"]
-            }
-
-            property JsonObject sidepad: JsonObject {
-                property string command: "kitty --class qscrow-sidepad"
-                property string windowClass: "qscrow-sidepad"
-                property string side: "right" // right | left
-                property int widthPercent: 42
             }
 
             property JsonObject winter: JsonObject {

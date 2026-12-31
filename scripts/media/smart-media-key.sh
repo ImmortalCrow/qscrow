@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 # Smart media key controller (fallback when Quickshell IPC is unavailable):
-# - Never resumes a paused background video when another player is currently playing.
+# - Always targets a currently Playing player first (never hijacks a paused background browser video).
 # - "pause" / "stop": only pauses currently Playing player(s).
 # - "play-pause": if ANY player is Playing, pauses all Playing player(s) and remembers the last paused player;
 #   only if ZERO players are Playing does it resume the remembered (or active) player.
+# - "next": switches Repeat-One (Track) -> Playlist if needed and advances on the active player.
+# - "previous": Spotify-style timing (>3s restarts from 0:00; <=3s or 2nd press within 3s goes to previous track).
 set -euo pipefail
 
 ACTION="${1:-play-pause}"
-STATE_FILE="${XDG_RUNTIME_DIR:-/tmp}/qscrow-last-media-player"
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp}"
+STATE_FILE="$RUNTIME_DIR/qscrow-last-media-player"
+PREV_TS_FILE="$RUNTIME_DIR/qscrow-last-prev-ts"
 
 command -v playerctl >/dev/null 2>&1 || exit 0
 
@@ -22,6 +26,33 @@ for p in "${PLAYERS[@]}"; do
         PLAYING+=("$p")
     fi
 done
+
+pick_target() {
+    if [[ ${#PLAYING[@]} -gt 0 ]]; then
+        printf '%s' "${PLAYING[0]}"
+        return 0
+    fi
+    if [[ -r "$STATE_FILE" ]]; then
+        local saved p
+        saved="$(cat "$STATE_FILE" 2>/dev/null || true)"
+        for p in "${PLAYERS[@]}"; do
+            if [[ "$p" == "$saved" ]]; then
+                printf '%s' "$saved"
+                return 0
+            fi
+        done
+    fi
+    printf '%s' "${PLAYERS[0]}"
+}
+
+ensure_not_track_loop() {
+    local p="$1"
+    local loop
+    loop="$(playerctl -p "$p" loop 2>/dev/null || true)"
+    if [[ "$loop" == "Track" ]]; then
+        playerctl -p "$p" loop Playlist 2>/dev/null || true
+    fi
+}
 
 case "$ACTION" in
     pause|stop)
@@ -39,20 +70,32 @@ case "$ACTION" in
                 playerctl -p "$p" pause 2>/dev/null || true
             done
         else
-            TARGET=""
-            if [[ -r "$STATE_FILE" ]]; then
-                SAVED="$(cat "$STATE_FILE" 2>/dev/null || true)"
-                for p in "${PLAYERS[@]}"; do
-                    if [[ "$p" == "$SAVED" ]]; then
-                        TARGET="$SAVED"
-                        break
-                    fi
-                done
-            fi
-            if [[ -n "$TARGET" ]]; then
-                playerctl -p "$TARGET" play 2>/dev/null || true
+            TARGET="$(pick_target)"
+            [[ -n "$TARGET" ]] && playerctl -p "$TARGET" play 2>/dev/null || true
+        fi
+        ;;
+    next)
+        TARGET="$(pick_target)"
+        if [[ -n "$TARGET" ]]; then
+            rm -f "$PREV_TS_FILE" 2>/dev/null || true
+            ensure_not_track_loop "$TARGET"
+            playerctl -p "$TARGET" next 2>/dev/null || true
+        fi
+        ;;
+    previous|prev)
+        TARGET="$(pick_target)"
+        if [[ -n "$TARGET" ]]; then
+            NOW_MS=$(( $(date +%s%3N 2>/dev/null || echo 0) ))
+            LAST_MS=0
+            [[ -r "$PREV_TS_FILE" ]] && LAST_MS="$(cat "$PREV_TS_FILE" 2>/dev/null || echo 0)"
+            POS_INT="$(playerctl -p "$TARGET" position 2>/dev/null | awk '{printf "%d", ($1 + 0)}' || echo 0)"
+            if (( NOW_MS - LAST_MS > 3000 && POS_INT > 3 )); then
+                printf '%s\n' "$NOW_MS" > "$PREV_TS_FILE" 2>/dev/null || true
+                playerctl -p "$TARGET" position 0 2>/dev/null || true
             else
-                playerctl play 2>/dev/null || true
+                rm -f "$PREV_TS_FILE" 2>/dev/null || true
+                ensure_not_track_loop "$TARGET"
+                playerctl -p "$TARGET" previous 2>/dev/null || true
             fi
         fi
         ;;

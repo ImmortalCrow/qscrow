@@ -18,20 +18,22 @@ Singleton {
     id: root
 
     readonly property var shaders: [
-        { id: "off",        name: Translation.tr("Off (None)"),       icon: "block",          file: "" },
-        { id: "vibrance",   name: Translation.tr("Vibrance"),         icon: "palette",        file: "vibrance.frag" },
-        { id: "blue_light", name: Translation.tr("Blue Light Filter"),icon: "bedtime",        file: "blue_light.frag" },
-        { id: "reading",    name: Translation.tr("Reading / Paper"),  icon: "menu_book",      file: "reading.frag" },
-        { id: "grayscale",  name: Translation.tr("Grayscale"),        icon: "contrast",       file: "grayscale.frag" },
-        { id: "crt",        name: Translation.tr("Retro CRT"),        icon: "tv",             file: "crt.frag" },
-        { id: "oled_dim",   name: Translation.tr("Night Dimmer"),     icon: "brightness_low", file: "oled_dim.frag" },
-        { id: "invert",     name: Translation.tr("Invert Colors"),    icon: "invert_colors",  file: "invert.frag" }
+        { id: "off",        name: Translation.tr("Off (None)"),        icon: "block",         file: "" },
+        { id: "vibrance",   name: Translation.tr("Vibrance"),          icon: "palette",       file: "vibrance.frag" },
+        { id: "blue_light", name: Translation.tr("Blue Light Filter"), icon: "eyeglasses",    file: "blue_light.frag" },
+        { id: "reading",    name: Translation.tr("Reading / Paper"),   icon: "menu_book",     file: "reading.frag" },
+        { id: "grayscale",  name: Translation.tr("Grayscale"),         icon: "filter_b_and_w",file: "grayscale.frag" },
+        { id: "crt",        name: Translation.tr("Retro CRT"),         icon: "tv",            file: "crt.frag" },
+        { id: "oled_dim",   name: Translation.tr("Night Dimmer"),      icon: "brightness_4",  file: "oled_dim.frag" },
+        { id: "invert",     name: Translation.tr("Invert Colors"),     icon: "invert_colors", file: "invert.frag" }
     ]
 
     property string activeId: "off"
     property string lastNonOffId: "vibrance"
     readonly property bool active: activeId !== "off" && activeId !== ""
     readonly property var activeSpec: shaders.find(s => s.id === activeId) ?? shaders[0]
+    // Icon & spec of the active shader, or the last chosen shader when turned off
+    readonly property var displaySpec: active ? activeSpec : (shaders.find(s => s.id === lastNonOffId) ?? shaders[1])
 
     function _shaderPath(fileName) {
         if (!fileName) return "";
@@ -75,8 +77,12 @@ Singleton {
     }
 
     function cycle() {
-        const idx = root.shaders.findIndex(s => s.id === root.activeId);
-        const next = root.shaders[(idx + 1) % root.shaders.length];
+        const nonOff = root.shaders.filter(s => s.id !== "off");
+        if (nonOff.length === 0) return;
+        const idx = nonOff.findIndex(s => s.id === root.lastNonOffId);
+        const next = root.active
+            ? nonOff[(idx + 1) % nonOff.length]
+            : (idx >= 0 ? nonOff[idx] : nonOff[0]);
         root.apply(next.id, false);
     }
 

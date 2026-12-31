@@ -20,21 +20,34 @@ Singleton {
         root.states.hyprlandInstanceSignature = Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || ""
     }
 
+    property bool _writingStates: false
+    property bool _reloadingStates: false
+
+    Timer {
+        id: _clearStatesWriteFlag
+        interval: 600
+        repeat: false
+        onTriggered: root._writingStates = false
+    }
+
     Timer {
         id: fileReloadTimer
-        interval: 100
+        interval: 150
         repeat: false
         onTriggered: {
-            if (fileWriteTimer.running) return
+            if (fileWriteTimer.running || root._writingStates) return
+            root._reloadingStates = true
             persistentStatesFileView.reload()
         }
     }
 
     Timer {
         id: fileWriteTimer
-        interval: 100
+        interval: 200
         repeat: false
         onTriggered: {
+            root._writingStates = true
+            _clearStatesWriteFlag.restart()
             persistentStatesFileView.writeAdapter()
         }
     }
@@ -45,14 +58,22 @@ Singleton {
 
         watchChanges: true
         onFileChanged: {
-            if (!fileWriteTimer.running) fileReloadTimer.restart()
+            if (!fileWriteTimer.running && !root._writingStates) fileReloadTimer.restart()
+        }
+        onSaved: {
+            _clearStatesWriteFlag.restart()
         }
         onAdapterUpdated: {
+            if (root._reloadingStates) return
             fileReloadTimer.stop()
             fileWriteTimer.restart()
         }
-        onLoaded: root.ready = true
+        onLoaded: {
+            root._reloadingStates = false
+            root.ready = true
+        }
         onLoadFailed: error => {
+            root._reloadingStates = false
             console.log("Failed to load persistent states file:", error);
             if (error == FileViewError.FileNotFound) {
                 fileWriteTimer.restart();

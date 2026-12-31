@@ -28,20 +28,54 @@ Item {
     property int edge: 0
     property real trackX: 0
     property real trackY: 0
+    property bool liveCapture: false
+
+    function requestCapture() {
+        if (!root.visible || !root.blurSource || root.width <= 0 || root.height <= 0) return
+        if (!root.liveCapture) captureDebounce.restart()
+    }
+
+    Timer {
+        id: captureDebounce
+        interval: 16
+        repeat: false
+        onTriggered: {
+            if (root.visible && capture.sourceItem && root.width > 0 && root.height > 0) {
+                capture.scheduleUpdate()
+            }
+        }
+    }
+
+    Connections {
+        target: root.blurSource
+        ignoreUnknownSignals: true
+        function onStatusChanged() { root.requestCapture() }
+        function onSourceChanged() { root.requestCapture() }
+        function onWidthChanged() { root.requestCapture() }
+        function onHeightChanged() { root.requestCapture() }
+    }
+
+    onVisibleChanged: if (visible) requestCapture()
+    onWidthChanged: requestCapture()
+    onHeightChanged: requestCapture()
+    onBlurSourceChanged: requestCapture()
+    Component.onCompleted: requestCapture()
 
     ShaderEffectSource {
         id: capture
-        sourceItem: root.blurSource
+        sourceItem: root.visible ? root.blurSource : null
         sourceRect: {
             var _fx = root.trackX
             var _fy = root.trackY
-            if (!root.blurSource) return Qt.rect(0, 0, 0, 0)
+            if (!root.visible || !root.blurSource) return Qt.rect(0, 0, 0, 0)
             var pt = root.mapToItem(root.blurSource, 0, 0)
             return Qt.rect(pt.x, pt.y, root.width, root.height)
         }
+        onSourceRectChanged: root.requestCapture()
+        onSourceItemChanged: root.requestCapture()
         mipmap: true
         hideSource: false
-        live: true
+        live: root.liveCapture && root.visible && root.blurSource !== null
         visible: false
     }
 

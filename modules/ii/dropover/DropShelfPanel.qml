@@ -18,8 +18,18 @@ PanelWindow {
 
     anchors { top: true; left: true }
     margins {
-        left: Math.max(20, GlobalStates.dropShelfX - implicitWidth / 2)
-        top: Math.max(20, GlobalStates.dropShelfY - implicitHeight - 30)
+        left: {
+            const screenW = shelfRoot.screen?.width ?? 1920
+            if (GlobalStates.dropShelfX < 0)
+                return Math.max(20, Math.round((screenW - implicitWidth) / 2))
+            return Math.max(20, Math.min(screenW - implicitWidth - 20, Math.round(GlobalStates.dropShelfX - implicitWidth / 2)))
+        }
+        top: {
+            const screenH = shelfRoot.screen?.height ?? 1080
+            if (GlobalStates.dropShelfY < 0)
+                return Math.max(20, Math.round(screenH - implicitHeight - 64))
+            return Math.max(20, Math.min(screenH - implicitHeight - 20, Math.round(GlobalStates.dropShelfY - implicitHeight - 30)))
+        }
     }
 
     implicitWidth: 360
@@ -67,15 +77,46 @@ PanelWindow {
             anchors.margins: 12
             spacing: 8
 
-            Carousel {
-                id: shelfCarousel
+            Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 140
-                showCurrentIndicator: false
-                model: DropShelf.items
-                largeItemWidthRatio: 0.42
-                mediumItemWidthRatio: 0.28
-                smallItemWidthRatio: 0.12
+
+                ColumnLayout {
+                    visible: DropShelf.items.length === 0
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    MaterialSymbol {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: "stacks"
+                        iconSize: 32
+                        color: Appearance.colors.colPrimary
+                        opacity: 0.75
+                    }
+                    StyledText {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: Translation.tr("Drop files or images here")
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: Font.Medium
+                        color: Appearance.colors.colOnLayer1
+                    }
+                    StyledText {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: Translation.tr("Drag them back out into any app · Super+Shift+F to close")
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        color: Appearance.colors.colSubtext
+                    }
+                }
+
+                Carousel {
+                    id: shelfCarousel
+                    visible: DropShelf.items.length > 0
+                    anchors.fill: parent
+                    showCurrentIndicator: false
+                    model: DropShelf.items
+                    largeItemWidthRatio: 0.42
+                    mediumItemWidthRatio: 0.28
+                    smallItemWidthRatio: 0.12
 
                 delegate: Loader {
                     id: shelfItemLoader
@@ -170,6 +211,7 @@ PanelWindow {
                             }
                         }
                     }
+                }
                 }
             }
 

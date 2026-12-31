@@ -253,7 +253,7 @@ Item {
         x: root.textX
         y: root.rowY + (root.rowHeight - height) / 2
         iconName: "skip_previous"
-        downAction: () => root.player?.previous()
+        downAction: () => MprisController.previousFor(root.player)
     }
 
     Item {
@@ -306,7 +306,7 @@ Item {
 
         TrackChangeButton {
             iconName: "skip_next"
-            downAction: () => root.player?.next()
+            downAction: () => MprisController.nextFor(root.player)
         }
 
         TrackChangeButton {

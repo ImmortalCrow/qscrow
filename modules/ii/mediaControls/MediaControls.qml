@@ -104,8 +104,25 @@ Scope {
         }
         command: ["cava", "-p", `${FileUtils.trimFileProtocol(Directories.scriptPath)}/cava/raw_output_config.txt`]
         stdout: SplitParser {
+            property bool _lastAllZero: false
+            property double _lastEmitMs: 0
             onRead: data => {
-                let points = data.split(";").map(p => parseFloat(p.trim())).filter(p => !isNaN(p));
+                // Cap main-thread QML visualizer propagation to ~30 Hz and skip duplicate silent frames
+                const now = Date.now();
+                if (now - _lastEmitMs < 30) return;
+                const parts = data.split(";");
+                const points = [];
+                let allZero = true;
+                for (let i = 0; i < parts.length; i++) {
+                    const v = parseFloat(parts[i]);
+                    if (!isNaN(v)) {
+                        if (v > 0) allZero = false;
+                        points.push(v);
+                    }
+                }
+                if (allZero && _lastAllZero) return;
+                _lastAllZero = allZero;
+                _lastEmitMs = now;
                 GlobalStates.visualizerPoints = points;
             }
         }

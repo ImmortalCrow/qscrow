@@ -50,13 +50,20 @@ Item {
                 }
             }
 
+            readonly property string resolvedArt: TrackArt.resolve(
+                diMediaRoot.di.activePlayer?.trackArtUrl,
+                diMediaRoot.di.activePlayer?.trackTitle,
+                diMediaRoot.di.activePlayer?.trackArtist,
+                diMediaRoot.di.activePlayer?.trackAlbum
+            )
+
             StyledImage {
                 anchors.fill: parent
                 fillMode: Image.PreserveAspectCrop
-                source: diMediaRoot.di.activePlayer?.trackArtUrl ?? ""
+                source: artMask.resolvedArt
                 sourceSize.width: artMask.width * 2
                 sourceSize.height: artMask.height * 2
-                visible: (diMediaRoot.di.activePlayer?.trackArtUrl ?? "") !== ""
+                visible: artMask.resolvedArt !== ""
             }
 
             MaterialSymbol {
@@ -64,7 +71,7 @@ Item {
                 text: "music_note"
                 iconSize: 14
                 color: Appearance.colors.colOnLayer1
-                visible: (diMediaRoot.di.activePlayer?.trackArtUrl ?? "") === ""
+                visible: artMask.resolvedArt === ""
             }
         }
 
@@ -200,7 +207,7 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: diMediaRoot.di.activePlayer?.previous()
+                    onClicked: MprisController.previousFor(diMediaRoot.di.activePlayer)
                 }
             }
 
@@ -241,7 +248,7 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: diMediaRoot.di.activePlayer?.next()
+                    onClicked: MprisController.nextFor(diMediaRoot.di.activePlayer)
                 }
             }
         }

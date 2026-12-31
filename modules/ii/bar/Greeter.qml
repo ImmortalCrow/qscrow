@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Quickshell.Widgets
 import qs.services
 import qs.modules.common
@@ -12,7 +13,8 @@ import qs.modules.common.functions
 /**
  * Time-of-day animated Greeter pill (inspired by caelestia-dots-kde Greeter).
  * Shows Good Morning / Afternoon / Evening / Night + rounded sky GIF thumbnail
- * on the bar, with a hover popup displaying the full animated sky GIF.
+ * on the bar, with a hover popup displaying the full animated sky GIF, inline
+ * custom-greeting editor, and a non-repeating random quote on every hover.
  */
 MouseArea {
     id: root
@@ -74,6 +76,82 @@ MouseArea {
         }
     }
     readonly property url gifUrl: `file://${FileUtils.trimFileProtocol(Quickshell.shellPath(`assets/greeter/${root.period}.gif`))}`
+    readonly property string quotesFilePath: FileUtils.trimFileProtocol(Quickshell.shellPath("assets/greeter/quotes.json"))
+
+    // Non-repeating Fisher-Yates shuffle-bag over assets/greeter/quotes.json
+    property var _quotes: []
+    property var _deck: []
+    property int _deckPos: 0
+    property int _lastQuoteIdx: -1
+    property var currentQuote: ({
+        q: "The happiness of your life depends upon the quality of your thoughts.",
+        a: "Marcus Aurelius",
+        s: "Meditations"
+    })
+
+    function _reshuffleDeck() {
+        const n = root._quotes.length;
+        if (n === 0) {
+            root._deck = [];
+            root._deckPos = 0;
+            return;
+        }
+        const indices = [];
+        for (let i = 0; i < n; i++) indices.push(i);
+        for (let i = n - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = indices[i];
+            indices[i] = indices[j];
+            indices[j] = tmp;
+        }
+        // Prevent back-to-back repeat across deck boundary
+        if (n > 1 && indices[0] === root._lastQuoteIdx) {
+            const swapIdx = 1 + Math.floor(Math.random() * (n - 1));
+            const tmp = indices[0];
+            indices[0] = indices[swapIdx];
+            indices[swapIdx] = tmp;
+        }
+        root._deck = indices;
+        root._deckPos = 0;
+    }
+
+    function nextQuote() {
+        const n = root._quotes.length;
+        if (n === 0) return;
+        if (root._deck.length !== n || root._deckPos >= n) {
+            root._reshuffleDeck();
+        }
+        const idx = root._deck[root._deckPos];
+        root._deckPos += 1;
+        root._lastQuoteIdx = idx;
+        const entry = root._quotes[idx];
+        if (entry && entry.q) {
+            root.currentQuote = entry;
+        }
+    }
+
+    function setCustomGreeting(text) {
+        if (Config.options?.bar?.greeter) {
+            Config.options.bar.greeter.customText = String(text ?? "").trim();
+        }
+    }
+
+    FileView {
+        id: quotesFile
+        path: Qt.resolvedUrl(root.quotesFilePath)
+        onLoaded: {
+            try {
+                const parsed = JSON.parse(quotesFile.text());
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    root._quotes = parsed;
+                    root._reshuffleDeck();
+                    root.nextQuote();
+                }
+            } catch (e) {
+                console.warn("[Greeter] Failed to parse quotes.json:", e);
+            }
+        }
+    }
 
     RowLayout {
         id: row
@@ -86,12 +164,13 @@ MouseArea {
             radius: 6
             color: "transparent"
 
-            AnimatedImage {
+            Image {
                 anchors.fill: parent
                 source: root.gifUrl
-                playing: status === AnimatedImage.Ready && root.visible
+                sourceSize: Qt.size(40, 40)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
+                cache: true
                 smooth: true
             }
         }
@@ -116,5 +195,17 @@ MouseArea {
         periodLabel: root.periodLabel
         periodIcon: root.periodIcon
         periodSubtext: root.periodSubtext
+        quoteText: root.currentQuote?.q ?? ""
+        quoteAuthor: root.currentQuote?.a ?? ""
+        quoteSource: root.currentQuote?.s ?? ""
+        quoteCount: root._quotes.length
+
+        onShouldShowChanged: {
+            if (shouldShow) {
+                root.nextQuote();
+            }
+        }
+        onNextQuoteRequested: root.nextQuote()
+        onCustomGreetingSubmitted: text => root.setCustomGreeting(text)
     }
 }

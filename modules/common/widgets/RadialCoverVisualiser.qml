@@ -93,25 +93,54 @@ Item {
         width: Math.min(parent.width, parent.height) * 0.72
         height: width
 
+        // Keep MaterialShape (a QtQuick Canvas) visible: true so it always paints on first frame,
+        // and let ShaderEffectSource hideSource: true suppress direct drawing while providing the mask texture.
         Item {
-            id: shapeMask
+            id: shapeMaskItem
             anchors.fill: parent
-            visible: false
-            layer.enabled: true
+            visible: true
 
             MaterialShape {
+                id: shapeMaskCanvas
                 anchors.fill: parent
                 shape: MaterialShape.Shape.Cookie9Sided
                 color: "#ffffff"
                 rotation: root.spinAngle
+                onPainted: shapeMaskTex.scheduleUpdate()
+            }
+        }
+
+        ShaderEffectSource {
+            id: shapeMaskTex
+            sourceItem: artHolder.width > 0 && artHolder.height > 0 ? shapeMaskItem : null
+            hideSource: true
+            live: root.visible && root.playing
+            visible: false
+            onSourceItemChanged: {
+                if (sourceItem) {
+                    scheduleUpdate();
+                    maskRefreshTimer.restart();
+                }
+            }
+        }
+
+        Timer {
+            id: maskRefreshTimer
+            interval: 40
+            repeat: false
+            onTriggered: {
+                if (artHolder.width > 0 && artHolder.height > 0) {
+                    shapeMaskCanvas.requestPaint();
+                    shapeMaskTex.scheduleUpdate();
+                }
             }
         }
 
         Item {
             anchors.fill: parent
-            layer.enabled: true
+            layer.enabled: artHolder.width > 0 && artHolder.height > 0
             layer.effect: OpacityMask {
-                maskSource: shapeMask
+                maskSource: shapeMaskTex
             }
 
             Rectangle {
@@ -119,14 +148,27 @@ Item {
                 color: root.containerColor
             }
 
-            StyledImage {
+            MaterialSymbol {
+                anchors.centerIn: parent
+                visible: coverImg.status !== Image.Ready
+                text: "music_note"
+                iconSize: Math.round(artHolder.width * 0.34)
+                color: root.accentColor
+                opacity: 0.6
+            }
+
+            Image {
+                id: coverImg
                 anchors.fill: parent
                 source: root.imageSource
                 fillMode: Image.PreserveAspectCrop
-                cache: false
+                asynchronous: true
+                cache: true
+                smooth: true
                 antialiasing: true
-                sourceSize.width: 160
-                sourceSize.height: 160
+                sourceSize.width: 360
+                sourceSize.height: 360
+                visible: status === Image.Ready
             }
         }
     }

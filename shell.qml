@@ -6,6 +6,7 @@
 // Remove two slashes below and adjust the value to change the UI scale
 ////@ pragma Env QT_SCALE_FACTOR=1
 import "modules/common"
+import "modules/common/widgets"
 import "modules/ii/equalizer"
 import "services"
 import "panelFamilies"
@@ -86,7 +87,6 @@ ShellRoot {
         void WorkflowModes.currentMode
         void SafeCloseGuard.enabled
         void WallpaperSlideshow.enabled
-        void SidepadService.isOpen
         void DockControl.toggleVisible
         void SystemMaintenance.busy
         void TimedDnd.timedActive
@@ -94,6 +94,7 @@ ShellRoot {
         void EqualizerAutoService.autoEnabled
         void ShowDesktopService.hasStashed
         void KeyboardLayouts.currentLayoutCode
+        void DropShelf.items
     }
     
     PanelFamilyLoader {

@@ -451,20 +451,78 @@ Singleton {
 		else if (target.canTogglePlaying) target.togglePlaying()
 	}
 
-	property bool canGoPrevious: this.activePlayer?.canGoPrevious ?? false
-	function previous() {
-		if (this.canGoPrevious) {
-			this.__reverse = true
-			this.activePlayer.previous()
+	readonly property real previousRestartThresholdSec: 3.0
+	readonly property int previousDoublePressWindowMs: 3000
+	property double _lastPrevRestartMs: 0
+	property string _lastPrevTrackKey: ""
+
+	function _smartTarget(player) {
+		if (player) return player
+		// Prefer a currently playing player so keyboard media keys never hijack a paused browser tab
+		const playing = root._playingPlayers()
+		if (playing.length > 0) {
+			if (root.activePlayer && playing.includes(root.activePlayer)) return root.activePlayer
+			return playing[0]
 		}
+		if (root.lastPausedByUser && Mpris.players.values.includes(root.lastPausedByUser)) {
+			return root.lastPausedByUser
+		}
+		return root.activePlayer
+	}
+
+	property bool canGoPrevious: this.activePlayer?.canGoPrevious ?? false
+	function previousFor(player) {
+		const target = root._smartTarget(player)
+		if (!target) return
+		const now = Date.now()
+		const trackKey = `${root._playerKey(target)}|${String(target.trackTitle ?? "")}|${String(target.trackArtist ?? "")}`
+		const pos = Number(target.position ?? 0)
+		const withinDoublePress = (now - root._lastPrevRestartMs) <= root.previousDoublePressWindowMs
+			&& root._lastPrevTrackKey === trackKey
+
+		// Spotify-style Previous timing:
+		// - If > 3s into the track (and not a quick second press after restarting), restart from 0:00.
+		// - If <= 3s into the track OR pressed again within 3s of restarting, jump to the previous track.
+		if (!withinDoublePress && target.canSeek && isFinite(pos) && pos > root.previousRestartThresholdSec) {
+			root._lastPrevRestartMs = now
+			root._lastPrevTrackKey = trackKey
+			target.position = 0
+			target.positionChanged()
+			return
+		}
+
+		root._lastPrevRestartMs = 0
+		root._lastPrevTrackKey = ""
+		this.__reverse = true
+		// When Repeat-One (Track) is active, players like rox restart the same song
+		// on Previous/Next; switch to Playlist loop first so the user actually changes tracks.
+		if (target.loopSupported && target.loopState === MprisLoopState.Track) {
+			target.loopState = MprisLoopState.Playlist
+		}
+		if (target.canGoPrevious) {
+			target.previous()
+		}
+	}
+	function previous() {
+		this.previousFor(null)
 	}
 
 	property bool canGoNext: this.activePlayer?.canGoNext ?? false
-	function next() {
-		if (this.canGoNext) {
-			this.__reverse = false
-			this.activePlayer.next()
+	function nextFor(player) {
+		const target = root._smartTarget(player)
+		if (!target) return
+		root._lastPrevRestartMs = 0
+		root._lastPrevTrackKey = ""
+		this.__reverse = false
+		if (target.loopSupported && target.loopState === MprisLoopState.Track) {
+			target.loopState = MprisLoopState.Playlist
 		}
+		if (target.canGoNext) {
+			target.next()
+		}
+	}
+	function next() {
+		this.nextFor(null)
 	}
 
 	property bool canChangeVolume: this.activePlayer && this.activePlayer.volumeSupported && this.activePlayer.canControl

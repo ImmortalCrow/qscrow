@@ -5,10 +5,10 @@ import qs.modules.common.widgets
 QuickToggleButton {
     id: root
     toggled: ScreenShaders.active
-    buttonIcon: ScreenShaders.activeSpec?.icon ?? "palette"
+    buttonIcon: ScreenShaders.displaySpec?.icon ?? "palette"
     onClicked: ScreenShaders.toggle()
     altAction: () => ScreenShaders.cycle()
     StyledToolTip {
-        text: Translation.tr("Hyprland Screen Shader (%1 · right-click to cycle)").arg(ScreenShaders.activeSpec?.name ?? "Off")
+        text: Translation.tr("Hyprland Screen Shader (%1 · right-click to cycle)").arg(ScreenShaders.active ? (ScreenShaders.activeSpec?.name ?? "") : Translation.tr("Off"))
     }
 }

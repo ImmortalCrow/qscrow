@@ -324,12 +324,15 @@ ContentPage {
                 }
                 ConfigRow {
                     ConfigSwitch {
+                        id: showFrameSwitch
                         buttonIcon: "panorama_wide_angle"
                         text: Translation.tr("Show Frame")
                         checked: Config.options.bar.showFrame
 
                         property bool switchReady: false
-                        Component.onCompleted: Qt.callLater(() => switchReady = true)
+                        Component.onCompleted: Qt.callLater(() => {
+                            if (showFrameSwitch) showFrameSwitch.switchReady = true;
+                        })
 
                         onCheckedChanged: {
                             if (switchReady && checked) {
@@ -1200,33 +1203,6 @@ ContentPage {
                         { displayName: Translation.tr("Default"), icon: "tooltip", value: "default" },
                         { displayName: Translation.tr("Morph"), icon: "join_inner", value: "morph" }
                     ]
-                }
-            }
-        }
-
-        ContentSection {
-            shape: MaterialShape.Shape.Sunny
-            icon: "waving_hand"; title: Translation.tr("GitHub Activity & Greeter")
-            GroupedList {
-                ConfigTextArea {
-                    buttonIcon: "code"
-                    text: Translation.tr("GitHub username")
-                    description: Translation.tr("Add 'GitHub Activity' in Bar Layout")
-                    placeholderText: "ImmortalCrow"
-                    fieldWidth: 180
-                    colBackground: Appearance.colors.colLayer2
-                    value: Config.options.bar.github.username
-                    onValueChanged: { Config.options.bar.github.username = value.trim() }
-                }
-                ConfigTextArea {
-                    buttonIcon: "waving_hand"
-                    text: Translation.tr("Custom Greeter text")
-                    description: Translation.tr("Blank = Good Morning/Evening, {user}")
-                    placeholderText: "Hello, {user}"
-                    fieldWidth: 180
-                    colBackground: Appearance.colors.colLayer2
-                    value: Config.options.bar.greeter.customText
-                    onValueChanged: { Config.options.bar.greeter.customText = value.trim() }
                 }
             }
         }

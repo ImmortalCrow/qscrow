@@ -98,9 +98,14 @@ wait_for_wayland() {
 }
 
 CHILD_PID=""
+MON_PID=""
 STOPPING=0
 cleanup() {
     STOPPING=1
+    if [[ -n "$MON_PID" ]] && kill -0 "$MON_PID" 2>/dev/null; then
+        kill "$MON_PID" 2>/dev/null || true
+        wait "$MON_PID" 2>/dev/null || true
+    fi
     if [[ -n "$CHILD_PID" ]] && kill -0 "$CHILD_PID" 2>/dev/null; then
         kill -TERM "$CHILD_PID" 2>/dev/null || true
         wait "$CHILD_PID" 2>/dev/null || true
@@ -109,6 +114,48 @@ cleanup() {
     exit 0
 }
 trap cleanup SIGTERM SIGINT SIGHUP
+
+# Background main-thread freeze detector:
+# Only triggers if `qs -c $QS_CONFIG` stays alive as a process yet fails 3 consecutive
+# 5-second IPC pings (~45s of total main-thread deadlock). Zero impact during normal operation.
+monitor_freeze() {
+    local target_pid="$1"
+    local missed=0
+    local runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    sleep 25
+    while kill -0 "$target_pid" 2>/dev/null; do
+        sleep 15
+        kill -0 "$target_pid" 2>/dev/null || break
+        if [[ -n "${WAYLAND_DISPLAY:-}" && ! -S "$runtime_dir/$WAYLAND_DISPLAY" ]]; then
+            break
+        fi
+        if timeout 5 qs -c "$QS_CONFIG" ipc call TEST_ALIVE ping >/dev/null 2>&1; then
+            missed=0
+        else
+            kill -0 "$target_pid" 2>/dev/null || break
+            ((missed++))
+            log_msg "IPC heartbeat missed ($missed/3) for pid=$target_pid"
+            if (( missed >= 3 )); then
+                log_msg "Main-thread freeze detected for pid=$target_pid (3 consecutive IPC timeouts); restarting."
+                {
+                    echo "--- freeze snapshot ---"
+                    ps -o pid,pcpu,pmem,rss,nlwp,stat,wchan:24 -p "$target_pid" 2>/dev/null || true
+                    echo "--- end freeze snapshot ---"
+                } >> "$LOG_FILE"
+                kill -TERM "$target_pid" 2>/dev/null || true
+                sleep 3
+                if kill -0 "$target_pid" 2>/dev/null; then
+                    kill -KILL "$target_pid" 2>/dev/null || true
+                fi
+                command -v notify-send >/dev/null 2>&1 && \
+                    notify-send -u normal -a "Quickshell Watchdog" \
+                        "Quickshell froze — auto-restarted" \
+                        "Main thread stopped responding; recovered automatically." || true
+                break
+            fi
+        fi
+    done
+}
 
 CRASH_TIMESTAMPS=()
 log_msg "Watchdog started for config=$QS_CONFIG (pid=$$, WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-unset})"
@@ -123,11 +170,18 @@ while [[ "$STOPPING" -eq 0 ]]; do
 
     START_TS=$(date +%s)
     log_msg "Launching qs -c $QS_CONFIG"
-    qs -c "$QS_CONFIG" >>"$LOG_FILE" 2>&1 &
+    qs -c "$QS_CONFIG" 9>&- >>"$LOG_FILE" 2>&1 &
     CHILD_PID=$!
+    monitor_freeze "$CHILD_PID" 9>&- &
+    MON_PID=$!
     wait "$CHILD_PID"
     EXIT_CODE=$?
     CHILD_PID=""
+    if [[ -n "$MON_PID" ]]; then
+        kill "$MON_PID" 2>/dev/null || true
+        wait "$MON_PID" 2>/dev/null || true
+        MON_PID=""
+    fi
 
     [[ "$STOPPING" -eq 1 ]] && break
 

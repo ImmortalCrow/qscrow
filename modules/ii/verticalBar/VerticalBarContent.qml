@@ -209,7 +209,7 @@ Item {
                     spacing: root.isSplitHug ? root.splitGroupSpacing : 3
 
                     Repeater {
-                        model: root.effectiveLeftLayout
+                        model: root.useTabWrapper ? root.effectiveLeftLayout : []
                         delegate: topMaterialGroupDelegate
                     }
 
@@ -261,7 +261,7 @@ Item {
                     : root.isPanel ? 4 : 2
 
                 Repeater {
-                    model: root.effectiveLeftLayout
+                    model: !root.useTabWrapper ? root.effectiveLeftLayout : []
                     delegate: Bar.BarGroup {
                         Layout.fillWidth: true
                         vertical: true
@@ -345,7 +345,7 @@ Item {
                     spacing: root.isSplitHug ? root.splitGroupSpacing : 3
 
                     Repeater {
-                        model: root.effectiveMiddleLayout
+                        model: root.useTabWrapper ? root.effectiveMiddleLayout : []
                         delegate: centerMaterialGroupDelegate
                     }
 
@@ -398,7 +398,7 @@ Item {
                     : root.isPanel ? 4 : 2
 
                 Repeater {
-                    model: root.effectiveMiddleLayout
+                    model: !root.useTabWrapper ? root.effectiveMiddleLayout : []
                     delegate: Bar.BarGroup {
                         Layout.fillWidth: true
                         vertical: true
@@ -486,7 +486,7 @@ Item {
                     spacing: root.isSplitHug ? root.splitGroupSpacing : 3
 
                     Repeater {
-                        model: root.effectiveRightLayout
+                        model: root.useTabWrapper ? root.effectiveRightLayout : []
                         delegate: bottomMaterialGroupDelegate
                     }
 
@@ -524,7 +524,7 @@ Item {
                     : root.isPanel ? 4 : 2
 
                 Repeater {
-                    model: root.effectiveRightLayout
+                    model: !root.useTabWrapper ? root.effectiveRightLayout : []
                     delegate: Bar.BarGroup {
                         Layout.fillWidth: true
                         vertical: true

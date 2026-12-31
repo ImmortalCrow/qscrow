@@ -389,26 +389,31 @@ ContentPage {
                         }
                     }
                 }
-                ConfigRow {
-                    uniform: true
-                    ConfigSpinBox {
-                        icon: "charger"
-                        text: Translation.tr("Charge limit / Full warning (101 = off)")
-                        value: Config.options.battery.full
-                        from: 0
-                        to: 101
-                        stepSize: 5
-                        onValueChanged: {
-                            Config.options.battery.full = value;
-                        }
+                ConfigSpinBox {
+                    icon: "charger"
+                    text: Translation.tr("Charge limit / Full warning (101 = off)")
+                    value: Config.options.battery.full
+                    from: 0
+                    to: 101
+                    stepSize: 5
+                    onValueChanged: {
+                        Config.options.battery.full = value;
                     }
-                    ConfigSwitch {
-                        buttonIcon: "battery_saver"
-                        text: Translation.tr("Auto Power Saver on low battery")
-                        checked: Config.options.battery.autoPowerSaverOnLow
-                        onCheckedChanged: {
-                            Config.options.battery.autoPowerSaverOnLow = checked;
-                        }
+                }
+                ConfigSwitch {
+                    buttonIcon: "battery_saver"
+                    text: Translation.tr("Auto Power Saver on low battery")
+                    checked: Config.options.battery.autoPowerSaverOnLow
+                    onCheckedChanged: {
+                        Config.options.battery.autoPowerSaverOnLow = checked;
+                    }
+                }
+                ConfigSwitch {
+                    buttonIcon: "energy_savings_leaf"
+                    text: Translation.tr("Auto Power Saver on battery (unplug)")
+                    checked: Config.options.battery.autoPowerSaverOnBattery
+                    onCheckedChanged: {
+                        Config.options.battery.autoPowerSaverOnBattery = checked;
                     }
                 }
             }
@@ -452,27 +457,24 @@ ContentPage {
                         }
                     }
                 }
-                ConfigRow {
-                    uniform: true
-                    ConfigSwitch {
-                        buttonIcon: "water_drop"
-                        text: Translation.tr("Suikin procedural UI water-drop sounds")
-                        checked: Config.options.sounds.uiMicroSounds
-                        onCheckedChanged: {
-                            Config.options.sounds.uiMicroSounds = checked;
-                        }
+                ConfigSwitch {
+                    buttonIcon: "water_drop"
+                    text: Translation.tr("Suikin procedural UI water-drop sounds")
+                    checked: Config.options.sounds.uiMicroSounds
+                    onCheckedChanged: {
+                        Config.options.sounds.uiMicroSounds = checked;
                     }
-                    ConfigSpinBox {
-                        enabled: Config.options.sounds.uiMicroSounds
-                        icon: "volume_down"
-                        text: Translation.tr("UI sound volume (%)")
-                        value: Math.round((Config.options.sounds.uiMicroVolume ?? 0.45) * 100)
-                        from: 10
-                        to: 100
-                        stepSize: 5
-                        onValueChanged: {
-                            Config.options.sounds.uiMicroVolume = value / 100.0;
-                        }
+                }
+                ConfigSpinBox {
+                    enabled: Config.options.sounds.uiMicroSounds
+                    icon: "volume_down"
+                    text: Translation.tr("UI sound volume (%)")
+                    value: Math.round((Config.options.sounds.uiMicroVolume ?? 0.45) * 100)
+                    from: 10
+                    to: 100
+                    stepSize: 5
+                    onValueChanged: {
+                        Config.options.sounds.uiMicroVolume = value / 100.0;
                     }
                 }
             }

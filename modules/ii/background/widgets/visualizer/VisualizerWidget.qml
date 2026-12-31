@@ -493,7 +493,9 @@ AbstractBackgroundWidget {
         }
     }
 
-    // Original visualizer: one rounded Rectangle per 12 px of screen width
+    // Original visualizer: one rounded bar per 12 px of screen width.
+    // Rendered in a single Canvas with exponential smoothing instead of 160
+    // individual QML Rectangle + NumberAnimation bindings (~10x lower CPU).
     component BarsVisualizer: Item {
         id: bars
 
@@ -507,32 +509,8 @@ AbstractBackgroundWidget {
 
         readonly property int barCount: Math.max(1, Math.floor(root.screenWidth / (barWidth + barSpacing)))
 
-        readonly property var smoothedPoints: {
-            let raw = points
-            if (!raw || raw.length === 0) return Array(barCount).fill(0)
-            let count = barCount
-            let mapped = new Array(count)
-            let rawLenM1 = raw.length - 1
-
-            for (let i = 0; i < count; i++) {
-                let progress = i / (count - 1 || 1)
-                let relPos = progress * rawLenM1
-                let low = Math.floor(relPos)
-                let high = Math.ceil(relPos)
-                let mix = relPos - low
-                mapped[i] = (raw[low] * (1 - mix)) + (raw[high] * (high < raw.length ? mix : 0))
-            }
-
-            let smoothed = new Array(count)
-            let sW = 0.2
-            for (let j = 0; j < count; j++) {
-                let p = mapped[Math.max(0, j - 1)]
-                let n = mapped[Math.min(count - 1, j + 1)]
-                smoothed[j] = (p * sW) + (mapped[j] * (1.0 - 2 * sW)) + (n * sW)
-            }
-            return smoothed
-        }
-
+        property var targetHeights: []
+        property var displayHeights: []
         property real activityOpacity: 0
         Behavior on activityOpacity {
             NumberAnimation { duration: 500; easing.type: Easing.OutCubic }
@@ -545,47 +523,117 @@ AbstractBackgroundWidget {
         }
 
         onPointsChanged: {
-            if (points.some(p => p > 0)) {
-                bars.activityOpacity = 1.0
-                silenceTimer.restart()
+            const raw = points;
+            const count = bars.barCount;
+            if (!raw || raw.length === 0) {
+                bars.targetHeights = new Array(count).fill(bars.barWidth);
+                return;
+            }
+
+            let hasSignal = false;
+            const rawLenM1 = raw.length - 1;
+            const mapped = new Array(count);
+            for (let i = 0; i < count; i++) {
+                const progress = i / (count - 1 || 1);
+                const relPos = progress * rawLenM1;
+                const low = Math.floor(relPos);
+                const high = Math.ceil(relPos);
+                const mix = relPos - low;
+                const val = (raw[low] * (1 - mix)) + (raw[high] * (high < raw.length ? mix : 0));
+                if (val > 0) hasSignal = true;
+                mapped[i] = val;
+            }
+
+            const targets = new Array(count);
+            const sW = 0.2;
+            const invMax = bars.maxBarHeight / Math.max(1, bars.maxVisualizerValue);
+            for (let j = 0; j < count; j++) {
+                const p = mapped[j > 0 ? j - 1 : 0];
+                const n = mapped[j + 1 < count ? j + 1 : count - 1];
+                const sm = (p * sW) + (mapped[j] * (1.0 - 2 * sW)) + (n * sW);
+                targets[j] = Math.max(bars.barWidth, sm * invMax);
+            }
+            bars.targetHeights = targets;
+
+            if (hasSignal) {
+                bars.activityOpacity = 1.0;
+                silenceTimer.restart();
+                barsAnimTimer.running = true;
             }
         }
 
-        Row {
-            anchors.bottom: parent.bottom
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: bars.barSpacing
-            opacity: bars.activityOpacity
-
-            Behavior on opacity {
-                NumberAnimation { duration: 400; easing.type: Easing.OutCubic }
+        Timer {
+            id: barsAnimTimer
+            interval: 33 // ~30 fps smooth exponential easing
+            repeat: true
+            running: false
+            onTriggered: {
+                const count = bars.barCount;
+                let cur = bars.displayHeights;
+                if (!cur || cur.length !== count) {
+                    cur = new Array(count).fill(bars.barWidth);
+                }
+                const tgt = bars.targetHeights;
+                const alpha = 0.35;
+                let moving = false;
+                for (let i = 0; i < count; i++) {
+                    const goal = (tgt && i < tgt.length) ? tgt[i] : bars.barWidth;
+                    const diff = goal - cur[i];
+                    if (Math.abs(diff) > 0.35) {
+                        cur[i] += diff * alpha;
+                        moving = true;
+                    } else {
+                        cur[i] = goal;
+                    }
+                }
+                bars.displayHeights = cur;
+                barsCanvas.requestPaint();
+                if (!moving && bars.activityOpacity <= 0.01) {
+                    barsAnimTimer.running = false;
+                }
             }
+        }
 
-            Repeater {
-                model: bars.barCount
-                Rectangle {
-                    required property int index
-                    width: bars.barWidth
-                    property real pointValue: {
-                        const v = bars.smoothedPoints[index] ?? 0
-                        return Math.max(bars.barWidth, (v / bars.maxVisualizerValue) * bars.maxBarHeight)
-                    }
-                    height: pointValue
-                    topLeftRadius: bars.barWidth / 2
-                    topRightRadius: bars.barWidth / 2
-                    anchors.bottom: parent.bottom
+        Canvas {
+            id: barsCanvas
+            anchors.fill: parent
+            opacity: bars.activityOpacity
+            renderStrategy: Canvas.Cooperative
 
-                    property real intensity: pointValue / bars.maxBarHeight
-                    color: Qt.rgba(
-                        Appearance.colors.colPrimary.r * intensity + Appearance.colors.colPrimaryContainer.r * (1 - intensity),
-                        Appearance.colors.colPrimary.g * intensity + Appearance.colors.colPrimaryContainer.g * (1 - intensity),
-                        Appearance.colors.colPrimary.b * intensity + Appearance.colors.colPrimaryContainer.b * (1 - intensity),
-                        1
-                    )
+            onPaint: {
+                const ctx = getContext("2d");
+                if (!ctx || width <= 0 || height <= 0) return;
+                ctx.reset();
+                const cur = bars.displayHeights;
+                const count = bars.barCount;
+                if (!cur || cur.length === 0 || bars.activityOpacity <= 0.01) return;
 
-                    Behavior on height {
-                        NumberAnimation { duration: bars.smoothingDuration; easing.type: Easing.OutQuad }
-                    }
+                const bw = bars.barWidth;
+                const step = bw + bars.barSpacing;
+                const totalW = count * bw + (count - 1) * bars.barSpacing;
+                const startX = (width - totalW) * 0.5;
+                const r = bw * 0.5;
+                const maxH = Math.max(1, bars.maxBarHeight);
+                const c1 = Appearance.colors.colPrimary;
+                const c0 = Appearance.colors.colPrimaryContainer;
+
+                for (let i = 0; i < count; i++) {
+                    const h = Math.min(height, Math.max(bw, cur[i] ?? bw));
+                    const x = startX + i * step;
+                    const y = height - h;
+                    const t = Math.min(1, h / maxH);
+                    const cr = Math.round((c1.r * t + c0.r * (1 - t)) * 255);
+                    const cg = Math.round((c1.g * t + c0.g * (1 - t)) * 255);
+                    const cb = Math.round((c1.b * t + c0.b * (1 - t)) * 255);
+                    ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
+
+                    ctx.beginPath();
+                    ctx.moveTo(x, height);
+                    ctx.lineTo(x, y + r);
+                    ctx.arc(x + r, y + r, r, Math.PI, 0, false);
+                    ctx.lineTo(x + bw, height);
+                    ctx.closePath();
+                    ctx.fill();
                 }
             }
         }
