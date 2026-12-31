@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs
 import qs.modules.common
+import qs.modules.common.functions
 import qs.services
 
 PanelWindow {
@@ -36,7 +37,9 @@ PanelWindow {
     }
     BubbleNotifications {
         id: bubbles
-        anchorColor: Appearance.colors.colUiBackground
+        anchorColor: ColorUtils.applyAlpha(Appearance.m3colors.m3surfaceContainerLow, 0.94)
+        cardColor: ColorUtils.applyAlpha(Appearance.m3colors.m3surfaceContainer, 0.94)
+        borderColor: ColorUtils.applyAlpha(Appearance.m3colors.m3outlineVariant, 0.65)
         screenName: root.screen?.name ?? ""
         embeddedInBar: false
         maximumWidth: Math.min(Appearance.sizes.notificationPopupWidth, (root.screen?.width ?? 680) - 32)

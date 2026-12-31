@@ -15,6 +15,12 @@ MouseArea {
     property int columns: Config.options.wallpaperSelector.columns || 4
     property real previewCellAspectRatio: 4 / 3
     property bool useDarkMode: Appearance.m3colors.darkmode
+    Connections {
+        target: Appearance.m3colors
+        function onDarkmodeChanged() {
+            root.useDarkMode = Appearance.m3colors.darkmode;
+        }
+    }
     property bool showControls: false
     property string source: "local"
     property string selectedResolution: "1080p"
@@ -111,15 +117,35 @@ MouseArea {
         && root.cleanedUserPath !== root.cleanDirCandidate(root.liveWallsPath)
         && (!Config.options.wallpaperSelector.showHomePath || root.cleanedUserPath !== root.cleanDirCandidate(`${Directories.home}`))
 
+    readonly property string wallpapersRootDir: root.cleanDirCandidate(root.cleanedUserPath || `${Directories.pictures}/Wallpapers`)
+    readonly property string picWallpapersRootDir: root.cleanDirCandidate(`${Directories.pictures}/Wallpapers`)
+    readonly property string liveRootDir: root.cleanDirCandidate(root.liveWallsPath)
+    readonly property string activeDirClean: root.cleanDirCandidate(Wallpapers.effectiveDirectory)
+    readonly property bool canGoUpInWallpapers: {
+        const cur = root.activeDirClean;
+        return (root.wallpapersRootDir.length > 1 && cur.startsWith(root.wallpapersRootDir + "/"))
+            || (root.picWallpapersRootDir.length > 1 && cur.startsWith(root.picWallpapersRootDir + "/"))
+            || (root.liveRootDir.length > 1 && cur.startsWith(root.liveRootDir + "/"));
+    }
+    readonly property string currentSubfolderName: {
+        if (!root.canGoUpInWallpapers) return "";
+        const parts = root.activeDirClean.split("/").filter(s => s.length > 0);
+        return parts.length > 0 ? parts[parts.length - 1] : "";
+    }
+    function goUpInWallpapers() {
+        if (!root.canGoUpInWallpapers) return;
+        Wallpapers.setDirectory(FileUtils.parentDirectory(root.activeDirClean));
+    }
+
     property var quickDirs: [
-        { icon: "home",          name: "Home   ",       path: `${Directories.home}`,                alwaysVisible: Config.options.wallpaperSelector.showHomePath },
-        { icon: "wallpaper",     name: "Wallpapers   ", path: `${Directories.pictures}/Wallpapers`, alwaysVisible: true },
-        { icon: "video_library", name: "Live walls   ", path: root.liveWallsPath,                   alwaysVisible: true },
+        { icon: "home",          name: Translation.tr("Home"),       path: `${Directories.home}`,                alwaysVisible: Config.options.wallpaperSelector.showHomePath },
+        { icon: "wallpaper",     name: Translation.tr("Wallpapers"), path: `${Directories.pictures}/Wallpapers`, alwaysVisible: true },
+        { icon: "video_library", name: Translation.tr("Live"),       path: root.liveWallsPath,                   alwaysVisible: true },
         {
             icon: "image",
             name: root.cleanedUserPath.length > 0
-                ? root.cleanedUserPath.split("/").filter(s => s.length > 0).pop() + "   "
-                : "Custom   ",
+                ? root.cleanedUserPath.split("/").filter(s => s.length > 0).pop()
+                : Translation.tr("Custom"),
             path: root.cleanedUserPath,
             alwaysVisible: root.userPathIsDistinct
         }
@@ -181,7 +207,8 @@ MouseArea {
     acceptedButtons: Qt.BackButton | Qt.ForwardButton
     onPressed: event => {
         if (event.button === Qt.BackButton) {
-            Wallpapers.navigateBack();
+            if (root.source === "local") root.goUpInWallpapers();
+            else Wallpapers.navigateBack();
         } else if (event.button === Qt.ForwardButton) {
             Wallpapers.navigateForward();
         }
@@ -211,17 +238,23 @@ MouseArea {
         } else if (event.modifiers & Qt.AltModifier && event.key === Qt.Key_Right) {
             Wallpapers.navigateForward();
             event.accepted = true;
-        } else if (event.key === Qt.Key_Left) {
+        } else if (event.key === Qt.Key_Left || (!root.filterFieldFocused && event.modifiers === Qt.NoModifier && event.key === Qt.Key_A)) {
             if (!root.filterFieldFocused || root.moeSearchFocused) gridLoader.item?.moveSelection(-1);
             event.accepted = true;
-        } else if (event.key === Qt.Key_Right) {
+        } else if (event.key === Qt.Key_Right || (!root.filterFieldFocused && event.modifiers === Qt.NoModifier && event.key === Qt.Key_D)) {
             if (!root.filterFieldFocused || root.moeSearchFocused) gridLoader.item?.moveSelection(1);
             event.accepted = true;
-        } else if (event.key === Qt.Key_Up) {
-            if (!root.filterFieldFocused || root.moeSearchFocused) gridLoader.item?.moveSelection(-root.columns);
+        } else if (event.key === Qt.Key_Up || (!root.filterFieldFocused && event.modifiers === Qt.NoModifier && event.key === Qt.Key_W)) {
+            if (!root.filterFieldFocused || root.moeSearchFocused) {
+                if (gridLoader.item?.moveVertical) gridLoader.item.moveVertical(-1);
+                else gridLoader.item?.moveSelection(-root.columns);
+            }
             event.accepted = true;
-        } else if (event.key === Qt.Key_Down) {
-            if (!root.filterFieldFocused || root.moeSearchFocused) gridLoader.item?.moveSelection(root.columns);
+        } else if (event.key === Qt.Key_Down || (!root.filterFieldFocused && event.modifiers === Qt.NoModifier && event.key === Qt.Key_S)) {
+            if (!root.filterFieldFocused || root.moeSearchFocused) {
+                if (gridLoader.item?.moveVertical) gridLoader.item.moveVertical(1);
+                else gridLoader.item?.moveSelection(root.columns);
+            }
             event.accepted = true;
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
             if (!root.filterFieldFocused) gridLoader.item?.activateCurrent();
@@ -335,34 +368,59 @@ MouseArea {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                Item {
+                RowLayout {
                     id: topBar
                     Layout.fillWidth: true
-                    Layout.margins: 16
-                    Layout.leftMargin: 20
-                    implicitHeight: 56
+                    Layout.topMargin: 12
+                    Layout.bottomMargin: 8
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+                    spacing: 10
+                    implicitHeight: 48
 
+                    // Left: Back button (when inside a wallpaper subfolder) + compact title
                     RowLayout {
-                        anchors {
-                            left: parent.left
-                            verticalCenter: parent.verticalCenter
-                        }
+                        Layout.alignment: Qt.AlignVCenter
                         spacing: 8
+
+                        RippleButton {
+                            visible: root.source === "local" && root.canGoUpInWallpapers
+                            implicitWidth: 34
+                            implicitHeight: 34
+                            buttonRadius: height / 2
+                            glass: true
+                            colBackground: Appearance.colors.colPrimaryContainer
+                            colBackgroundHover: Appearance.colors.colPrimaryContainerHover
+                            onClicked: root.goUpInWallpapers()
+                            contentItem: MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: "arrow_back"
+                                iconSize: 18
+                                color: Appearance.colors.colOnPrimaryContainer
+                            }
+                            StyledToolTip { text: Translation.tr("Back to parent wallpaper folder") }
+                        }
 
                         MaterialShapeWrappedMaterialSymbol {
                             wrappedShape: MaterialShape.Shape.Gem
-                            text: "image"
-                            iconSize: Appearance.font.pixelSize.larger
+                            text: root.canGoUpInWallpapers ? "folder_open" : "image"
+                            iconSize: Appearance.font.pixelSize.normal
                         }
 
                         StyledText {
-                            text: Translation.tr("Wallpaper Selector")
-                            font.pixelSize: Appearance.font.pixelSize.large
+                            text: root.canGoUpInWallpapers ? root.currentSubfolderName : Translation.tr("Wallpapers")
+                            font.pixelSize: Appearance.font.pixelSize.normal
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                            Layout.maximumWidth: 160
                         }
                     }
 
+                    Item { Layout.fillWidth: true }
+
+                    // Center: Quick directory / resolution pill (never overlaps sides)
                     Toolbar {
-                        anchors.centerIn: parent
+                        Layout.alignment: Qt.AlignVCenter
                         visible: root.source !== "blapples" && root.source !== "naive" && root.source !== "wallhaven" && root.source !== "moewalls"
                         colBackground: Appearance.colors.colLayer1
                         outerShadow: true
@@ -372,13 +430,13 @@ MouseArea {
                             active: root.source === "local"
                             visible: active
                             sourceComponent: RowLayout {
-                                spacing: 4
+                                spacing: 2
                                 Repeater {
                                     model: root.quickDirs
                                     delegate: RippleButton {
                                         id: dirBtn
                                         required property var modelData
-                                        implicitHeight: 38
+                                        implicitHeight: 34
                                         buttonRadius: height / 2
                                         visible: modelData.alwaysVisible
                                         toggled: Wallpapers.effectiveDirectory === root.cleanDirCandidate(modelData.path)
@@ -388,17 +446,18 @@ MouseArea {
                                         onClicked: Wallpapers.setDirectory(modelData.path)
                                         contentItem: RowLayout {
                                             anchors.fill: parent
-                                            anchors.leftMargin: 12
-                                            anchors.rightMargin: 12
-                                            spacing: 6
+                                            anchors.leftMargin: 10
+                                            anchors.rightMargin: 10
+                                            spacing: 5
                                             MaterialSymbol {
                                                 text: dirBtn.modelData.icon
-                                                iconSize: Appearance.font.pixelSize.larger
+                                                iconSize: Appearance.font.pixelSize.normal
                                                 color: dirBtn.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
                                                 fill: dirBtn.toggled ? 1 : 0
                                             }
                                             StyledText {
                                                 text: dirBtn.modelData.name
+                                                font.pixelSize: Appearance.font.pixelSize.small
                                                 color: dirBtn.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
                                             }
                                         }
@@ -416,7 +475,7 @@ MouseArea {
                                     model: ["1080p", "2K", "4K"]
                                     delegate: RippleButton {
                                         required property string modelData
-                                        implicitHeight: 38
+                                        implicitHeight: 34
                                         buttonRadius: height / 2
                                         toggled: root.selectedResolution === modelData
                                         colBackgroundToggled: Appearance.colors.colSecondaryContainer
@@ -437,9 +496,9 @@ MouseArea {
                     }
 
                     Loader {
+                        Layout.alignment: Qt.AlignVCenter
                         active: root.source === "naive" || root.source === "blapples" || root.source === "wallhaven"
                         visible: active
-                        anchors.centerIn: parent
                         sourceComponent: CustomColorSelectionArray {
                             currentValue: root.source === "wallhaven" ? WallhavenSearch.colors : root.selectedColorGroup
                             options: root.source === "wallhaven"
@@ -467,18 +526,17 @@ MouseArea {
                         }
                     }
 
+                    Item { Layout.fillWidth: true }
+
+                    // Right: Source dropdown + compact grouped view-mode pill + fullscreen + search
                     RowLayout {
-                        anchors {
-                            right: parent.right
-                            rightMargin: 8
-                            verticalCenter: parent.verticalCenter
-                        }
+                        Layout.alignment: Qt.AlignVCenter
                         spacing: 6
 
                         StyledComboBox {
                             id: sourceCombo
                             glass: true
-                            implicitWidth: 120
+                            implicitWidth: 98
                             model: [
                                 { value: "local",     displayName: Translation.tr("Local") },
                                 { value: "moewalls",  displayName: Translation.tr("MoeWalls") },
@@ -495,41 +553,71 @@ MouseArea {
                             }
                         }
 
-                        // Local view-mode switcher: Grid / Hex / Diagonal Slice
-                        Row {
+                        // Compact grouped view-mode pill: Grid / Hex / Slice / Fan / Bubbles
+                        Rectangle {
                             visible: root.source === "local"
-                            spacing: 4
-                            Repeater {
-                                model: [
-                                    { mode: "grid",    icon: "grid_view",     tip: Translation.tr("Grid view") },
-                                    { mode: "hex",     icon: "hexagon",       tip: Translation.tr("Hexagonal view") },
-                                    { mode: "slice",   icon: "view_carousel", tip: Translation.tr("Diagonal slice view") },
-                                    { mode: "bubbles", icon: "bubble_chart",  tip: Translation.tr("Shabon soap bubbles view") }
-                                ]
-                                delegate: RippleButton {
-                                    required property var modelData
-                                    readonly property bool activeMode: (Config.options.wallpaperSelector.viewMode ?? "grid") === modelData.mode
-                                    implicitWidth: 34
-                                    implicitHeight: 34
-                                    buttonRadius: height / 2
-                                    toggled: activeMode
-                                    glass: true
-                                    colBackground: Appearance.colors.colSecondaryContainer
-                                    onClicked: Config.options.wallpaperSelector.viewMode = modelData.mode
-                                    contentItem: MaterialSymbol {
-                                        anchors.centerIn: parent
-                                        text: modelData.icon
-                                        iconSize: 18
-                                        color: activeMode ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
+                            implicitWidth: styleRow.implicitWidth + 6
+                            implicitHeight: 34
+                            radius: 17
+                            color: ColorUtils.transparentize(Appearance.colors.colLayer1, 0.25)
+                            border.width: 1
+                            border.color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.4)
+
+                            Row {
+                                id: styleRow
+                                anchors.centerIn: parent
+                                spacing: 2
+                                Repeater {
+                                    model: [
+                                        { mode: "grid",    icon: "grid_view",     tip: Translation.tr("Grid view") },
+                                        { mode: "hex",     icon: "hexagon",       tip: Translation.tr("Hexagonal view") },
+                                        { mode: "slice",   icon: "view_carousel", tip: Translation.tr("Diagonal slice view") },
+                                        { mode: "fan",     icon: "style",         tip: Translation.tr("Fan card deck view") },
+                                        { mode: "bubbles", icon: "bubble_chart",  tip: Translation.tr("Shabon soap bubbles view") }
+                                    ]
+                                    delegate: RippleButton {
+                                        required property var modelData
+                                        readonly property bool activeMode: (Config.options.wallpaperSelector.viewMode ?? "grid") === modelData.mode
+                                        implicitWidth: 28
+                                        implicitHeight: 28
+                                        buttonRadius: height / 2
+                                        toggled: activeMode
+                                        colBackground: "transparent"
+                                        colBackgroundHover: Appearance.colors.colLayer2Hover
+                                        colBackgroundToggled: Appearance.colors.colPrimaryContainer
+                                        onClicked: Config.options.wallpaperSelector.viewMode = modelData.mode
+                                        contentItem: MaterialSymbol {
+                                            anchors.centerIn: parent
+                                            text: modelData.icon
+                                            iconSize: 16
+                                            color: activeMode ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer1
+                                        }
+                                        StyledToolTip { text: modelData.tip }
                                     }
-                                    StyledToolTip { text: modelData.tip }
                                 }
                             }
                         }
 
+                        // Switch to full-screen frameless Simplified Showcase
                         RippleButton {
-                            implicitWidth: 36
-                            implicitHeight: 36
+                            implicitWidth: 32
+                            implicitHeight: 32
+                            buttonRadius: height / 2
+                            glass: true
+                            colBackground: Appearance.colors.colSecondaryContainer
+                            onClicked: Qt.callLater(() => { Config.options.wallpaperSelector.simplifiedFan = true; })
+                            contentItem: MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: "fullscreen"
+                                iconSize: 17
+                                color: Appearance.colors.colOnSecondaryContainer
+                            }
+                            StyledToolTip { text: Translation.tr("Simplified full-screen showcase") }
+                        }
+
+                        RippleButton {
+                            implicitWidth: 32
+                            implicitHeight: 32
                             buttonRadius: height / 2
                             toggled: root.toolbarVisible
                             glass: true
@@ -570,6 +658,7 @@ MouseArea {
                                 const vm = Config.options.wallpaperSelector.viewMode ?? "grid";
                                 if (vm === "hex") return hexGridComponent;
                                 if (vm === "slice") return sliceGridComponent;
+                                if (vm === "fan") return fanGridComponent;
                                 if (vm === "bubbles") return bubbleGridComponent;
                                 return localGridComponent;
                             }
@@ -582,7 +671,7 @@ MouseArea {
                     Component {
                         id: hexGridComponent
                         HexWallpaperView {
-                            columns: root.columns
+                            columns: Math.max(3, root.columns - 1)
                             onWallpaperSelected: path => root.selectWallpaperPath(path)
                         }
                     }
@@ -590,6 +679,13 @@ MouseArea {
                     Component {
                         id: sliceGridComponent
                         SliceWallpaperView {
+                            onWallpaperSelected: path => root.selectWallpaperPath(path)
+                        }
+                    }
+
+                    Component {
+                        id: fanGridComponent
+                        FanWallpaperView {
                             onWallpaperSelected: path => root.selectWallpaperPath(path)
                         }
                     }
@@ -922,7 +1018,15 @@ MouseArea {
                                 }
                                 IconToolbarButton {
                                     implicitWidth: height
-                                    onClicked: root.useDarkMode = !root.useDarkMode
+                                    onClicked: {
+                                        const nextDark = !root.useDarkMode;
+                                        root.useDarkMode = nextDark;
+                                        Quickshell.execDetached([
+                                            Directories.wallpaperSwitchScriptPath,
+                                            "--mode", nextDark ? "dark" : "light",
+                                            "--noswitch"
+                                        ]);
+                                    }
                                     text: root.useDarkMode ? "dark_mode" : "light_mode"
                                     StyledToolTip {
                                         text: root.useDarkMode

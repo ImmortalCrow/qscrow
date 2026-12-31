@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Hyprland
 import qs
 import qs.modules.common
+import qs.modules.common.functions
 import qs.services
 
 BubbleStack {
@@ -25,7 +26,9 @@ BubbleStack {
     }
     readonly property var barWindow: root.QsWindow.window
 
-    anchorColor: Appearance.colors.colUiBackground
+    anchorColor: ColorUtils.applyAlpha(Appearance.m3colors.m3surfaceContainerLow, 0.94)
+    cardColor: ColorUtils.applyAlpha(Appearance.m3colors.m3surfaceContainer, 0.94)
+    borderColor: ColorUtils.applyAlpha(Appearance.m3colors.m3outlineVariant, 0.65)
     anchorHeight: anchorItem?.height ?? 0
     anchorWidth: anchorItem?.width ?? 0
     fontFamily: Appearance.font.family.main

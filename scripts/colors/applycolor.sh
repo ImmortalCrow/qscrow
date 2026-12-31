@@ -67,8 +67,17 @@ apply_anyterm() {
 
   sed -i "s/\$alpha/$term_alpha/g" "$STATE_DIR/user/generated/terminal/sequences.txt"
 
+  local kwrited_pts=""
+  local kpid
+  for kpid in $(pgrep -x kwrited 2>/dev/null || true); do
+    kwrited_pts="$kwrited_pts $(readlink /proc/"$kpid"/fd/* 2>/dev/null | grep '^/dev/pts/' || true)"
+  done
+
   for file in /dev/pts/*; do
     if [[ $file =~ ^/dev/pts/[0-9]+$ ]]; then
+      case " $kwrited_pts " in
+        *" $file "*) continue ;;
+      esac
       {
       cat "$STATE_DIR"/user/generated/terminal/sequences.txt >"$file"
       } & disown || true

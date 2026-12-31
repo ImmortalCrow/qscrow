@@ -10,7 +10,7 @@ import "DripMotion.js" as Motion
 Item {
     id: root
 
-    readonly property real actionWidth: actions.length ? actionRow.implicitWidth : 20
+    readonly property real actionWidth: actions.length ? actionRow.implicitWidth : 0
     readonly property var actions: (notificationObject?.actions ?? []).filter(a => a.identifier !== "default")
     property real clock: 0
     property bool counter: false
@@ -29,12 +29,12 @@ Item {
     required property var notificationObject
     property int overflowCount: 0
     readonly property bool persistent: !notificationObject?.timer
-    readonly property real pillHeight: counter ? 32 : (detail.length ? 60 : 48)
-    readonly property real pillWidth: counter ? 32 : Math.min(maximumWidth, Math.max(200, 14 + 24 + 10
+    readonly property real pillHeight: counter ? 30 : (detail.length ? 54 : 44)
+    readonly property real pillWidth: counter ? 30 : Math.min(maximumWidth, Math.max(200, 14 + 24 + 10
                                                                                      + Math.max(
                                                                                          titleMetrics.advanceWidth,
                                                                                          detailMetrics.advanceWidth)
-                                                                                     + 10 + actionWidth + 14))
+                                                                                     + (actions.length ? (10 + actionWidth) : 0) + 16))
     property bool reducedMotion: false
     property real remaining: 1
     property vector4d shape: Qt.vector4d(0, 0, 0, 0)
@@ -129,7 +129,7 @@ Item {
         onTriggered: root.remaining = Math.max(0, 1 - (Date.now() - (root.notificationObject?.popupStartedAt || root.shownAt)) / Math.max(1,
                                                                                              root.notificationObject
                                                                                              ?.timer?.interval
-                                                                                             ?? 7000))
+                                                                                             ?? 3500))
     }
 
     TextMetrics {
@@ -218,8 +218,8 @@ Item {
 
         Column {
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 3
-            width: Math.max(0, parent.width - 48 - 10 - root.actionWidth - 14)
+            spacing: 2
+            width: Math.max(0, parent.width - 48 - (root.actions.length ? (10 + root.actionWidth) : 0) - 16)
             x: 48
 
             Text {
@@ -301,49 +301,6 @@ Item {
                     onClicked: root.invoke(root.notificationId, modelData.identifier)
                 }
             }
-        }
-
-        Canvas {
-            id: countdown
-
-            property real progress: root.remaining
-            readonly property color trackColor: Appearance.colors.colSecondaryContainer
-            readonly property color ringColor: root.notificationObject?.urgency === "critical"
-                ? Appearance.colors.colError
-                : Appearance.colors.colPrimary
-            readonly property color dotColor: Appearance.colors.colOnSurfaceVariant
-
-            anchors.right: parent.right
-            anchors.rightMargin: 14
-            anchors.verticalCenter: parent.verticalCenter
-            height: 20
-            visible: !root.actions.length
-            width: 20
-
-            onPaint: {
-                const ctx = getContext("2d");
-                ctx.reset();
-                if (root.persistent) {
-                    ctx.fillStyle = String(dotColor);
-                    ctx.beginPath();
-                    ctx.arc(10, 10, 3, 0, 2 * Math.PI);
-                    ctx.fill();
-                } else {
-                    ctx.lineWidth = 2.5;
-                    ctx.strokeStyle = String(trackColor);
-                    ctx.beginPath();
-                    ctx.arc(10, 10, 8, 0, 2 * Math.PI);
-                    ctx.stroke();
-                    ctx.strokeStyle = String(ringColor);
-                    ctx.lineCap = "round";
-                    ctx.beginPath();
-                    ctx.arc(10, 10, 8, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * root.remaining);
-                    ctx.stroke();
-                }
-            }
-            onProgressChanged: requestPaint()
-            onRingColorChanged: requestPaint()
-            onTrackColorChanged: requestPaint()
         }
     }
 

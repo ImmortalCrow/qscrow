@@ -1086,6 +1086,17 @@ ContentPage {
                             { displayName: Translation.tr("Auto"), icon: "auto_mode", value: 2 }
                         ]
                     }
+                    HyprOptionSelection {
+                        optionKey: "render:cm_auto_hdr"
+                        icon: "hdr_auto"
+                        text: Translation.tr("Auto HDR (fullscreen HDR apps)")
+                        fallback: 0
+                        options: [
+                            { displayName: Translation.tr("Off"), icon: "block", value: 0 },
+                            { displayName: Translation.tr("HDR"), icon: "hdr_on", value: 1 },
+                            { displayName: Translation.tr("HDR + EDID"), icon: "hdr_enhanced_select", value: 2 }
+                        ]
+                    }
                     ConfigSwitch {
                         buttonIcon: "spellcheck"
                         text: Translation.tr("Quick Accent Picker (Super+Ctrl+A)")

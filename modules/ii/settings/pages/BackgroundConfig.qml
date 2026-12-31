@@ -1172,6 +1172,13 @@ ContentPage {
                     checked: settingsLyrics.entry.shadow
                     onCheckedChanged: settingsLyrics.entry.shadow = checked
                 }
+                ConfigSwitch {
+                    Layout.fillWidth: true
+                    buttonIcon: "translate"
+                    text: Translation.tr("Romanize non-Latin lyrics")
+                    checked: settingsLyrics.entry.romanize !== false
+                    onCheckedChanged: settingsLyrics.entry.romanize = checked
+                }
                 ConfigSelectionArray {
                     text: Translation.tr("Style")
                     icon: "format_line_spacing"

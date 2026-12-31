@@ -114,6 +114,8 @@ So I had a completely reasonable idea:
 | 🧮 **Kazahana Productivity** | **Calc Pad, Screenshot Pro Tools, Timed DND, Particles & Privacy** | Live **Calc Pad** math/unit scratchpad inside `Super + G` Notes, Screenshot **Step Numbers / Spotlight / Loupe / Pretty Backdrop**, **Timed DND** (`30m / 1h / 2h / 07:00`), **Clipboard Privacy Guard + Shrink to WebP**, and single-button **Ambient Particles** (`Snow / Sakura / Bubbles / Fireflies / Leaves`) |
 | 🎒 **Pocket-Dots QoL** | **Stage Manager, BlueZ Agent, Frecency, Remote Mode & Power Report** | macOS-style edge **Stage Manager** (`Super + Shift + Tab` + Right Sidebar toggle), native **BlueZ D-Bus Bluetooth pairing agent** (PIN/passkey dialogs), **30-day frecency** app ranking, **Pixel Colony** wallpaper shader, **Remote-Access Mode** (lock-on, no screen-off/sleep), and rootless **Battery Discharge & CPU Power Report** |
 | ✂️ **Peel & Mini-Game** | **Interactive Peel Mode & Pocket Pokémon Game** | Persistent `Super + Alt + P` **Peel Mode** (hides bar/dock/widgets, RMBG-1.4 + MobileSAM click-to-peel die-cut vinyl stickers, `Ctrl` multi-select combine, instant draggable/copyable preview & 3D corner wallpaper curl) + standalone **Pocket Pokémon Mini-Game** inside `Super + /` (starters, Tall Grass battles, catching, evolutions & 8 Gym Badges) |
+| 🧠 **Modern AI & Launcher** | **Multi-Provider AI Sidebar & Launcher Quick AI** | Native **Anthropic Claude** API, **GPT-4.1 / o4-mini**, **Gemini 2.5 Pro** (fixed `<think>` blocks), **OpenRouter Free**, **Groq**, **DeepSeek**, **LM Studio** auto-discovery, keyless DuckDuckGo Web Search & tool calling for all providers, GUI Model/Key picker, Chat History drawer, Stop button, 1-click **"Ask about my screen"** & inline `?` / `ai` Launcher answers |
+| 🎨 **Wallpapers & Polish** | **Full-Screen 360° Radial Fan, Romanized Lyrics & AniTrack** | Frameless Full-Screen Wallpaper Showcase with **GPU bottom-pivot 360° Radial Fan** (hover-expand + ring-buffer zero-flash rendering), **360° Slanted Cascade**, enlarged **Hex** & **Soap Bubbles**, 4-way `WASD`/arrow nav & bounded subfolder back nav; zero-latency **Lyrics Romanizer** (JP/KR/AR/Cyrillic/Greek), **Per-App Dock Glow**, themed **Material You Bubble Notifications**, **Hardware State Toasts**, **AniTrack** AniList schedule widget, **Auto-HDR**, **Outline-Aware Subtitle OCR** & modifier-sorted `Super + /` |
 
 ---
 
@@ -305,8 +307,8 @@ So I had a completely reasonable idea:
 
 | Shortcut | Action |
 |---|---|
-| `Super` | Overview & Tabbed Search (`All`, `Apps`, `Links`, `Commands`, `Settings`, `Emojis`, `Clipboard`, `Media`) |
-| `Super + /` | Standalone Cheatsheet (Keybinds, Timetable, Periodic Table, Pokémon Mini-Game) |
+| `Super` | Overview & Tabbed Search (`All`, `Apps`, `Links`, `Commands`, `Settings`, `Emojis`, `Clipboard`, `Media`, plus inline `? <question>` / `ai <question>` Quick AI) |
+| `Super + /` | Standalone Cheatsheet (modifier-grouped Keybinds, Timetable, Periodic Table, Pokémon Mini-Game) |
 | `Alt + Tab` / `Alt + Q` | Instant-release Window Switcher (`Alt + Q` swaps 2 recent windows; `Ctrl + Alt + Tab` pins open) |
 | `Super + Shift + S` | Region Screenshot (Direct Copy or Edit in Annotation Canvas) |
 | `Super + Shift + V` | Compact Floating Advanced Paste (`1–9` transforms) |
@@ -324,6 +326,7 @@ So I had a completely reasonable idea:
 | `Super + H` / `Super + Alt + H` | Peek hidden desktop workspace (`special:qscrow_desktop`) / Show & restore desktop windows |
 | `Super + Shift + Tab` | Toggle macOS-style Stage Manager edge workspace stacks |
 | `Super + Alt + P` | Toggle persistent **Peel Mode** (click-to-peel vinyl stickers, `Ctrl` multi-select combine, corner wallpaper curl) |
+| `Super + Alt + ]` | Safely restart `qscrow` widgets (watchdog-aware, prevents duplicate instances) |
 | `Super + Escape` | Toggle Settings overlay |
 
 ---

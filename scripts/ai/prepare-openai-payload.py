@@ -105,6 +105,22 @@ def process_node(node):
                     }
                 else:
                     return None
+        if node.get("type") == "image" and isinstance(node.get("source"), dict):
+            data_val = node["source"].get("data", "")
+            if isinstance(data_val, str) and data_val.startswith("__LOCAL_IMAGE_FILE__:"):
+                raw_path = data_val[len("__LOCAL_IMAGE_FILE__:"):]
+                mime, b64 = get_mime_and_b64(raw_path)
+                if mime and b64:
+                    return {
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": mime,
+                            "data": b64
+                        }
+                    }
+                else:
+                    return None
         new_dict = {}
         for k, v in node.items():
             processed_v = process_node(v)

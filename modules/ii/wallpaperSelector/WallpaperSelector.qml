@@ -36,8 +36,41 @@ Scope {
     Loader {
         id: wallpaperSelectorLoader
         active: root.reallyOpen
+        readonly property bool isSimplifiedFan: Boolean(Config.options.wallpaperSelector.simplifiedFan)
 
-        sourceComponent: PanelWindow {
+        sourceComponent: isSimplifiedFan ? simplifiedFanWindowComp : standardWindowComp
+    }
+
+    Component {
+        id: simplifiedFanWindowComp
+        PanelWindow {
+            id: fanWindow
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.namespace: "quickshell:wallpaperSelector"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            color: "transparent"
+
+            anchors {
+                top: true
+                bottom: true
+                left: true
+                right: true
+            }
+
+            SimplifiedFanWallpaperOverlay {
+                anchors.fill: parent
+                opacity: GlobalStates.wallpaperSelectorOpen ? 1.0 : 0.0
+                scale: GlobalStates.wallpaperSelectorOpen ? 1.0 : 0.97
+                Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+            }
+        }
+    }
+
+    Component {
+        id: standardWindowComp
+        PanelWindow {
             id: panelWindow
             readonly property var monitor: WM.monitorFor(panelWindow.screen)
             property bool monitorIsFocused: WM.compositor === "hyprland"

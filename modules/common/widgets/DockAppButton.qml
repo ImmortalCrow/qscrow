@@ -71,6 +71,7 @@ DockButton {
             iconSize: root.iconSize
             windowCount: appToplevel.toplevels.length
             active: root.appIsActive
+            hovered: root.hovered
         }
     }
 }

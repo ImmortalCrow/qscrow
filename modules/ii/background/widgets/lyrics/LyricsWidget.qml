@@ -10,6 +10,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.widgets.widgetCanvas
 import qs.modules.ii.background.widgets
+import "../../../../common/functions/LyricsRomanizer.js" as LyricsRomanizer
 
 /*
  * Synced lyrics of the playing track, floating on the desktop.
@@ -194,8 +195,15 @@ AbstractBackgroundWidget {
     readonly property string currentLine: root.slots[LyricsService.before] ?? ""
     readonly property string previousLine: root.slots[LyricsService.before - 1] ?? ""
     readonly property string nextLine: root.slots[LyricsService.before + 1] ?? ""
-    readonly property string currentReading: (root.activeIndex >= 0 && root.lyricsLines[root.activeIndex]?.reading)
-        ? String(root.lyricsLines[root.activeIndex].reading) : ""
+    readonly property string currentReading: {
+        const provided = (root.activeIndex >= 0 && root.lyricsLines[root.activeIndex]?.reading)
+            ? String(root.lyricsLines[root.activeIndex].reading) : "";
+        if (provided.length > 0) return provided;
+        if (root.configEntry.romanize !== false && root.currentLine.length > 0) {
+            return LyricsRomanizer.romanize(root.currentLine);
+        }
+        return "";
+    }
 
     // Lines actually drawn, swapped while faded out so a new line reads as a transition
     property string shownCurrent: root.currentLine

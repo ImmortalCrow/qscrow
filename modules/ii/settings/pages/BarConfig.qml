@@ -1160,6 +1160,11 @@ ContentPage {
                     onCheckedChanged: { Config.options.bar.media.alwaysVisible = checked; }
                 }
                 ConfigSwitch {
+                    buttonIcon: "visibility_off"; text: Translation.tr("Auto-hide when player window is focused")
+                    checked: Config.options.bar.media.hideWhenPlayerFocused ?? false
+                    onCheckedChanged: { Config.options.bar.media.hideWhenPlayerFocused = checked; }
+                }
+                ConfigSwitch {
                     buttonIcon: "titlecase"; text: Translation.tr("Show only title")
                     checked: Config.options.bar.media.onlyTitle
                     onCheckedChanged: { Config.options.bar.media.onlyTitle = checked; }

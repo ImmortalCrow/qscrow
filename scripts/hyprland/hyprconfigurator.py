@@ -284,6 +284,12 @@ UTILITY_BINDS_START = "-- >>> qscrow utility binds"
 UTILITY_BINDS_END = "-- <<< qscrow utility binds"
 _SMART_MEDIA_SH = "$HOME/.config/quickshell/${qsConfig:-qscrow}/scripts/media/smart-media-key.sh"
 UTILITY_BINDS_BLOCK = f"""{UTILITY_BINDS_START}
+--##! Shell
+if hl.unbind then
+    hl.unbind("CTRL + SUPER + R")
+    hl.unbind("SUPER + ALT + R")
+end
+hl.bind("SUPER + ALT + BracketRight", hl.dsp.exec_cmd("$HOME/.config/quickshell/${{qsConfig:-qscrow}}/scripts/restart-qscrow.sh"), {{ description = "Shell: Restart widgets" }})
 --##! Utilities
 if hl.unbind then hl.unbind("SUPER + SHIFT + S") end
 hl.bind("SUPER + SHIFT + S", hl.dsp.global("quickshell:regionScreenshot"), {{ description = "Utilities: Screen snip" }})

@@ -8,6 +8,7 @@ ApiStrategy {
     readonly property string fileUriSubstitutionString: "{{ fileUriVarName }}"
     readonly property string fileMimeTypeSubstitutionString: "{{ fileMimeTypeVarName }}"
     property string buffer: ""
+    property bool isThinking: false
     
     function buildEndpoint(model: AiModel): string {
         const result = model.endpoint + `?key=\$\{${root.apiKeyEnvVarName}\}`
@@ -127,21 +128,57 @@ ApiStrategy {
                 finished = true;
             }
             
-            // Function call handling
-            if (dataJson.candidates[0]?.content?.parts[0]?.functionCall) {
-                const functionCall = dataJson.candidates[0]?.content?.parts[0]?.functionCall;
-                message.functionName = functionCall.name;
-                message.functionCall = functionCall.name;
-                const newContent = `\n\n[[ Function: ${functionCall.name}(${JSON.stringify(functionCall.args, null, 2)}) ]]\n`
-                message.rawContent += newContent;
-                message.content += newContent;
-                return { functionCall: { name: functionCall.name, args: functionCall.args }, finished: finished };
+            // Iterate all parts (handles Gemini 2.5/3 thinking parts + multi-part responses + function calls)
+            const parts = dataJson.candidates[0]?.content?.parts ?? [];
+            for (let i = 0; i < parts.length; i++) {
+                const part = parts[i];
+                if (!part) continue;
+
+                if (part.functionCall) {
+                    if (isThinking) {
+                        isThinking = false;
+                        const endThink = "\n\n</think>\n\n";
+                        message.rawContent += endThink;
+                        message.content += endThink;
+                    }
+                    const functionCall = part.functionCall;
+                    message.functionName = functionCall.name;
+                    message.functionCall = functionCall.name;
+                    const newContent = `\n\n[[ Function: ${functionCall.name}(${JSON.stringify(functionCall.args, null, 2)}) ]]\n`;
+                    message.rawContent += newContent;
+                    message.content += newContent;
+                    return { functionCall: { name: functionCall.name, args: functionCall.args ?? {} }, finished: finished };
+                }
+
+                if (typeof part.text === "string" && part.text.length > 0) {
+                    if (part.thought === true) {
+                        if (!isThinking) {
+                            isThinking = true;
+                            const startThink = "\n\n<think>\n\n";
+                            message.rawContent += startThink;
+                            message.content += startThink;
+                        }
+                        message.rawContent += part.text;
+                        message.content += part.text;
+                    } else {
+                        if (isThinking) {
+                            isThinking = false;
+                            const endThink = "\n\n</think>\n\n";
+                            message.rawContent += endThink;
+                            message.content += endThink;
+                        }
+                        message.rawContent += part.text;
+                        message.content += part.text;
+                    }
+                }
             }
 
-            // Normal text response
-            const responseContent = dataJson.candidates[0]?.content?.parts[0]?.text
-            message.rawContent += responseContent;
-            message.content += responseContent;
+            if (finished && isThinking) {
+                isThinking = false;
+                const endThink = "\n\n</think>\n\n";
+                message.rawContent += endThink;
+                message.content += endThink;
+            }
             
             // Handle annotations and metadata
             const annotationSources = dataJson.candidates[0]?.groundingMetadata?.groundingChunks?.map(chunk => {
@@ -194,6 +231,7 @@ ApiStrategy {
     
     function reset() {
         buffer = "";
+        isThinking = false;
     }
 
     function buildScriptFileSetup(filePath) {

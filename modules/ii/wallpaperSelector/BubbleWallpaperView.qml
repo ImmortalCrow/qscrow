@@ -54,10 +54,11 @@ Item {
         anchors.fill: parent
         anchors.margins: 12
         orientation: ListView.Horizontal
-        spacing: 16
+        spacing: Math.max(16, Math.round(height * 0.032))
         clip: true
-        preferredHighlightBegin: width / 2 - 125
-        preferredHighlightEnd: width / 2 + 125
+        readonly property real maxBubbleD: Math.max(220, Math.min(520, (height - 56) * 0.72))
+        preferredHighlightBegin: width / 2 - maxBubbleD / 2
+        preferredHighlightEnd: width / 2 + maxBubbleD / 2
         highlightRangeMode: ListView.NoHighlightRange
         highlightMoveDuration: 240
         model: Wallpapers.wallpaperModel
@@ -79,9 +80,11 @@ Item {
             readonly property bool focused: index === root.currentIndex
             readonly property bool hovered: bubbleMouse.containsMouse
             readonly property bool bursting: index === root.burstingIndex
-            readonly property real baseDiameter: Math.min(bubbleList.height - 48, focused ? 248 : (hovered ? 196 : 168))
+            readonly property real baseDiameter: focused
+                ? bubbleList.maxBubbleD
+                : (hovered ? bubbleList.maxBubbleD * 0.80 : bubbleList.maxBubbleD * 0.68)
 
-            width: focused ? baseDiameter + 22 : baseDiameter + 10
+            width: focused ? baseDiameter + 26 : baseDiameter + 12
             height: bubbleList.height
             z: focused ? 20 : (hovered ? 10 : 1)
 
@@ -93,7 +96,7 @@ Item {
                 height: bubbleWrap.baseDiameter
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: bubbleWrap.focused ? -8 : ((bubbleWrap.index % 2 === 0 ? 1 : -1) * 14)
+                anchors.verticalCenterOffset: bubbleWrap.focused ? -12 : ((bubbleWrap.index % 2 === 0 ? 1 : -1) * Math.max(14, bubbleList.maxBubbleD * 0.08))
                 scale: bubbleWrap.bursting ? 1.24 : 1.0
                 opacity: bubbleWrap.bursting ? 0.35 : 1.0
 
@@ -120,7 +123,7 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent
-                        color: Appearance.colors.colLayer2
+                        color: Appearance.m3colors.m3surfaceContainer
                     }
 
                     Image {
@@ -128,8 +131,8 @@ Item {
                         visible: !bubbleWrap.fileIsDir
                         source: bubbleWrap.fileIsDir ? "" : Wallpapers.displayPathFor(bubbleWrap.filePath)
                         fillMode: Image.PreserveAspectCrop
-                        sourceSize.width: 440
-                        sourceSize.height: 440
+                        sourceSize.width: 640
+                        sourceSize.height: 640
                         asynchronous: true
                         cache: false
                     }
@@ -138,7 +141,7 @@ Item {
                         visible: bubbleWrap.fileIsDir
                         anchors.centerIn: parent
                         text: "folder"
-                        iconSize: 48
+                        iconSize: Math.round(bubbleWrap.baseDiameter * 0.24)
                         color: Appearance.colors.colPrimary
                     }
 

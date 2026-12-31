@@ -82,11 +82,54 @@ Singleton {
         walk(root.userKeybinds, "");
         walk(root.shellOverrideKeybinds, "");
 
+        function modGroupRank(bind) {
+            const mods = (bind.mods ?? []).map(m => String(m).toUpperCase()).filter(m => m.length > 0);
+            const hasSuper = mods.includes("SUPER");
+            const hasShift = mods.includes("SHIFT");
+            const hasAlt = mods.includes("ALT");
+            const hasCtrl = mods.includes("CTRL") || mods.includes("CONTROL");
+
+            if (hasSuper) {
+                if (!hasShift && !hasAlt && !hasCtrl) return 10; // Super + Key
+                if (hasShift && !hasAlt && !hasCtrl)  return 20; // Super + Shift + Key
+                if (!hasShift && hasAlt && !hasCtrl)  return 30; // Super + Alt + Key
+                if (!hasShift && !hasAlt && hasCtrl)  return 40; // Super + Ctrl + Key
+                if (hasShift && hasAlt && !hasCtrl)   return 50; // Super + Shift + Alt + Key
+                if (hasShift && !hasAlt && hasCtrl)   return 60; // Super + Ctrl + Shift + Key
+                if (!hasShift && hasAlt && hasCtrl)   return 70; // Super + Ctrl + Alt + Key
+                return 80;                                       // Super + Ctrl + Shift + Alt + Key
+            }
+            if (hasAlt && !hasCtrl && !hasShift) return 90;  // Alt + Key
+            if (hasAlt && hasShift && !hasCtrl)  return 95;  // Alt + Shift + Key
+            if (hasCtrl && hasAlt)               return 100; // Ctrl + Alt + Key
+            if (hasCtrl)                         return 110; // Ctrl + Key
+            if (hasShift)                        return 115; // Shift + Key
+            return 120;                                      // Plain / Media / Function keys
+        }
+
+        function keySortToken(bind) {
+            const raw = String(bind.key ?? "").trim();
+            const lower = raw.toLowerCase();
+            if (lower.startsWith("mouse")) return `3_${lower}`;
+            if (lower.startsWith("xf86")) return `4_${lower}`;
+            if (raw.length === 1) return `1_${lower}`;
+            return `2_${lower}`;
+        }
+
         const cleanedByCat = ({});
         const finalOrder = [];
         for (const cat of order) {
             const list = (byCat[cat] ?? []).filter(b => b !== null);
             if (list.length > 0) {
+                list.sort((a, b) => {
+                    const ra = modGroupRank(a);
+                    const rb = modGroupRank(b);
+                    if (ra !== rb) return ra - rb;
+                    const ka = keySortToken(a);
+                    const kb = keySortToken(b);
+                    if (ka !== kb) return ka.localeCompare(kb);
+                    return String(a.comment ?? "").localeCompare(String(b.comment ?? ""));
+                });
                 cleanedByCat[cat] = list;
                 finalOrder.push(cat);
             }

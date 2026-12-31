@@ -19,6 +19,7 @@ Item {
     property real cellHeight: grid.cellHeight
 
     function moveSelection(delta) { grid.moveSelection(delta) }
+    function moveVertical(rowDelta) { grid.moveSelection(rowDelta * root.columns) }
     function activateCurrent() { grid.activateCurrent() }
 
     property int columns: Config.options.wallpaperSelector.columns || 4

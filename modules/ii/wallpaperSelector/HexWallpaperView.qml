@@ -16,10 +16,14 @@ Item {
     id: root
 
     signal wallpaperSelected(string path)
-    property int columns: Math.max(3, Config.options.wallpaperSelector.columns || 4)
+    property int columns: Math.max(3, (Config.options.wallpaperSelector.columns || 4) - 1)
     property int currentIndex: 0
-    readonly property real cellWidth: Math.max(140, (width - 36) / columns)
-    readonly property real cellHeight: cellWidth * 0.88
+    readonly property real cellWidth: Math.max(190, (width - 28) / (columns + 0.45))
+    readonly property real cellHeight: cellWidth * 0.90
+
+    function moveVertical(rowDelta) {
+        root.moveSelection(rowDelta * root.columns);
+    }
 
     function moveSelection(delta) {
         const count = Wallpapers.wallpaperModel.count;
@@ -133,8 +137,8 @@ Item {
                         visible: !hexTile.fileIsDir
                         source: hexTile.fileIsDir ? "" : Wallpapers.displayPathFor(hexTile.filePath)
                         fillMode: Image.PreserveAspectCrop
-                        sourceSize.width: 280
-                        sourceSize.height: 240
+                        sourceSize.width: 520
+                        sourceSize.height: 460
                         asynchronous: true
                         cache: false
                     }
@@ -156,19 +160,23 @@ Item {
 
                     Rectangle {
                         anchors {
-                            left: parent.left
-                            right: parent.right
+                            horizontalCenter: parent.horizontalCenter
                             bottom: parent.bottom
+                            bottomMargin: 22
                         }
-                        height: 26
-                        color: "#99000000"
+                        width: Math.min(parent.width * 0.64, hexNameLbl.implicitWidth + 16)
+                        height: 22
+                        radius: 11
+                        color: "#b0000000"
                         StyledText {
+                            id: hexNameLbl
                             anchors.centerIn: parent
-                            width: parent.width - 28
+                            width: Math.min(implicitWidth, parent.width - 10)
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideMiddle
                             text: hexTile.fileName
                             font.pixelSize: 10
+                            font.weight: Font.Medium
                             color: "#ffffff"
                         }
                     }

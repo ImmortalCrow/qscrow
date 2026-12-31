@@ -904,6 +904,17 @@ Singleton {
                         property string alignment: "center" // "left", "center", "right"
                         property bool shadow: true
                         property bool hideWhenPaused: true
+                        property bool romanize: true
+                    }
+
+                    property JsonObject anitrack: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 100
+                        property real y: 120
+                        property real z: 0
+                        property real width: 340
+                        property real height: 360
                     }
                 }
                 property JsonObject liveWallpaper: JsonObject {
@@ -1078,6 +1089,7 @@ Singleton {
                 property JsonObject media: JsonObject {
                     property string preferredPlayer: ""
                     property bool alwaysVisible: false
+                    property bool hideWhenPlayerFocused: false
                     property bool onlyTitle: false
                     property int maxWidth: 280
                     property int minWidth: 100
@@ -1144,6 +1156,7 @@ Singleton {
                 property bool showAppsButton: true
                 property bool showMedia: true
                 property bool monochromeIcons: true
+                property bool iconGlow: true
                 property real height: 60
                 property real magnification: 1.2
                 property bool magnify: false
@@ -1332,7 +1345,7 @@ Singleton {
             }
 
             property JsonObject notifications: JsonObject {
-                property int timeout: 7000
+                property int timeout: 3500
                 property string position: "top_right"
                 property string style: "standard" // "standard" | "bubble"
                 property JsonObject sound: JsonObject {
@@ -1355,6 +1368,7 @@ Singleton {
 
             property JsonObject osd: JsonObject {
                 property int timeout: 1000
+                property bool hardwareToasts: true
             }
 
             property JsonObject osk: JsonObject {
@@ -1772,7 +1786,9 @@ Singleton {
                 property bool useSystemFileDialog: false
                 property bool showBlurBackground: false
                 property bool showHomePath: true
-                property string viewMode: "grid" // "grid" | "hex" | "slice"
+                property string viewMode: "grid" // "grid" | "hex" | "slice" | "fan" | "bubbles"
+                property bool simplifiedFan: false
+                property string simplifiedStyle: "showcase" // "showcase" | "fan" | "slice" | "hex" | "bubbles" | "grid"
                 property string userPath: "" // This can be set to any path and it will show up as a quick access in the wallpaper selector"
                 property string liveWallpapersPath: ""
                 property bool showSearchbar: true

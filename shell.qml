@@ -99,6 +99,7 @@ ShellRoot {
         void BluetoothAgent.ready
         void RemoteModeService.active
         void BatteryReportService.running
+        void HardwareToastService.ready
     }
     
     PanelFamilyLoader {

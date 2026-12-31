@@ -1065,6 +1065,12 @@ ContentPage {
                         checked: Config.options.dock.monochromeIcons
                         onCheckedChanged: { Config.options.dock.monochromeIcons = checked }
                     }
+                    ConfigSwitch {
+                        buttonIcon: "blur_on"
+                        text: Translation.tr("Per-app colored glow")
+                        checked: Config.options.dock.iconGlow ?? true
+                        onCheckedChanged: { Config.options.dock.iconGlow = checked }
+                    }
                 }
             }
         }
@@ -1462,6 +1468,12 @@ ContentPage {
                     onValueChanged: {
                         Config.options.osd.timeout = value;
                     }
+                }
+                ConfigSwitch {
+                    buttonIcon: "keyboard_capslock"
+                    text: Translation.tr("Hardware state toasts (Caps Lock, Charger, Power, Mic)")
+                    checked: Config.options.osd.hardwareToasts ?? true
+                    onCheckedChanged: { Config.options.osd.hardwareToasts = checked }
                 }
             }
         }

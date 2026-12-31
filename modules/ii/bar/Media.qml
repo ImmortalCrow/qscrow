@@ -11,6 +11,7 @@ import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import Quickshell.Services.Mpris
 
 Item {
@@ -32,18 +33,30 @@ Item {
     property string trackAlbum:  activePlayer?.trackAlbum  ?? ""
     property bool   isPlaying:   activePlayer?.isPlaying   ?? false
     property bool   hasTrack:    trackTitle.length > 0
+    readonly property bool playerWindowFocused: {
+        if (!(Config.options.bar.media.hideWhenPlayerFocused ?? false) || !activePlayer) return false;
+        const appId = (ToplevelManager.activeToplevel?.appId ?? "").toLowerCase();
+        if (!appId) return false;
+        const id = (activePlayer.identity ?? "").toLowerCase();
+        const entry = (activePlayer.desktopEntry ?? "").toLowerCase();
+        const dbus = (activePlayer.dbusName ?? "").toLowerCase();
+        return (entry.length > 0 && (appId.includes(entry) || entry.includes(appId)))
+            || (id.length > 0 && (appId.includes(id) || id.includes(appId)))
+            || (dbus.length > 0 && dbus.includes(appId));
+    }
 
     property string displayedArtFilePath: TrackArt.resolve(root.artUrl, root.trackTitle, root.trackArtist, root.trackAlbum)
 
+    visible: !root.playerWindowFocused
     Layout.fillHeight: true
-    implicitWidth: vertical 
+    implicitWidth: root.playerWindowFocused ? 0 : (vertical 
         ? Appearance.sizes.verticalBarWidth 
         : (isMaterial 
             ? materialRow.implicitWidth 
             : Math.max(
                 Config.options.bar.media.minWidth,
                 Math.min(rowLayout.implicitWidth + 8, Config.options.bar.media.maxWidth)
-            ))
+            )))
     implicitHeight: vertical ? (isMaterial ? 32 : mediaCircProg.implicitHeight + 12) : Appearance.sizes.barHeight
 
     Timer {

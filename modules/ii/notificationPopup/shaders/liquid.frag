@@ -7,6 +7,8 @@ layout(std140, binding = 0) uniform buf {
     vec2 resolution;
     vec4 anchor;
     vec4 anchorColor;
+    vec4 cardColor;
+    vec4 borderColor;
     vec4 drop0;
     vec4 drop1;
     vec4 drop2;
@@ -35,9 +37,14 @@ void main() {
     d = addDrop(d, p, drop1);
     d = addDrop(d, p, drop2);
     d = addDrop(d, p, drop3);
-    float edge = max(fwidth(d), 0.5);
-    float alpha = (1.0 - smoothstep(-edge / 2.0, edge / 2.0, d)) * qt_Opacity;
+    float edge = max(fwidth(d), 0.65);
+    float shapeMask = (1.0 - smoothstep(-edge, edge, d)) * qt_Opacity;
     float neckLength = max(drop0.x - drop0.z / 2.0 - bottom, 1.0);
-    vec3 color = mix(anchorColor.rgb, vec3(0.0), clamp((p.y - bottom) / neckLength, 0.0, 1.0));
-    fragColor = vec4(color * alpha, alpha);
+    float t = clamp((p.y - bottom) / neckLength, 0.0, 1.0);
+    vec4 base = mix(anchorColor, cardColor, t);
+    // Crisp 1.2px Material You border rim around the liquid capsule
+    float rim = smoothstep(-2.0, -0.8, d) * (1.0 - smoothstep(-0.2, edge, d)) * borderColor.a;
+    vec3 rgb = mix(base.rgb, borderColor.rgb, rim);
+    float alpha = clamp(base.a + rim * 0.25, 0.0, 1.0) * shapeMask;
+    fragColor = vec4(rgb * alpha, alpha);
 }

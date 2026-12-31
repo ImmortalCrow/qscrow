@@ -4,6 +4,8 @@ import qs.modules.common.functions as CF
 
 ApiStrategy {
     property bool isReasoning: false
+    property string pendingToolName: ""
+    property string pendingToolArgs: ""
     readonly property string localImagePrefix: "__LOCAL_IMAGE_FILE__:"
     
     function buildEndpoint(model: AiModel): string {
@@ -57,9 +59,11 @@ ApiStrategy {
             "model": model.model,
             "messages": formattedMessages,
             "stream": true,
-            "tools": tools,
             "temperature": temperature,
         };
+        if (tools && tools.length > 0) {
+            baseData.tools = tools;
+        }
         return model.extraParams ? Object.assign({}, baseData, model.extraParams) : baseData;
     }
 
@@ -117,6 +121,25 @@ ApiStrategy {
         // Handle special cases
         if (!cleanData || cleanData.startsWith(":")) return {};
         if (cleanData === "[DONE]") {
+            if (isReasoning) {
+                isReasoning = false;
+                const endBlock = "\n\n</think>\n\n";
+                message.content += endBlock;
+                message.rawContent += endBlock;
+            }
+            if (pendingToolName.length > 0) {
+                let parsedArgs = {};
+                try { parsedArgs = JSON.parse(pendingToolArgs || "{}"); } catch (_) {}
+                const fnName = pendingToolName;
+                pendingToolName = "";
+                pendingToolArgs = "";
+                message.functionName = fnName;
+                message.functionCall = fnName;
+                const newContent = `\n\n[[ Function: ${fnName}(${JSON.stringify(parsedArgs, null, 2)}) ]]\n`;
+                message.rawContent += newContent;
+                message.content += newContent;
+                return { functionCall: { name: fnName, args: parsedArgs }, finished: true };
+            }
             return { finished: true };
         }
         
@@ -134,8 +157,17 @@ ApiStrategy {
 
             let newContent = "";
 
-            const responseContent = dataJson.choices[0]?.delta?.content || dataJson.message?.content;
-            const responseReasoning = dataJson.choices[0]?.delta?.reasoning || dataJson.choices[0]?.delta?.reasoning_content;
+            const choice = dataJson.choices?.[0];
+            const delta = choice?.delta;
+            const responseContent = delta?.content || dataJson.message?.content;
+            const responseReasoning = delta?.reasoning || delta?.reasoning_content;
+
+            // Accumulate OpenAI streaming tool_calls
+            if (delta?.tool_calls && delta.tool_calls.length > 0) {
+                const tc = delta.tool_calls[0];
+                if (tc?.function?.name) pendingToolName = tc.function.name;
+                if (tc?.function?.arguments) pendingToolArgs += tc.function.arguments;
+            }
 
             if (responseContent && responseContent.length > 0) {
                 if (isReasoning) {
@@ -157,6 +189,20 @@ ApiStrategy {
 
             message.content += newContent;
             message.rawContent += newContent;
+
+            if (choice?.finish_reason === "tool_calls" && pendingToolName.length > 0) {
+                let parsedArgs = {};
+                try { parsedArgs = JSON.parse(pendingToolArgs || "{}"); } catch (_) {}
+                const fnName = pendingToolName;
+                pendingToolName = "";
+                pendingToolArgs = "";
+                message.functionName = fnName;
+                message.functionCall = fnName;
+                const fnNote = `\n\n[[ Function: ${fnName}(${JSON.stringify(parsedArgs, null, 2)}) ]]\n`;
+                message.rawContent += fnNote;
+                message.content += fnNote;
+                return { functionCall: { name: fnName, args: parsedArgs }, finished: true };
+            }
 
             // Usage metadata
             if (dataJson.usage) {
@@ -189,6 +235,8 @@ ApiStrategy {
     
     function reset() {
         isReasoning = false;
+        pendingToolName = "";
+        pendingToolArgs = "";
     }
 
 }

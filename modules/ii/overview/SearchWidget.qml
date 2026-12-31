@@ -20,8 +20,27 @@ Item { // Wrapper
     readonly property int typingResultLimit: 15 // Should be enough to cover the whole view
 
     property string searchingText: LauncherSearch.query
-    readonly property bool isEmojiMode: LauncherSearch.emojiTabActive
-        || LauncherSearch.hasPrefix(root.searchingText, Config.options.search.prefix.emojis)
+    readonly property bool isAiQuickMode: {
+        const t = root.searchingText.trim();
+        return t.startsWith("?") || /^ai(\s|$)/i.test(t);
+    }
+    readonly property string aiQuickPrompt: {
+        const t = root.searchingText.trim();
+        if (t.startsWith("?")) return t.slice(1).trim();
+        if (/^ai\s+/i.test(t)) return t.replace(/^ai\s+/i, "").trim();
+        return "";
+    }
+    property bool aiQuickSubmitted: false
+    readonly property var aiLatestAssistantMsg: {
+        const ids = Ai.messageIDs;
+        for (let i = ids.length - 1; i >= 0; i--) {
+            const msg = Ai.messageByID[ids[i]];
+            if (msg && msg.role === "assistant") return msg;
+        }
+        return null;
+    }
+    readonly property bool isEmojiMode: !root.isAiQuickMode && (LauncherSearch.emojiTabActive
+        || LauncherSearch.hasPrefix(root.searchingText, Config.options.search.prefix.emojis))
     property bool showResults: searchingText != ""
         || LauncherSearch.activeCategory === "media"
         || LauncherSearch.settingsTabActive
@@ -98,6 +117,7 @@ Item { // Wrapper
                 LauncherSearch.resetCategory()
                 searchBar.searchInput.text = ""
                 LauncherSearch.query = ""
+                root.aiQuickSubmitted = false
                 appResults.currentIndex = -1
             }
         }
@@ -188,6 +208,13 @@ Item { // Wrapper
         target: searchBar.searchInput
         function onAccepted() {
             if (!root.showResults) return;
+            if (root.isAiQuickMode) {
+                if (root.aiQuickPrompt.length > 0 && !Ai.generating) {
+                    root.aiQuickSubmitted = true;
+                    Ai.sendUserMessage(root.aiQuickPrompt);
+                }
+                return;
+            }
             if (root.isEmojiMode) {
                 const idx = emojiGrid.currentIndex >= 0 ? emojiGrid.currentIndex : 0;
                 const entry = resultModel.values[idx];
@@ -405,21 +432,134 @@ Item { // Wrapper
                 Layout.fillWidth: true
                 implicitWidth: searchBar.implicitWidth
                 visible: root.showResults
-                implicitHeight: emptyResults.visible
-                    ? emptyResults.implicitHeight + appResults.topMargin + appResults.bottomMargin
-                    : root.isEmojiMode
-                        ? Math.min(228, Math.max(52, emojiGrid.contentHeight + 16))
-                        : Math.min(600, appResults.contentHeight + appResults.topMargin + appResults.bottomMargin)
+                implicitHeight: root.isAiQuickMode
+                    ? Math.min(420, Math.max(120, aiQuickPanel.implicitHeight + 16))
+                    : emptyResults.visible
+                        ? emptyResults.implicitHeight + appResults.topMargin + appResults.bottomMargin
+                        : root.isEmojiMode
+                            ? Math.min(228, Math.max(52, emojiGrid.contentHeight + 16))
+                            : Math.min(600, appResults.contentHeight + appResults.topMargin + appResults.bottomMargin)
 
                 ScriptModel {
                     id: resultModel
                     objectProp: "key"
                 }
 
+                // Inline Launcher AI Quick-Answer panel (? <question> or ai <question>)
+                ColumnLayout {
+                    id: aiQuickPanel
+                    visible: root.isAiQuickMode
+                    anchors {
+                        fill: parent
+                        margins: 10
+                    }
+                    spacing: 8
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        MaterialSymbol {
+                            text: "neurology"
+                            iconSize: 18
+                            color: Appearance.colors.colPrimary
+                        }
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: Ai.generating
+                                ? Translation.tr("Thinking with %1...").arg(Ai.getModel()?.name ?? "AI")
+                                : Translation.tr("Quick AI · %1").arg(Ai.getModel()?.name ?? "AI")
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            font.weight: Font.DemiBold
+                            color: Appearance.colors.colOnLayer0
+                            elide: Text.ElideRight
+                        }
+                        RippleButton {
+                            visible: Ai.generating
+                            implicitHeight: 26
+                            implicitWidth: 64
+                            buttonRadius: Appearance.rounding.verysmall
+                            colBackground: Appearance.m3colors.m3error
+                            downAction: () => Ai.stopGeneration()
+                            contentItem: StyledText {
+                                anchors.centerIn: parent
+                                text: Translation.tr("Stop")
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                color: Appearance.m3colors.m3onError
+                            }
+                        }
+                        RippleButton {
+                            visible: !Ai.generating && root.aiQuickSubmitted && (root.aiLatestAssistantMsg?.content ?? "").length > 0
+                            implicitHeight: 26
+                            implicitWidth: 58
+                            buttonRadius: Appearance.rounding.verysmall
+                            colBackground: Appearance.colors.colLayer2
+                            downAction: () => {
+                                const txt = root.aiLatestAssistantMsg?.content ?? "";
+                                if (txt) Quickshell.clipboardText = txt;
+                            }
+                            contentItem: StyledText {
+                                anchors.centerIn: parent
+                                text: Translation.tr("Copy")
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                color: Appearance.colors.colOnLayer2
+                            }
+                        }
+                        RippleButton {
+                            implicitHeight: 26
+                            implicitWidth: 96
+                            buttonRadius: Appearance.rounding.verysmall
+                            colBackground: Appearance.colors.colPrimaryContainer
+                            downAction: () => {
+                                GlobalStates.overviewOpen = false;
+                                GlobalStates.sidebarLeftOpen = true;
+                            }
+                            contentItem: StyledText {
+                                anchors.centerIn: parent
+                                text: Translation.tr("Open Sidebar")
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                color: Appearance.colors.colOnPrimaryContainer
+                            }
+                        }
+                    }
+
+                    Flickable {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 64
+                        Layout.maximumHeight: 330
+                        clip: true
+                        contentHeight: aiQuickText.implicitHeight
+                        contentWidth: width
+
+                        StyledText {
+                            id: aiQuickText
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            color: Appearance.colors.colOnLayer0
+                            text: {
+                                if (!root.aiQuickSubmitted) {
+                                    if (!Ai.currentModelHasApiKey) {
+                                        return Translation.tr("No API key set for %1. Click \"Open Sidebar\" to pick a model or set your key.").arg(Ai.getModel()?.name ?? "this model");
+                                    }
+                                    return root.aiQuickPrompt.length > 0
+                                        ? Translation.tr("Press Enter to ask: \"%1\"").arg(root.aiQuickPrompt)
+                                        : Translation.tr("Type a question after ? or ai and press Enter...");
+                                }
+                                const msg = root.aiLatestAssistantMsg;
+                                if (!msg) return Translation.tr("Waiting for response...");
+                                const raw = (msg.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+                                return raw.length > 0 ? raw : (Ai.generating ? Translation.tr("Thinking...") : Translation.tr("Empty response."));
+                            }
+                        }
+                    }
+                }
+
                 Item {
                     id: emptyResults
                     anchors.fill: parent
-                    visible: root.showResults && resultModel.values.length === 0 && root.resultsSettled
+                    visible: !root.isAiQuickMode && root.showResults && resultModel.values.length === 0 && root.resultsSettled
                     implicitHeight: emptyColumn.implicitHeight + 32
 
                     Column {
@@ -560,7 +700,7 @@ Item { // Wrapper
                 id: appResults
                 anchors.fill: parent
                 clip: true
-                visible: !root.isEmojiMode && appResults.count > 0
+                visible: !root.isAiQuickMode && !root.isEmojiMode && appResults.count > 0
                 topMargin: 10
                 bottomMargin: 10
                 spacing: 2

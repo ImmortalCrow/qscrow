@@ -26,6 +26,7 @@ import qs.modules.ii.background.widgets.devices
 import qs.modules.ii.background.widgets.screentime
 import qs.modules.ii.background.widgets.lyrics
 import qs.modules.ii.background.widgets.github
+import qs.modules.ii.background.widgets.anitrack
 
 Item {
     id: root
@@ -62,6 +63,7 @@ Item {
             { key: "devices" },
             { key: "screentime" },
             { key: "github" },
+            { key: "anitrack" },
         ]
 
         delegate: FadeLoader {
@@ -106,6 +108,7 @@ Item {
                     case "customText":   return customTextComp
                     case "lyrics":       return lyricsComp
                     case "github":       return githubComp
+                    case "anitrack":     return anitrackComp
                     case "stocks":       return stocksComp
                     case "news":         return newsComp
                     case "devices":      return devicesComp
@@ -429,6 +432,17 @@ Item {
     Component {
         id: githubComp
         GithubWidget {
+            screenWidth: root.screen.width
+            screenHeight: root.screen.height
+            scaledScreenWidth: root.screen.width
+            scaledScreenHeight: root.screen.height
+            wallpaperScale: 1
+            wallpaperItem: root.wallpaperItem
+        }
+    }
+    Component {
+        id: anitrackComp
+        AniTrackWidget {
             screenWidth: root.screen.width
             screenHeight: root.screen.height
             scaledScreenWidth: root.screen.width

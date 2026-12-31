@@ -23,8 +23,10 @@ Singleton {
     property Component geminiApiStrategy: GeminiApiStrategy {}
     property Component openaiApiStrategy: OpenAiApiStrategy {}
     property Component mistralApiStrategy: MistralApiStrategy {}
+    property Component anthropicApiStrategy: AnthropicApiStrategy {}
     readonly property string interfaceRole: "interface"
     readonly property string apiKeyEnvVarName: "API_KEY"
+    readonly property bool generating: requester.running
 
     signal responseFinished()
 
@@ -135,9 +137,26 @@ Singleton {
                 {
                     "type": "function",
                     "function": {
+                        "name": "web_search",
+                        "description": "Search the web using DuckDuckGo and return top results with snippets and URLs.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "query": {
+                                    "type": "string",
+                                    "description": "The search query"
+                                }
+                            },
+                            "required": ["query"]
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
                         "name": "get_shell_config",
                         "description": "Get the desktop shell config file contents",
-                        "parameters": {}
+                        "parameters": { "type": "object", "properties": {} }
                     },
                 },
                 {
@@ -179,7 +198,25 @@ Singleton {
                     },
                 },
             ],
-            "search": [],
+            "search": [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "web_search",
+                        "description": "Search the web using DuckDuckGo and return top results with snippets and URLs.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "query": {
+                                    "type": "string",
+                                    "description": "The search query"
+                                }
+                            },
+                            "required": ["query"]
+                        }
+                    }
+                }
+            ],
             "none": [],
         },
         "mistral": {
@@ -187,9 +224,26 @@ Singleton {
                 {
                     "type": "function",
                     "function": {
+                        "name": "web_search",
+                        "description": "Search the web using DuckDuckGo and return top results with snippets and URLs.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "query": {
+                                    "type": "string",
+                                    "description": "The search query"
+                                }
+                            },
+                            "required": ["query"]
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
                         "name": "get_shell_config",
                         "description": "Get the desktop shell config file contents",
-                        "parameters": {}
+                        "parameters": { "type": "object", "properties": {} }
                     },
                 },
                 {
@@ -231,11 +285,92 @@ Singleton {
                     },
                 },
             ],
-            "search": [],
+            "search": [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "web_search",
+                        "description": "Search the web using DuckDuckGo and return top results with snippets and URLs.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "query": {
+                                    "type": "string",
+                                    "description": "The search query"
+                                }
+                            },
+                            "required": ["query"]
+                        }
+                    }
+                }
+            ],
             "none": [],
+        },
+        "anthropic": {
+            "functions": [
+                {
+                    "name": "web_search",
+                    "description": "Search the web using DuckDuckGo and return top results with snippets and URLs.",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {
+                            "query": {
+                                "type": "string",
+                                "description": "The search query"
+                            }
+                        },
+                        "required": ["query"]
+                    }
+                },
+                {
+                    "name": "get_shell_config",
+                    "description": "Get the desktop shell config file contents",
+                    "input_schema": { "type": "object", "properties": {} }
+                },
+                {
+                    "name": "set_shell_config",
+                    "description": "Set a field in the desktop graphical shell config file. Must only be used after `get_shell_config`.",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {
+                            "key": { "type": "string", "description": "Config key path" },
+                            "value": { "type": "string", "description": "Value to set" }
+                        },
+                        "required": ["key", "value"]
+                    }
+                },
+                {
+                    "name": "run_shell_command",
+                    "description": "Run a shell command in bash and get its output.",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {
+                            "command": { "type": "string", "description": "The bash command to run" }
+                        },
+                        "required": ["command"]
+                    }
+                }
+            ],
+            "search": [
+                {
+                    "name": "web_search",
+                    "description": "Search the web using DuckDuckGo and return top results with snippets and URLs.",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {
+                            "query": {
+                                "type": "string",
+                                "description": "The search query"
+                            }
+                        },
+                        "required": ["query"]
+                    }
+                }
+            ],
+            "none": []
         }
     }
-    property list<var> availableTools: Object.keys(root.tools[models[currentModelId]?.api_format])
+    property list<var> availableTools: Object.keys(root.tools[models[currentModelId]?.api_format ?? "openai"] ?? root.tools["openai"])
     property var toolDescriptions: {
         "functions": Translation.tr("Commands, edit configs, search.\nTakes an extra turn to switch to search mode if that's needed"),
         "search": Translation.tr("Gives the model search capabilities (immediately)"),
@@ -281,6 +416,188 @@ Singleton {
             "key_get_description": Translation.tr("**Pricing**: free. Data used for training.\n\n**Instructions**: Log into Google account, allow AI Studio to create Google Cloud project or whatever it asks, go back and click Get API key"),
             "api_format": "gemini",
         }),
+        "gemini-2.5-pro": aiModelComponent.createObject(this, {
+            "name": "Gemini 2.5 Pro",
+            "icon": "google-gemini-symbolic",
+            "description": Translation.tr("Online | Google's flagship reasoning model with thinking support"),
+            "homepage": "https://aistudio.google.com",
+            "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent",
+            "model": "gemini-2.5-pro",
+            "requires_key": true,
+            "key_id": "gemini",
+            "key_get_link": "https://aistudio.google.com/app/apikey",
+            "key_get_description": Translation.tr("**Pricing**: free tier available on Google AI Studio."),
+            "api_format": "gemini",
+        }),
+        "claude-sonnet-4-5": aiModelComponent.createObject(this, {
+            "name": "Claude Sonnet 4.5",
+            "icon": "claude-symbolic",
+            "description": Translation.tr("Online | Anthropic | Balanced flagship for coding, writing & vision"),
+            "homepage": "https://console.anthropic.com",
+            "endpoint": "https://api.anthropic.com/v1/messages",
+            "model": "claude-sonnet-4-5-20250929",
+            "requires_key": true,
+            "key_id": "anthropic",
+            "key_get_link": "https://console.anthropic.com/settings/keys",
+            "key_get_description": Translation.tr("**Instructions**: Create an API key in Anthropic Console → API Keys."),
+            "api_format": "anthropic",
+        }),
+        "claude-haiku-4-5": aiModelComponent.createObject(this, {
+            "name": "Claude Haiku 4.5",
+            "icon": "claude-symbolic",
+            "description": Translation.tr("Online | Anthropic | Ultra-fast, lightweight Claude model"),
+            "homepage": "https://console.anthropic.com",
+            "endpoint": "https://api.anthropic.com/v1/messages",
+            "model": "claude-haiku-4-5-20251001",
+            "requires_key": true,
+            "key_id": "anthropic",
+            "key_get_link": "https://console.anthropic.com/settings/keys",
+            "key_get_description": Translation.tr("**Instructions**: Create an API key in Anthropic Console → API Keys."),
+            "api_format": "anthropic",
+        }),
+        "claude-opus-4-1": aiModelComponent.createObject(this, {
+            "name": "Claude Opus 4.1",
+            "icon": "claude-symbolic",
+            "description": Translation.tr("Online | Anthropic | Deep reasoning and complex tasks"),
+            "homepage": "https://console.anthropic.com",
+            "endpoint": "https://api.anthropic.com/v1/messages",
+            "model": "claude-opus-4-1-20250805",
+            "requires_key": true,
+            "key_id": "anthropic",
+            "key_get_link": "https://console.anthropic.com/settings/keys",
+            "key_get_description": Translation.tr("**Instructions**: Create an API key in Anthropic Console → API Keys."),
+            "api_format": "anthropic",
+        }),
+        "gpt-4.1": aiModelComponent.createObject(this, {
+            "name": "GPT-4.1",
+            "icon": "openai-symbolic",
+            "description": Translation.tr("Online | OpenAI | Flagship general & coding model with vision"),
+            "homepage": "https://platform.openai.com",
+            "endpoint": "https://api.openai.com/v1/chat/completions",
+            "model": "gpt-4.1",
+            "requires_key": true,
+            "key_id": "openai",
+            "key_get_link": "https://platform.openai.com/api-keys",
+            "key_get_description": Translation.tr("**Instructions**: Create an API key at platform.openai.com/api-keys."),
+            "api_format": "openai",
+        }),
+        "gpt-4.1-mini": aiModelComponent.createObject(this, {
+            "name": "GPT-4.1 Mini",
+            "icon": "openai-symbolic",
+            "description": Translation.tr("Online | OpenAI | Fast & affordable everyday assistant"),
+            "homepage": "https://platform.openai.com",
+            "endpoint": "https://api.openai.com/v1/chat/completions",
+            "model": "gpt-4.1-mini",
+            "requires_key": true,
+            "key_id": "openai",
+            "key_get_link": "https://platform.openai.com/api-keys",
+            "key_get_description": Translation.tr("**Instructions**: Create an API key at platform.openai.com/api-keys."),
+            "api_format": "openai",
+        }),
+        "o4-mini": aiModelComponent.createObject(this, {
+            "name": "OpenAI o4-mini",
+            "icon": "openai-symbolic",
+            "description": Translation.tr("Online | OpenAI | Fast STEM & reasoning model"),
+            "homepage": "https://platform.openai.com",
+            "endpoint": "https://api.openai.com/v1/chat/completions",
+            "model": "o4-mini",
+            "requires_key": true,
+            "key_id": "openai",
+            "key_get_link": "https://platform.openai.com/api-keys",
+            "key_get_description": Translation.tr("**Instructions**: Create an API key at platform.openai.com/api-keys."),
+            "api_format": "openai",
+        }),
+        "openrouter-deepseek-r1-free": aiModelComponent.createObject(this, {
+            "name": "OpenRouter: DeepSeek R1 (Free)",
+            "icon": "deepseek-symbolic",
+            "description": Translation.tr("Online | OpenRouter Free Tier | Reasoning model with <think> support"),
+            "homepage": "https://openrouter.ai",
+            "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+            "model": "deepseek/deepseek-r1:free",
+            "requires_key": true,
+            "key_id": "openrouter",
+            "key_get_link": "https://openrouter.ai/keys",
+            "key_get_description": Translation.tr("**Pricing**: Free tier available (1 key unlocks 200+ models)."),
+            "api_format": "openai",
+        }),
+        "openrouter-llama-4-maverick-free": aiModelComponent.createObject(this, {
+            "name": "OpenRouter: Llama 4 Maverick (Free)",
+            "icon": "ollama-symbolic",
+            "description": Translation.tr("Online | OpenRouter Free Tier | Fast multimodal Llama 4"),
+            "homepage": "https://openrouter.ai",
+            "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+            "model": "meta-llama/llama-4-maverick:free",
+            "requires_key": true,
+            "key_id": "openrouter",
+            "key_get_link": "https://openrouter.ai/keys",
+            "key_get_description": Translation.tr("**Pricing**: Free tier available (1 key unlocks 200+ models)."),
+            "api_format": "openai",
+        }),
+        "openrouter-qwen3-235b-free": aiModelComponent.createObject(this, {
+            "name": "OpenRouter: Qwen3 235B (Free)",
+            "icon": "spark-symbolic",
+            "description": Translation.tr("Online | OpenRouter Free Tier | Flagship open-weights Qwen3"),
+            "homepage": "https://openrouter.ai",
+            "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+            "model": "qwen/qwen3-235b-a22b:free",
+            "requires_key": true,
+            "key_id": "openrouter",
+            "key_get_link": "https://openrouter.ai/keys",
+            "key_get_description": Translation.tr("**Pricing**: Free tier available (1 key unlocks 200+ models)."),
+            "api_format": "openai",
+        }),
+        "groq-llama-3.3-70b": aiModelComponent.createObject(this, {
+            "name": "Groq: Llama 3.3 70B",
+            "icon": "ollama-symbolic",
+            "description": Translation.tr("Online | Groq Free Tier | Blazing-fast ~300 tok/s inference"),
+            "homepage": "https://console.groq.com",
+            "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+            "model": "llama-3.3-70b-versatile",
+            "requires_key": true,
+            "key_id": "groq",
+            "key_get_link": "https://console.groq.com/keys",
+            "key_get_description": Translation.tr("**Pricing**: generous free tier at console.groq.com/keys."),
+            "api_format": "openai",
+        }),
+        "groq-qwen-qwq-32b": aiModelComponent.createObject(this, {
+            "name": "Groq: Qwen QwQ 32B",
+            "icon": "spark-symbolic",
+            "description": Translation.tr("Online | Groq Free Tier | Ultra-fast reasoning model"),
+            "homepage": "https://console.groq.com",
+            "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+            "model": "qwen-qwq-32b",
+            "requires_key": true,
+            "key_id": "groq",
+            "key_get_link": "https://console.groq.com/keys",
+            "key_get_description": Translation.tr("**Pricing**: generous free tier at console.groq.com/keys."),
+            "api_format": "openai",
+        }),
+        "deepseek-chat": aiModelComponent.createObject(this, {
+            "name": "DeepSeek V3",
+            "icon": "deepseek-symbolic",
+            "description": Translation.tr("Online | DeepSeek | High-quality coding & chat model"),
+            "homepage": "https://platform.deepseek.com",
+            "endpoint": "https://api.deepseek.com/chat/completions",
+            "model": "deepseek-chat",
+            "requires_key": true,
+            "key_id": "deepseek",
+            "key_get_link": "https://platform.deepseek.com/api_keys",
+            "key_get_description": Translation.tr("**Instructions**: Create an API key at platform.deepseek.com/api_keys."),
+            "api_format": "openai",
+        }),
+        "deepseek-reasoner": aiModelComponent.createObject(this, {
+            "name": "DeepSeek R1",
+            "icon": "deepseek-symbolic",
+            "description": Translation.tr("Online | DeepSeek | Deep reasoning model with <think> blocks"),
+            "homepage": "https://platform.deepseek.com",
+            "endpoint": "https://api.deepseek.com/chat/completions",
+            "model": "deepseek-reasoner",
+            "requires_key": true,
+            "key_id": "deepseek",
+            "key_get_link": "https://platform.deepseek.com/api_keys",
+            "key_get_description": Translation.tr("**Instructions**: Create an API key at platform.deepseek.com/api_keys."),
+            "api_format": "openai",
+        }),
         "mistral-medium-latest": aiModelComponent.createObject(this, {
             "name": "Mistral Medium Latest",
             "icon": "mistral-symbolic",
@@ -320,6 +637,7 @@ Singleton {
         "openai": openaiApiStrategy.createObject(this),
         "gemini": geminiApiStrategy.createObject(this),
         "mistral": mistralApiStrategy.createObject(this),
+        "anthropic": anthropicApiStrategy.createObject(this),
     }
     property ApiStrategy currentApiStrategy: apiStrategies[models[currentModelId]?.api_format || "openai"]
 
@@ -454,11 +772,44 @@ Singleton {
         }
     }
 
+    Process {
+        id: getLmStudioModels
+        running: true
+        command: ["bash", "-c", `${Directories.scriptPath}/ai/show-running-lmstudio-models.sh "http://localhost:1234"`.replace(/file:\/\//, "")]
+        stdout: SplitParser {
+            onRead: data => {
+                try {
+                    if (data.length === 0) return;
+                    const dataJson = JSON.parse(data);
+                    dataJson.forEach(model => {
+                        const safeModelName = root.safeModelName("lmstudio-" + model);
+                        const cleanModel = model.includes('/') ? model.split('/').pop() : model;
+                        root.addModel(safeModelName, {
+                            "name": `LM Studio: ${guessModelName(cleanModel)}`,
+                            "icon": guessModelLogo(model),
+                            "description": Translation.tr("Local LM Studio model | %1").arg(model),
+                            "homepage": "https://lmstudio.ai",
+                            "endpoint": "http://localhost:1234/v1/chat/completions",
+                            "model": model,
+                            "requires_key": false,
+                            "api_format": "openai",
+                        });
+                    });
+                    root.modelList = Object.keys(root.models);
+                } catch (e) {
+                    console.log("Could not fetch LM Studio models:", e);
+                }
+            }
+        }
+    }
+
     function refreshLocalModels() {
         getOllamaModels.running = false;
         getOllamaModels.running = true;
         getVllmModels.running = false;
         getVllmModels.running = true;
+        getLmStudioModels.running = false;
+        getLmStudioModels.running = true;
     }
 
     Process {
@@ -795,6 +1146,70 @@ Singleton {
         }
     }
 
+    function stopGeneration() {
+        if (!requester.running) return;
+        requester.running = false;
+        if (requester.message && !requester.message.done) {
+            if (requester.message.thinking) requester.message.thinking = false;
+            const suffix = requester.message.content.length > 0 ? "\n\n*(stopped)*" : "*(stopped)*";
+            requester.message.rawContent += suffix;
+            requester.message.content += suffix;
+            requester.message.done = true;
+            root.responseFinished();
+        }
+    }
+
+    function cycleTool() {
+        const list = root.availableTools;
+        if (!list || list.length === 0) return;
+        const idx = list.indexOf(root.currentTool);
+        const next = list[(idx + 1) % list.length];
+        root.setTool(next);
+    }
+
+    function deleteChat(chatName) {
+        const clean = String(chatName ?? "").trim();
+        if (!clean) return;
+        const targetPath = CF.FileUtils.trimFileProtocol(`${Directories.aiChats}/${clean}.json`);
+        deleteChatProc.exec(["rm", "-f", "--", targetPath]);
+    }
+
+    Process {
+        id: deleteChatProc
+        onExited: getSavedChats.running = true
+    }
+
+    function captureScreenAndAttach() {
+        const outPath = `${root.runtimeAiDir}/screen-capture.png`;
+        screenCaptureProc.targetPath = outPath;
+        screenCaptureProc.exec(["bash", "-c", `mkdir -p -m 700 "${root.runtimeAiDir}" && grim "${outPath}"`]);
+    }
+
+    Process {
+        id: screenCaptureProc
+        property string targetPath: ""
+        onExited: (exitCode, _) => {
+            if (exitCode === 0 && targetPath.length > 0) {
+                root.attachFile(targetPath);
+            } else {
+                root.addMessage(Translation.tr("Could not capture screen (is `grim` installed?)"), root.interfaceRole);
+            }
+        }
+    }
+
+    Process {
+        id: webSearchProc
+        property string query: ""
+        command: ["python3", `${CF.FileUtils.trimFileProtocol(Directories.scriptPath)}/ai/web-search.py`, query]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const output = (text ?? "").trim() || "No results found.";
+                root.addFunctionOutputMessage("web_search", output);
+                requester.makeRequest();
+            }
+        }
+    }
+
     function sendUserMessage(message) {
         if (message.length === 0) return;
         const attached = root.pendingFilePath;
@@ -880,6 +1295,17 @@ Singleton {
     }
 
     function handleFunctionCall(name, args: var, message: AiMessageData) {
+        if (name === "web_search") {
+            const q = String(args?.query ?? "").trim();
+            if (!q) {
+                addFunctionOutputMessage(name, Translation.tr("Invalid arguments. Must provide `query`."));
+                return;
+            }
+            webSearchProc.query = q;
+            webSearchProc.running = false;
+            webSearchProc.running = true;
+            return;
+        }
         if (name === "switch_to_search_mode") {
             const modelId = root.currentModelId;
             root.currentTool = "search"

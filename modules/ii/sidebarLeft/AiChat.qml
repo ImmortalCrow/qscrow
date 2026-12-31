@@ -19,6 +19,9 @@ Item {
 
     property var suggestionQuery: ""
     property var suggestionList: []
+    property bool modelPickerOpen: false
+    property bool historyDrawerOpen: false
+    property string modelSearchQuery: ""
 
     Component.onCompleted: {
         Ai.refreshLocalModels();
@@ -339,13 +342,29 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     StatusItem {
                         icon: Ai.currentModelHasApiKey ? "key" : "key_off"
                         statusText: ""
-                        description: Ai.currentModelHasApiKey ? Translation.tr("API key is set\nChange with /key YOUR_API_KEY") : Translation.tr("No API key\nSet it with /key YOUR_API_KEY")
+                        cursorShape: Qt.PointingHandCursor
+                        description: Ai.currentModelHasApiKey ? Translation.tr("API key is set\nClick to manage models & keys") : Translation.tr("No API key\nClick to set key")
+                        onClicked: {
+                            root.historyDrawerOpen = false;
+                            root.modelPickerOpen = !root.modelPickerOpen;
+                        }
                     }
                     StatusSeparator {}
                     StatusItem {
                         icon: "device_thermostat"
                         statusText: Ai.temperature.toFixed(1)
                         description: Translation.tr("Temperature\nChange with /temp VALUE")
+                    }
+                    StatusSeparator {}
+                    StatusItem {
+                        icon: "history"
+                        statusText: Ai.savedChats.length > 0 ? String(Ai.savedChats.length) : ""
+                        cursorShape: Qt.PointingHandCursor
+                        description: Translation.tr("Chat History\nClick to save, load, or delete chats")
+                        onClicked: {
+                            root.modelPickerOpen = false;
+                            root.historyDrawerOpen = !root.historyDrawerOpen;
+                        }
                     }
                     StatusSeparator {
                         visible: Ai.tokenCount.total > 0
@@ -407,11 +426,382 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
             PagePlaceholder {
                 z: 2
-                shown: Ai.messageIDs.length === 0
+                shown: Ai.messageIDs.length === 0 && !root.modelPickerOpen && !root.historyDrawerOpen
                 icon: "neurology"
                 title: Translation.tr("Large language models")
-                description: Translation.tr("Type /key to get started with online models\nCtrl+O to expand sidebar\nCtrl+P to pin sidebar\nCtrl+D to detach sidebar")
+                description: Translation.tr("Click the model pill below to pick a provider & set API keys\nClick the camera icon to ask about your screen\nCtrl+O expand · Ctrl+P pin · Ctrl+D detach")
                 shape: MaterialShape.Shape.PixelCircle
+            }
+
+            // GUI Model & API Key Picker Overlay
+            Rectangle {
+                id: modelPickerOverlay
+                z: 5
+                visible: root.modelPickerOpen
+                anchors {
+                    fill: parent
+                    topMargin: statusBg.implicitHeight + 8
+                    margins: 6
+                }
+                radius: Appearance.rounding.normal
+                color: Appearance.colors.colLayer1
+                border.width: 1
+                border.color: Appearance.colors.colOutlineVariant
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    spacing: 8
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        MaterialSymbol {
+                            text: "neurology"
+                            iconSize: 18
+                            color: Appearance.colors.colPrimary
+                        }
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: Translation.tr("Models & API Keys")
+                            font.pixelSize: Appearance.font.pixelSize.normal
+                            font.weight: Font.DemiBold
+                            color: Appearance.colors.colOnLayer1
+                        }
+                        RippleButton {
+                            implicitWidth: 28
+                            implicitHeight: 28
+                            buttonRadius: Appearance.rounding.full
+                            colBackground: "transparent"
+                            colBackgroundHover: Appearance.colors.colLayer2Hover
+                            downAction: () => { Ai.refreshLocalModels(); }
+                            contentItem: MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: "refresh"
+                                iconSize: 16
+                                color: Appearance.colors.colSubtext
+                            }
+                            StyledToolTip { text: Translation.tr("Refresh local Ollama / vLLM / LM Studio models") }
+                        }
+                        RippleButton {
+                            implicitWidth: 28
+                            implicitHeight: 28
+                            buttonRadius: Appearance.rounding.full
+                            colBackground: "transparent"
+                            colBackgroundHover: Appearance.colors.colLayer2Hover
+                            downAction: () => { root.modelPickerOpen = false; }
+                            contentItem: MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: "close"
+                                iconSize: 16
+                                color: Appearance.colors.colSubtext
+                            }
+                        }
+                    }
+
+                    // Search filter
+                    MaterialTextField {
+                        id: modelFilterInput
+                        Layout.fillWidth: true
+                        placeholderText: Translation.tr("Filter models (Claude, Gemini, GPT, OpenRouter, Groq, DeepSeek, Ollama)...")
+                        text: root.modelSearchQuery
+                        onTextChanged: root.modelSearchQuery = text
+                    }
+
+                    // Inline API Key bar for active model
+                    Rectangle {
+                        Layout.fillWidth: true
+                        visible: Ai.getModel()?.requires_key ?? false
+                        implicitHeight: apiKeyRow.implicitHeight + 12
+                        radius: Appearance.rounding.small
+                        color: Appearance.colors.colLayer2
+
+                        RowLayout {
+                            id: apiKeyRow
+                            anchors {
+                                fill: parent
+                                margins: 6
+                            }
+                            spacing: 6
+
+                            MaterialSymbol {
+                                text: Ai.currentModelHasApiKey ? "verified_user" : "key"
+                                iconSize: 16
+                                color: Ai.currentModelHasApiKey ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                            }
+                            MaterialTextField {
+                                id: apiKeyField
+                                Layout.fillWidth: true
+                                echoMode: TextInput.Password
+                                placeholderText: Ai.currentModelHasApiKey
+                                    ? Translation.tr("Key saved for %1 (enter new key to replace)").arg(Ai.getModel()?.key_id ?? "")
+                                    : Translation.tr("Paste %1 API key...").arg(Ai.getModel()?.key_id ?? "")
+                                onAccepted: {
+                                    if (text.trim().length > 0) {
+                                        Ai.setApiKey(text.trim());
+                                        text = "";
+                                    }
+                                }
+                            }
+                            RippleButton {
+                                implicitHeight: 30
+                                implicitWidth: 54
+                                buttonRadius: Appearance.rounding.verysmall
+                                colBackground: Appearance.colors.colPrimary
+                                downAction: () => {
+                                    if (apiKeyField.text.trim().length > 0) {
+                                        Ai.setApiKey(apiKeyField.text.trim());
+                                        apiKeyField.text = "";
+                                    }
+                                }
+                                contentItem: StyledText {
+                                    anchors.centerIn: parent
+                                    text: Translation.tr("Save")
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.weight: Font.Medium
+                                    color: Appearance.colors.colOnPrimary
+                                }
+                            }
+                            RippleButton {
+                                visible: (Ai.getModel()?.key_get_link ?? "").length > 0
+                                implicitHeight: 30
+                                implicitWidth: 30
+                                buttonRadius: Appearance.rounding.verysmall
+                                colBackground: Appearance.colors.colLayer1
+                                downAction: () => {
+                                    const link = Ai.getModel()?.key_get_link ?? "";
+                                    if (link) Qt.openUrlExternally(link);
+                                }
+                                contentItem: MaterialSymbol {
+                                    anchors.centerIn: parent
+                                    text: "open_in_new"
+                                    iconSize: 15
+                                    color: Appearance.colors.colOnLayer1
+                                }
+                                StyledToolTip { text: Translation.tr("Get API key") }
+                            }
+                        }
+                    }
+
+                    // Scrollable model list
+                    ListView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 4
+                        model: {
+                            const q = root.modelSearchQuery.trim().toLowerCase();
+                            return Ai.modelList.filter(id => {
+                                const m = Ai.models[id];
+                                if (!m) return false;
+                                if (!q) return true;
+                                return id.toLowerCase().includes(q)
+                                    || (m.name ?? "").toLowerCase().includes(q)
+                                    || (m.description ?? "").toLowerCase().includes(q)
+                                    || (m.key_id ?? "").toLowerCase().includes(q);
+                            });
+                        }
+                        delegate: RippleButton {
+                            required property string modelData
+                            readonly property var m: Ai.models[modelData]
+                            readonly property bool selected: Ai.currentModelId === modelData
+                            readonly property bool hasKey: !m?.requires_key || ((Ai.apiKeys[m?.key_id] ?? "").length > 0)
+
+                            width: ListView.view.width
+                            implicitHeight: 46
+                            buttonRadius: Appearance.rounding.small
+                            colBackground: selected ? Appearance.colors.colPrimaryContainer : Appearance.colors.colLayer2
+                            colBackgroundHover: selected ? Appearance.colors.colPrimaryContainer : Appearance.colors.colLayer2Hover
+                            downAction: () => {
+                                Ai.setModel(modelData, false);
+                                if (hasKey) root.modelPickerOpen = false;
+                            }
+
+                            contentItem: RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                spacing: 8
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 1
+                                    StyledText {
+                                        Layout.fillWidth: true
+                                        text: m?.name ?? modelData
+                                        elide: Text.ElideRight
+                                        font.pixelSize: Appearance.font.pixelSize.small
+                                        font.weight: selected ? Font.DemiBold : Font.Medium
+                                        color: selected ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer2
+                                    }
+                                    StyledText {
+                                        Layout.fillWidth: true
+                                        text: (m?.requires_key ? (m?.key_id ?? "") : Translation.tr("local")) + " · " + (m?.api_format ?? "openai")
+                                        elide: Text.ElideRight
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        color: Appearance.colors.colSubtext
+                                    }
+                                }
+
+                                Rectangle {
+                                    implicitWidth: 8
+                                    implicitHeight: 8
+                                    radius: 4
+                                    color: hasKey ? Appearance.colors.colPrimary : Appearance.colors.colOutlineVariant
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // GUI Chat History Drawer
+            Rectangle {
+                id: historyDrawerOverlay
+                z: 5
+                visible: root.historyDrawerOpen
+                anchors {
+                    fill: parent
+                    topMargin: statusBg.implicitHeight + 8
+                    margins: 6
+                }
+                radius: Appearance.rounding.normal
+                color: Appearance.colors.colLayer1
+                border.width: 1
+                border.color: Appearance.colors.colOutlineVariant
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    spacing: 8
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        MaterialSymbol {
+                            text: "history"
+                            iconSize: 18
+                            color: Appearance.colors.colPrimary
+                        }
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: Translation.tr("Saved Chats")
+                            font.pixelSize: Appearance.font.pixelSize.normal
+                            font.weight: Font.DemiBold
+                            color: Appearance.colors.colOnLayer1
+                        }
+                        RippleButton {
+                            implicitWidth: 28
+                            implicitHeight: 28
+                            buttonRadius: Appearance.rounding.full
+                            colBackground: "transparent"
+                            colBackgroundHover: Appearance.colors.colLayer2Hover
+                            downAction: () => { root.historyDrawerOpen = false; }
+                            contentItem: MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: "close"
+                                iconSize: 16
+                                color: Appearance.colors.colSubtext
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        MaterialTextField {
+                            id: saveChatNameField
+                            Layout.fillWidth: true
+                            placeholderText: Translation.tr("Save current chat as...")
+                            onAccepted: {
+                                if (text.trim().length > 0) {
+                                    Ai.saveChat(text.trim());
+                                    text = "";
+                                }
+                            }
+                        }
+                        RippleButton {
+                            implicitHeight: 34
+                            implicitWidth: 58
+                            buttonRadius: Appearance.rounding.verysmall
+                            colBackground: Appearance.colors.colPrimary
+                            downAction: () => {
+                                const name = saveChatNameField.text.trim() || ("chat-" + Qt.formatDateTime(new Date(), "MMdd-hhmm"));
+                                Ai.saveChat(name);
+                                saveChatNameField.text = "";
+                            }
+                            contentItem: StyledText {
+                                anchors.centerIn: parent
+                                text: Translation.tr("Save")
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.weight: Font.Medium
+                                color: Appearance.colors.colOnPrimary
+                            }
+                        }
+                    }
+
+                    ListView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 4
+                        model: Ai.savedChats
+                        delegate: Rectangle {
+                            required property string modelData
+                            readonly property string chatName: FileUtils.trimFileExt(FileUtils.fileNameForPath(modelData)).trim()
+                            width: ListView.view.width
+                            height: 40
+                            radius: Appearance.rounding.small
+                            color: Appearance.colors.colLayer2
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 6
+                                spacing: 6
+
+                                MouseArea {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        Ai.loadChat(chatName);
+                                        root.historyDrawerOpen = false;
+                                    }
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        spacing: 8
+                                        MaterialSymbol {
+                                            text: "chat"
+                                            iconSize: 16
+                                            color: Appearance.colors.colPrimary
+                                        }
+                                        StyledText {
+                                            Layout.fillWidth: true
+                                            text: chatName
+                                            elide: Text.ElideRight
+                                            font.pixelSize: Appearance.font.pixelSize.small
+                                            color: Appearance.colors.colOnLayer2
+                                        }
+                                    }
+                                }
+
+                                RippleButton {
+                                    implicitWidth: 28
+                                    implicitHeight: 28
+                                    buttonRadius: Appearance.rounding.full
+                                    colBackground: "transparent"
+                                    colBackgroundHover: Appearance.colors.colLayer2Hover
+                                    downAction: () => { Ai.deleteChat(chatName); }
+                                    contentItem: MaterialSymbol {
+                                        anchors.centerIn: parent
+                                        text: "delete"
+                                        iconSize: 15
+                                        color: Appearance.colors.colSubtext
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             ScrollToBottomButton {
@@ -707,20 +1097,26 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         }
                     }
                 }
-                RippleButton { // Send button
+                RippleButton { // Send / Stop button
                     id: sendButton
                     Layout.alignment: Qt.AlignBottom
                     Layout.rightMargin: 5
                     implicitWidth: 40
                     implicitHeight: 40
                     buttonRadius: Appearance.rounding.small
-                    enabled: messageInputField.text.length > 0
+                    enabled: Ai.generating || messageInputField.text.length > 0
                     toggled: enabled
+                    colBackgroundToggled: Ai.generating ? Appearance.m3colors.m3error : Appearance.colors.colPrimary
+                    colBackgroundToggledHover: Ai.generating ? Appearance.m3colors.m3error : Appearance.colors.colPrimaryHover
 
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: sendButton.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: {
+                            if (Ai.generating) {
+                                Ai.stopGeneration();
+                                return;
+                            }
                             const inputText = messageInputField.text;
                             root.handleInput(inputText);
                             messageInputField.clear();
@@ -731,8 +1127,14 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         anchors.centerIn: parent
                         horizontalAlignment: Text.AlignHCenter
                         iconSize: 22
-                        color: sendButton.enabled ? Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer2Disabled
-                        text: "arrow_upward"
+                        color: Ai.generating
+                            ? Appearance.m3colors.m3onError
+                            : (sendButton.enabled ? Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer2Disabled)
+                        text: Ai.generating ? "stop" : "arrow_upward"
+                    }
+
+                    StyledToolTip {
+                        text: Ai.generating ? Translation.tr("Stop generating") : Translation.tr("Send message")
                     }
                 }
             }
@@ -760,17 +1162,33 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 ]
 
                 ApiInputBoxIndicator {
-                    // Model indicator
+                    // Model indicator (clickable GUI picker!)
                     icon: "api"
-                    text: Ai.getModel().name
-                    tooltipText: Translation.tr("Current model: %1\nSet it with %2model MODEL").arg(Ai.getModel().name).arg(root.commandPrefix)
+                    text: Ai.getModel()?.name ?? ""
+                    clickable: true
+                    tooltipText: Translation.tr("Current model: %1\nClick to switch model or set API key").arg(Ai.getModel()?.name ?? "")
+                    onClicked: {
+                        root.historyDrawerOpen = false;
+                        root.modelPickerOpen = !root.modelPickerOpen;
+                    }
                 }
 
                 ApiInputBoxIndicator {
-                    // Tool indicator
+                    // Tool indicator (click to cycle search/functions/none)
                     icon: "service_toolbox"
                     text: Ai.currentTool.charAt(0).toUpperCase() + Ai.currentTool.slice(1)
-                    tooltipText: Translation.tr("Current tool: %1\nSet it with %2tool TOOL").arg(Ai.currentTool).arg(root.commandPrefix)
+                    clickable: true
+                    tooltipText: Translation.tr("Tool: %1 (click to cycle)\n%2").arg(Ai.currentTool).arg(Ai.toolDescriptions[Ai.currentTool] ?? "")
+                    onClicked: Ai.cycleTool()
+                }
+
+                ApiInputBoxIndicator {
+                    // 1-click "Ask about my screen"
+                    icon: "screenshot_monitor"
+                    text: ""
+                    clickable: true
+                    tooltipText: Translation.tr("Attach current screen screenshot (Ask about my screen)")
+                    onClicked: Ai.captureScreenAndAttach()
                 }
 
                 Item {

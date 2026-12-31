@@ -130,10 +130,41 @@ fn write_atomic(dest: &Path, bytes: &[u8]) -> std::io::Result<()> {
     Ok(())
 }
 
+fn kwrited_pts_paths() -> std::collections::HashSet<PathBuf> {
+    let mut skip = std::collections::HashSet::new();
+    let Ok(procs) = fs::read_dir("/proc") else {
+        return skip;
+    };
+    for entry in procs.flatten() {
+        let name = entry.file_name();
+        let Some(pid_str) = name.to_str() else { continue };
+        if !pid_str.chars().all(|c| c.is_ascii_digit()) {
+            continue;
+        }
+        let comm_path = entry.path().join("comm");
+        let Ok(comm) = fs::read_to_string(&comm_path) else { continue };
+        if comm.trim() != "kwrited" {
+            continue;
+        }
+        let fd_dir = entry.path().join("fd");
+        if let Ok(fds) = fs::read_dir(fd_dir) {
+            for fd in fds.flatten() {
+                if let Ok(target) = fs::read_link(fd.path()) {
+                    if target.starts_with("/dev/pts/") {
+                        skip.insert(target);
+                    }
+                }
+            }
+        }
+    }
+    skip
+}
+
 fn broadcast_to_pts(bytes: &[u8]) {
     let Ok(entries) = fs::read_dir("/dev/pts") else {
         return;
     };
+    let skip_pts = kwrited_pts_paths();
     const O_NONBLOCK: i32 = 0x800;
     for entry in entries.flatten() {
         let name = entry.file_name();
@@ -141,10 +172,14 @@ fn broadcast_to_pts(bytes: &[u8]) {
         if s.is_empty() || !s.chars().all(|c| c.is_ascii_digit()) {
             continue;
         }
+        let p = entry.path();
+        if skip_pts.contains(&p) {
+            continue;
+        }
         if let Ok(mut f) = OpenOptions::new()
             .write(true)
             .custom_flags(O_NONBLOCK)
-            .open(entry.path())
+            .open(&p)
         {
             let _ = f.write_all(bytes);
         }

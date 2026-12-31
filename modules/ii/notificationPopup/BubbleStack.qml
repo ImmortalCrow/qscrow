@@ -7,6 +7,8 @@ Item {
 
     readonly property bool active: cards.length > 0 || counterCard !== null
     property color anchorColor: "black"
+    property color cardColor: "black"
+    property color borderColor: "transparent"
     property real anchorHeight: 32
     property real anchorWidth: 0
     property var cards: []
@@ -116,6 +118,8 @@ Item {
         property vector4d anchor: Qt.vector4d(root.anchorHeight / 2, root.anchorWidth / 2, root.anchorHeight
                                               / 2, Math.min(10, root.anchorHeight / 3))
         property color anchorColor: root.anchorColor
+        property color cardColor: root.cardColor
+        property color borderColor: root.borderColor
         property vector4d drop0: root.cards[0]?.shape ?? Qt.vector4d(0, 0, 0, 0)
         property vector4d drop1: root.cards[1]?.shape ?? Qt.vector4d(0, 0, 0, 0)
         property vector4d drop2: root.cards[2]?.shape ?? Qt.vector4d(0, 0, 0, 0)
